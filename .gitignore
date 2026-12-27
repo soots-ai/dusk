@@ -1,0 +1,7 @@
+# Nexus
+/.nexus/
+/.murmur/
+/compaction.md
+/task.md
+/logs/
+/.tool-browser/
