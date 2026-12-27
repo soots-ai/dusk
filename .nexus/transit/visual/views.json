@@ -1,0 +1,10 @@
+{
+  "app": "dusk-mock",
+  "viewports": [[1440, 900], [390, 844]],
+  "boxTolerancePx": 1,
+  "maxPixelFraction": 0,
+  "views": [
+    { "name": "overview", "path": "/", "mockup": "#/overview" },
+    { "name": "risks", "path": "/risks", "mockup": "#/risks" }
+  ]
+}

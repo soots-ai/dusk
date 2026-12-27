@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock target (throwaway test data)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1d2433;background:#f4f5f7}
+.top{height:56px;display:flex;align-items:center;gap:24px;padding:0 24px;background:#14213d;color:#ffffff}
+.top b{font-size:18px}
+.top a{color:#c9d3ea;text-decoration:none}
+.page{display:flex;gap:24px;padding:24px}
+.side{width:240px;flex:none;background:#ffffff;border:1px solid #dde1e8;border-radius:8px;padding:16px}
+.side p{color:#6b7280;line-height:24px}
+.main{flex:1;min-width:0}
+h1{font-size:24px;line-height:32px;margin-bottom:16px}
+.cards{display:flex;gap:16px;flex-wrap:wrap}
+.card{width:200px;background:#ffffff;border:1px solid #dde1e8;border-radius:8px;padding:16px}
+.card span{display:block;color:#6b7280;font-size:13px}
+.card strong{display:block;font-size:28px;margin-top:8px}
+table{width:100%;border-collapse:collapse;background:#ffffff;border:1px solid #dde1e8}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #dde1e8}
+th{font-size:13px;color:#6b7280}
+.chip{display:inline-block;border-radius:10px;padding:2px 8px;font-size:12px;background:#fde8e8;color:#9b1c1c}
+.chip.ok{background:#e3f4e8;color:#1e6b3a}
+section{display:none}
+section.on{display:block}
+@media (max-width:820px){.page{flex-direction:column}.side{width:auto}.card{width:100%}}
+</style>
+</head>
+<body>
+<header class="top" data-test="top"><b data-test="brand">Example Co</b><a href="#/overview" data-test="nav-overview">Overview</a><a href="#/risks" data-test="nav-risks">Risks</a></header>
+<div class="page">
+<aside class="side" data-test="side"><p data-test="side-note">Sample data only.</p></aside>
+<main class="main">
+<section id="overview">
+<h1 data-test="title">Overview</h1>
+<div class="cards">
+<div class="card" data-test="card-open"><span>Open items</span><strong>12</strong></div>
+<div class="card" data-test="card-done"><span>Done this month</span><strong>7</strong></div>
+<div class="card" data-test="card-late"><span>Overdue</span><strong>2</strong></div>
+</div>
+</section>
+<section id="risks">
+<h1 data-test="title">Risks</h1>
+<table data-test="risk-table">
+<thead><tr><th>Name</th><th>Owner</th><th>Status</th></tr></thead>
+<tbody>
+<tr data-test="risk-1"><td>Old backup tapes</td><td>A. Example</td><td><span class="chip">Open</span></td></tr>
+<tr data-test="risk-2"><td>Shared admin login</td><td>B. Example</td><td><span class="chip">Open</span></td></tr>
+<tr data-test="risk-3"><td>Unpatched test server</td><td>C. Example</td><td><span class="chip ok">Closed</span></td></tr>
+</tbody>
+</table>
+</section>
+</main>
+</div>
+<script>
+function show(){var v=location.hash.replace('#/','')||'overview';document.querySelectorAll('section').forEach(function(s){s.className=s.id===v?'on':''})}
+addEventListener('hashchange',show);show();
+</script>
+</body>
+</html>

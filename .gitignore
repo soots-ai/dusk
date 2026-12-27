@@ -1,5 +1,13 @@
-# Nexus
-/.nexus/
+/.nexus/*
+!/.nexus/transit/
+/.nexus/transit/*
+!/.nexus/transit/visual/
+/.nexus/transit/visual/*
+!/.nexus/transit/visual/mockup.html
+!/.nexus/transit/visual/views.json
+node_modules/
+.DS_Store
+/target/
 /.murmur/
 /compaction.md
 /task.md
