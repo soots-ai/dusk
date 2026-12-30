@@ -10,19 +10,105 @@ pub mod button;
 #[cfg(any(feature = "gallery", test))]
 pub mod card;
 #[cfg(any(feature = "gallery", test))]
+pub mod checkbox;
+#[cfg(any(feature = "gallery", test))]
+pub mod date_field;
+#[cfg(any(feature = "gallery", test))]
 pub mod dialog;
 #[cfg(any(feature = "gallery", test))]
 pub mod empty_state;
+#[cfg(any(feature = "gallery", test))]
+pub mod file_field;
 pub mod nav_link;
 #[cfg(any(feature = "gallery", test))]
 pub mod page_header;
 #[cfg(any(feature = "gallery", test))]
 pub mod searchable_select;
 #[cfg(any(feature = "gallery", test))]
+pub mod select;
+#[cfg(any(feature = "gallery", test))]
 pub mod table;
 #[cfg(any(feature = "gallery", test))]
 pub mod tabs;
 #[cfg(any(feature = "gallery", test))]
+pub mod text_area;
+#[cfg(any(feature = "gallery", test))]
 pub mod text_field;
 #[cfg(any(feature = "gallery", test))]
 pub mod toast;
+
+/// An id of its own for a form control, which its label and message point to.
+#[cfg(any(feature = "gallery", test))]
+fn field_id() -> String {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    format!("form-field-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// The validation message below a form control, with the id that describes the control.
+#[cfg(any(feature = "gallery", test))]
+fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
+    move || {
+        let id = id.clone();
+        message.get().map(|text| {
+            view! {
+                <p class="field-message" id=id>
+                    {text}
+                </p>
+            }
+        })
+    }
+}
+
+#[cfg(any(feature = "gallery", test))]
+use leptos::prelude::*;
+
+/// What the tests of the form controls read in the HTML of one.
+#[cfg(test)]
+mod markup {
+    /// The opening tag of the one element `name` in `html`.
+    pub fn tag<'a>(html: &'a str, name: &str) -> &'a str {
+        let open = format!("<{name} ");
+        assert_eq!(html.matches(&open).count(), 1, "{html}");
+        let element = &html[html.find(&open).expect("the element")..];
+        element.split_once('>').expect("the tag ends").0
+    }
+
+    /// The value of the attribute `name` of an opening tag.
+    pub fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+        let (_, rest) = tag.split_once(&format!(" {name}=\""))?;
+        rest.split_once('"').map(|(value, _)| value)
+    }
+
+    /// Whether an opening tag has the attribute `name`, with or without a value.
+    pub fn has(tag: &str, name: &str) -> bool {
+        tag.split_whitespace()
+            .any(|part| part.trim_end_matches('/').split('=').next() == Some(name))
+    }
+
+    /// Checks that the label is tied to the control, and names it.
+    pub fn assert_labelled(html: &str, control: &str, label: &str) {
+        let id = attribute(control, "id");
+        assert!(id.is_some(), "{control}");
+        assert_eq!(attribute(tag(html, "label"), "for"), id, "{html}");
+        assert!(html.contains(&format!(">{label}</label>")), "{html}");
+    }
+
+    /// Checks that the control is marked invalid and described by the message.
+    pub fn assert_invalid(html: &str, control: &str, message: &str) {
+        assert_eq!(
+            attribute(control, concat!("aria-", "invalid")),
+            Some("true"),
+            "{control}"
+        );
+        let paragraph = tag(html, "p");
+        assert!(attribute(paragraph, "id").is_some(), "{paragraph}");
+        assert_eq!(
+            attribute(control, "aria-describedby"),
+            attribute(paragraph, "id"),
+            "{html}"
+        );
+        assert!(html.contains(&format!(">{message}</p>")), "{html}");
+    }
+}

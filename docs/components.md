@@ -214,6 +214,142 @@ only the list.
 
 Loading goes before the error, and the error before the empty text.
 
+## Checkbox
+
+`components::checkbox::Checkbox`, a box that is on or off, its label and a validation message,
+styled by `.checkbox-row` and `.checkbox-input` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name. A click on it changes the box |
+| `value` | Whether the box is ticked. The caller keeps it |
+| `on_change` | Runs once for each change the person makes, with the new value |
+| `message` | Optional. What is wrong with the value |
+| `readonly` | Optional. The value can be read, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `checkbox`, as it is a native `input` element of type `checkbox`. Space changes it.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A box is on or off: it cannot lack a value |
+| Loading | No | The screen shows a box once it has its value, and reports its own loading until then |
+| Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the box is its description |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | `aria-readonly="true"`. It takes the focus, and a click or Space does nothing |
+
+## Select
+
+`components::select::Select`, a field that picks one of a few options from a list. It looks like a
+[text field](#text-field). For a long list, or one that is loaded, use the
+[searchable select](#searchable-select).
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name. A click on it moves to the field |
+| `options` | The options, each a text of its own |
+| `value` | The chosen option, or none. The caller keeps it |
+| `on_change` | Runs once for each change the person makes, with the chosen option |
+| `message` | Optional. What is wrong with the choice |
+| `readonly` | Optional. The choice can be read, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `combobox`, as it is a native `select` element. The browser draws its list and handles
+its keys.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No options, or no chosen one among them: the field is empty |
+| Loading | No | The screen shows the field once it has its options. A list that is on its way is the searchable select's |
+| Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | `aria-readonly="true"`. It takes the focus, its list does not open and keys do not change it |
+
+## Text area
+
+`components::text_area::TextArea`, a label, an input of more than one line and a validation
+message. It looks like a [text field](#text-field) and can be made higher.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name. A click on it moves to the field |
+| `value` | The text in the field |
+| `on_input` | Runs with the whole text after each change the person makes. The caller keeps it |
+| `placeholder` | Optional. Shown while the field is empty |
+| `message` | Optional. What is wrong with the value |
+| `readonly` | Optional. The text can be read and selected, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `textbox`, with more than one line, as it is a native `textarea` element. Enter adds a
+line.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No text: the placeholder, when the caller gives one |
+| Loading | No | The screen shows the field once it has its text, and reports its own loading until then |
+| Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | The native `readonly` attribute. It takes the focus and its text can be selected |
+
+## Date field
+
+`components::date_field::DateField`, a label, one date and a validation message. It looks like a
+[text field](#text-field).
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name. A click on it moves to the field |
+| `value` | The date as `2026-03-14`, or an empty text without one |
+| `on_input` | Runs after each change the person makes, with the date in that form, or an empty text while it is not whole. While a year is typed it also runs for each shorter year |
+| `message` | Optional. What is wrong with the value |
+| `readonly` | Optional. The date can be read, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+It is a native `input` element of type `date`: the browser shows the date as the person's device
+writes it, takes the keys for its day, month and year, and has a calendar.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No date: the browser shows the parts to fill in |
+| Loading | No | The screen shows the field once it has its date, and reports its own loading until then |
+| Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | The native `readonly` attribute. It takes the focus, and neither keys nor the calendar change it |
+
+## File field
+
+`components::file_field::FileField`, a label, a box with a button and the name of the file, and a
+validation message, styled by `.file-box` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which the accessible name starts with. A click on it opens the file chooser |
+| `button_text` | The text on the button |
+| `empty_text` | Shown while there is no file |
+| `value` | The name of the file the caller holds, or none |
+| `on_pick` | Runs once for each file the person chooses or drops on the box, with the file itself. The caller keeps it |
+| `message` | Optional. What is wrong with the file |
+| `readonly` | Optional. The file name can be read, no file can be chosen |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+It is a native `input` element of type `file`, which lies unseen over the box, so that the
+browser's own words are not shown. Browsers report it as a button. Its accessible name is the
+label and then what the box shows: the file name or the empty text. Enter or Space opens the
+file chooser.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No file: the empty text |
+| Loading | No | It only hands the file to its caller, which reports what it then does with it |
+| Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the box is its description |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | It takes the focus, and no file can be chosen or dropped. No role for it can say read only, so a caller that needs to say it does so in the label |
+
 ## Banner
 
 `components::banner::Banner`, a message that stays in the page, styled by `.banner` in
@@ -418,8 +554,10 @@ To add a later component:
 ## The gallery
 
 The gallery, at `/gallery`, shows every component in every state that applies, how often each
-example button was activated and each example dialog confirmed, what each example select was
-used to choose, and which example tab is selected. It is for development: it is only
+example button was activated and each example dialog confirmed, what each example searchable
+select was used to choose, which example tab is selected, and for each example checkbox, select,
+text area, date field and file field the value its caller holds and how often it was told of
+one. It is for development: it is only
 built with the Cargo feature `gallery`, which is off by default. Never release a build that has it.
 
 With what [the build](build.md) needs, run from the root of the repository:
