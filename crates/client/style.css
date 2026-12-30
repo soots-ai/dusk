@@ -27,7 +27,8 @@ body {
   font-weight: bold;
 }
 
-nav a {
+/* The navigation link component. */
+.nav-link {
   display: block;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
@@ -35,13 +36,13 @@ nav a {
   text-decoration: none;
 }
 
-nav a:hover,
-nav a[aria-current="page"] {
+.nav-link:hover,
+.nav-link[aria-current="page"] {
   color: var(--color-nav-text-strong);
   background: var(--color-nav-highlight);
 }
 
-nav a:focus-visible {
+.nav-link:focus-visible {
   outline: var(--width-focus) solid var(--color-nav-text-strong);
 }
 
@@ -117,6 +118,13 @@ h2 {
   align-items: flex-start;
   gap: var(--space-sm);
   margin-bottom: var(--space-lg);
+}
+
+/* The navigation's surface in the gallery, behind the examples of its links. */
+.nav-ground {
+  width: var(--width-side);
+  padding: var(--space-lg);
+  background: var(--color-nav-surface);
 }
 
 .start {
