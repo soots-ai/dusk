@@ -175,6 +175,44 @@ of the space it stands in.
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
 | Read only | Yes | The native `readonly` attribute. It takes the focus and its text can be selected |
 
+## Searchable select
+
+`components::searchable_select::SearchableSelect`, a field in which a person types to narrow a
+list of options and picks one. Its field looks like a [text field](#text-field); the list is
+styled by `.select-popup` and `.select-option` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name of the field and of the list |
+| `options` | The options, each a text of its own |
+| `value` | The chosen option, or none. The caller keeps it |
+| `on_pick` | Runs once for each pick, with the picked option |
+| `empty_text` | Shown when no option matches, or there are none |
+| `loading` | Optional. A text while the options are on their way |
+| `error` | Optional. A text when the options could not be had |
+| `readonly` | Optional. The choice can be read, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+The field has the role `combobox`, the list `listbox` and each entry `option`.
+
+Typing shows the options whose text contains what was typed, whatever the letter case. A click on
+the field, or Arrow Down or Arrow Up in it, opens the list with every option. The arrow keys move
+the mark, which the field exposes with `aria-activedescendant`; the focus stays on the field.
+Enter or a click picks an option and closes the list. Escape, or leaving the field, closes the
+list and keeps the earlier choice. Inside a [dialog](#dialog), Escape with the list open closes
+only the list.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No match, or no options: the list shows the empty text |
+| Loading | Yes | The list shows the loading text in place of the options. A turning ring and `aria-busy="true"` beside the field |
+| Error | Yes | The list shows the error text in place of the options |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | The native `readonly` attribute. It takes the focus, and the list does not open |
+
+Loading goes before the error, and the error before the empty text.
+
 ## Banner
 
 `components::banner::Banner`, a message that stays in the page, styled by `.banner` in
@@ -298,7 +336,8 @@ To add a later component:
 ## The gallery
 
 The gallery, at `/gallery`, shows every component in every state that applies, how often each
-example button was activated and each example dialog confirmed. It is for development: it is only
+example button was activated and each example dialog confirmed, and what each example select was
+used to choose. It is for development: it is only
 built with the Cargo feature `gallery`, which is off by default. Never release a build that has it.
 
 With what [the build](build.md) needs, run from the root of the repository:
