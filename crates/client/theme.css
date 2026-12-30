@@ -16,6 +16,17 @@
   --color-attention: #b45309;
   --color-action: #1d4ed8;
   --color-action-text: #ffffff;
+  --color-card: #ffffff;
+  --color-border: #e4dcec;
+  --color-muted: #5d5470;
+  --color-badge-neutral: #f1ecf5;
+  --color-badge-neutral-text: #1a0a2e;
+  --color-badge-good: #dcfce7;
+  --color-badge-good-text: #1f7a3a;
+  --color-badge-warning: #fef9c3;
+  --color-badge-warning-text: #b45309;
+  --color-badge-bad: #fee2e2;
+  --color-badge-bad-text: #c62828;
 
   --font-size-xs: 12px;
   --font-size-sm: 14px;
@@ -24,14 +35,23 @@
   --font-size-xl: 24px;
   --font-size-xxl: 32px;
 
+  --space-hair: 1px;
   --space-sm: 8px;
   --space-md: 12px;
   --space-lg: 16px;
   --space-xl: 24px;
+  /* Above and below a column heading and a cell, and at the top of a card and of a table in one. */
+  --space-heading: 9px;
+  --space-cell: 10px;
+  --space-card-top: 14px;
 
   --radius-md: 6px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --radius-cell-badge: 12px;
   --width-side: 240px;
   --width-focus: 2px;
+  --width-border: 1px;
 }
 
 /* The dark set. The client marks the root element when it applies. */
@@ -50,4 +70,15 @@
   --color-attention: #fbbf24;
   --color-action: #8ab4ff;
   --color-action-text: #111520;
+  --color-card: #15101d;
+  --color-border: #332a40;
+  --color-muted: #aaa2b8;
+  --color-badge-neutral: #201829;
+  --color-badge-neutral-text: #ffffff;
+  --color-badge-good: #11351f;
+  --color-badge-good-text: #4ade80;
+  --color-badge-warning: #3d2c0a;
+  --color-badge-warning-text: #fbbf24;
+  --color-badge-bad: #45131c;
+  --color-badge-bad-text: #f87171;
 }
