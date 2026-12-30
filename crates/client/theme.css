@@ -14,6 +14,8 @@
   --color-warning: #9a3412;
   --color-info: #1d4ed8;
   --color-attention: #b45309;
+  --color-action: #1d4ed8;
+  --color-action-text: #ffffff;
 
   --font-size-xs: 12px;
   --font-size-sm: 14px;
@@ -46,4 +48,6 @@
   --color-warning: #fb923c;
   --color-info: #8ab4ff;
   --color-attention: #fbbf24;
+  --color-action: #8ab4ff;
+  --color-action-text: #111520;
 }
