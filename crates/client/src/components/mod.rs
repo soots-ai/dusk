@@ -4,9 +4,15 @@
 #[cfg(any(feature = "gallery", test))]
 pub mod badge;
 #[cfg(any(feature = "gallery", test))]
+pub mod banner;
+#[cfg(any(feature = "gallery", test))]
 pub mod button;
 #[cfg(any(feature = "gallery", test))]
 pub mod card;
 pub mod nav_link;
 #[cfg(any(feature = "gallery", test))]
 pub mod table;
+#[cfg(any(feature = "gallery", test))]
+pub mod text_field;
+#[cfg(any(feature = "gallery", test))]
+pub mod toast;
