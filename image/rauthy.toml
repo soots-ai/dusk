@@ -1,6 +1,6 @@
 # The identity provider in the image. It listens on loopback only; the Dusk server
 # forwards /auth/v1/ to it. Its keys and secrets are created at first start and are
-# not in this file.
+# not in this file. The server fills in the public web address at every start.
 
 [cluster]
 node_id = 1
@@ -18,10 +18,13 @@ rauthy_admin_email = "admin@localhost"
 listen_address = "127.0.0.1"
 port_http = 8081
 scheme = "http"
-pub_url = "localhost:8080"
+pub_url = "@PUBLIC_AUTHORITY@"
+# HTTPS ends at the proxy in front, so the provider's own addresses are https.
+proxy_mode = true
+trusted_proxies = ["127.0.0.1/32"]
 metrics_enable = false
 
 [webauthn]
-rp_id = "localhost"
-rp_origin = "http://localhost:8080"
+rp_id = "@PUBLIC_HOST@"
+rp_origin = "https://@PUBLIC_HOST@:@PUBLIC_PORT@"
 rp_name = "Dusk"
