@@ -53,10 +53,11 @@ cargo test --package dusk visible_text
 ```
 
 It reads the client's `.rs`, `.html`, `.css` and `.svg` files and names the file of each text it
-finds. In Rust code, outside tests, it accepts a string that is a key, an address, the value of an
-attribute that is not shown, such as `class`, or one of the names listed as `NOT_TEXT` in
-`crates/dusk/src/visible_text.rs`. A new name that the browser reads, and that is never shown, goes
-into that list. Between the tags of `view!` it accepts no words and no string, and in a shown
+finds. In Rust code, outside tests, it accepts a string that cannot reach the page as words: a key,
+an address, a template for an element's id, the path of an SVG shape, what is compared or matched,
+and the value of an attribute or the argument of a function that is not shown, such as `class` or
+`matches`. Any other name that the browser reads, and that is never shown, goes into the list
+`NOT_TEXT` in `crates/dusk/src/visible_text.rs`. Between the tags of `view!` it accepts no words and no string, and in a shown
 attribute, such as `title`, no string: write `{t("…")}` or `t("…")` there.
 
 ## Build as the image does

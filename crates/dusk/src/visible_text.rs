@@ -6,9 +6,13 @@ use std::{collections::BTreeSet, env, fs, path::Path};
 
 /// Strings of the client's Rust code that are never shown: names that the browser reads, and names
 /// of placeholders.
-const NOT_TEXT: [&str; 18] = [
+const NOT_TEXT: [&str; 29] = [
     "(prefers-color-scheme: dark)",
+    "alert",
     "bad",
+    "banner",
+    "button",
+    "choice",
     "count",
     "dark",
     "data-default-language",
@@ -16,23 +20,52 @@ const NOT_TEXT: [&str; 18] = [
     "dusk.language",
     "dusk.theme",
     "en",
+    "error",
     "good",
+    "info",
     "lang",
     "light",
     "neutral",
     "nl",
     "page",
     "start",
+    "status",
+    "submit",
+    "success",
     "system",
+    "text",
+    "toast",
     "warning",
 ];
 /// `aria-busy` and `aria-disabled` take this one.
 const ARIA_VALUE: &str = "true";
 /// Macros whose strings are not shown on the page: paths, and lines of the browser console.
 const MACROS: [&str; 5] = ["debug_warn", "error", "include_str", "path", "warn"];
+/// Functions whose string names something in the page: a selector, or a part of an element's id.
+const LOOKUPS: [&str; 3] = ["matches", "part", "query_selector_all"];
 /// Attributes whose value is not shown. `data-` attributes are not either.
-const HIDDEN_ATTRIBUTES: [&str; 8] = [
-    "class", "href", "id", "rel", "role", "scope", "tabindex", "type",
+const HIDDEN_ATTRIBUTES: [&str; 21] = [
+    "aria-autocomplete",
+    "aria-hidden",
+    "autocomplete",
+    "class",
+    "d",
+    "fill",
+    "for",
+    "href",
+    "id",
+    "rel",
+    "role",
+    "scope",
+    "spellcheck",
+    "stroke",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-width",
+    "tabindex",
+    "target_arch",
+    "type",
+    "viewBox",
 ];
 /// Attributes whose value a person sees or hears, so it must come from a language file.
 const SHOWN_ATTRIBUTES: [&str; 7] = [
@@ -284,6 +317,23 @@ fn content(
     }
 }
 
+/// Whether the string is a template for an element's id, such as `{id}-title`.
+fn is_id(text: &str) -> bool {
+    text.contains('{')
+        && text.contains('-')
+        && !text.contains(|c: char| c.is_whitespace() || c.is_uppercase())
+}
+
+/// Whether the string is the path of a shape in an SVG picture, such as `M13 6h8`.
+fn is_path_data(text: &str) -> bool {
+    text.strip_prefix(['M', 'm']).is_some_and(|rest| {
+        rest.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '.')
+            && rest
+                .chars()
+                .all(|c| c.is_ascii_digit() || "MmZzLlHhVvCcSsQqTtAa .,-".contains(c))
+    })
+}
+
 /// The visible texts written in Rust code, each with its line.
 fn in_rust(code: &str, keys: &BTreeSet<String>) -> Vec<(usize, String)> {
     let tokens = shipped(tokens(code));
@@ -307,13 +357,23 @@ fn in_rust(code: &str, keys: &BTreeSet<String>) -> Vec<(usize, String)> {
         let name = attribute(&tokens, at);
         let name = name.as_deref();
         let shown = strings.contains(&at) || name.is_some_and(|n| SHOWN_ATTRIBUTES.contains(&n));
+        let word = |at: usize, names: &[&str]| matches!(tokens.get(at), Some((_, Token::Word(w))) if names.contains(&w.as_str()));
+        // The argument of a macro or of a function that does not show it.
+        let argument = at >= 3
+            && mark(at - 1, '(')
+            && (word(at - 2, &LOOKUPS) || mark(at - 2, '!') && word(at - 3, &MACROS));
+        // What is compared, or a pattern of a `match`, is not what reaches the page.
+        let compared = at >= 2 && mark(at - 1, '=') && (mark(at - 2, '=') || mark(at - 2, '!'));
+        let pattern =
+            (mark(at + 1, '=') && mark(at + 2, '>')) || mark(at + 1, '|') || word(at + 1, &["if"]);
         let hidden = name.is_some_and(|n| HIDDEN_ATTRIBUTES.contains(&n) || n.starts_with("data-"))
-            || (at >= 3
-                && mark(at - 1, '(')
-                && mark(at - 2, '!')
-                && matches!(&tokens[at - 3].1, Token::Word(w) if MACROS.contains(&w.as_str())))
+            || argument
+            || compared
+            || pattern
             || keys.contains(text)
             || is_address(text)
+            || is_id(text)
+            || is_path_data(text)
             || NOT_TEXT.contains(&text.as_str())
             || text == ARIA_VALUE;
         if shown || !hidden {
@@ -470,6 +530,10 @@ fn visible_text_is_told_from_other_code() {
         r#"let text = format!("{title} - Dusk");"#,
         r##"const TEXT: &str = r#"Planted"#;"##,
         "#[cfg(test)]\nmod tests {}\nconst TEXT: &str = \"Planted\";",
+        r#"match kind { Kind::Good => "Planted" }"#,
+        r#"view! { <p>{move || "Planted"}</p> }"#,
+        r#"let id = format!("Part-{n} of it");"#,
+        r#"let shape = "Move 3 up";"#,
     ] {
         assert!(!in_rust(code, &keys).is_empty(), "missed in {code}");
     }
@@ -480,6 +544,9 @@ fn visible_text_is_told_from_other_code() {
         "// \"A comment\"\n/* \"and another\" */",
         "#[cfg(test)]\nmod tests { const TEXT: &str = \"Save\"; }",
         r#"fn f<'a>(x: &'a str) -> char { '"' }"#,
+        r#"match key { "ArrowUp" | "Tab" if open => {} "Enter" => {} }"#,
+        r#"key == "ArrowDown" && field.matches(":disabled")"#,
+        r#"let id = format!("{id}-title"); Path("M13 6h8")"#,
     ] {
         assert_eq!(in_rust(code, &keys), Vec::new(), "found in {code}");
     }

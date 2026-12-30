@@ -7,53 +7,118 @@
 body {
   display: flex;
   min-height: 100vh;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-family);
   font-size: var(--font-size-md);
+  line-height: var(--line-height);
   color: var(--color-text);
   background: var(--color-surface);
 }
 
+code,
+pre {
+  font-family: var(--font-family-mono);
+}
+
+:focus-visible {
+  outline: var(--width-focus) solid var(--color-ring);
+  outline-offset: var(--width-focus);
+}
+
+/* The shell: the navigation at the left, the top bar and the page beside it. */
 .side {
   width: var(--width-side);
   flex: none;
-  padding: var(--space-lg);
-  color: var(--color-nav-text-strong);
+  border-right: var(--width-border) solid var(--color-border);
   background: var(--color-nav-surface);
 }
 
+.side nav {
+  padding: var(--space-sm);
+}
+
 .brand {
-  padding: 0 var(--space-md) var(--space-lg);
-  font-size: var(--font-size-lg);
-  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: var(--height-bar);
+  padding: var(--space-card-top) var(--space-card-top) var(--space-cell);
+  line-height: 1;
+  font-family: var(--font-family-brand);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--letter-spacing-brand);
+  text-transform: uppercase;
+}
+
+/* The logo on its tile, left of the name. */
+.logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-logo);
+  height: var(--size-logo);
+  border-radius: var(--radius-logo);
+  background: var(--color-logo-tile);
+}
+
+.logo img {
+  width: var(--size-logo-image);
+  height: var(--size-logo-image);
 }
 
 /* The navigation link component. */
 .nav-link {
-  display: block;
-  padding: var(--space-sm) var(--space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-entry) var(--space-sm);
   border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
   color: var(--color-nav-text);
   text-decoration: none;
 }
 
-.nav-link:hover,
-.nav-link[aria-current="page"] {
-  color: var(--color-nav-text-strong);
-  background: var(--color-nav-highlight);
+.nav-icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
 }
 
-.nav-link:focus-visible {
-  outline: var(--width-focus) solid var(--color-nav-text-strong);
+.nav-link:hover {
+  background: var(--color-nav-hover);
+}
+
+.nav-link[aria-current="page"] {
+  font-weight: 600;
+  color: var(--color-nav-text-strong);
+  background: var(--color-nav-highlight);
+  box-shadow: var(--shadow-current);
+}
+
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-card);
+}
+
+.bar {
+  height: var(--height-bar);
+  flex: none;
+  border-bottom: var(--width-border) solid var(--color-border);
+  background: var(--color-card);
 }
 
 main {
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-xl);
+  padding: var(--space-page-top) var(--space-xl) var(--space-page-bottom);
 }
 
 h1 {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-xxl);
+  font-weight: 600;
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-heading);
 }
 
 h2 {
@@ -75,11 +140,6 @@ h2 {
   cursor: pointer;
 }
 
-.button:focus-visible {
-  outline: var(--width-focus) solid var(--color-text);
-  outline-offset: var(--width-focus);
-}
-
 .button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -94,11 +154,11 @@ h2 {
 .field-box[aria-busy="true"]::after {
   content: "";
   flex: none;
-  width: var(--font-size-md);
-  height: var(--font-size-md);
+  width: var(--font-size-lg);
+  height: var(--font-size-lg);
   border: var(--width-focus) solid;
   border-right-color: transparent;
-  border-radius: var(--font-size-md);
+  border-radius: var(--font-size-lg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -124,13 +184,13 @@ h2 {
 
 .card-title {
   padding: var(--space-card-top) var(--space-lg) 0;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
 .card-body {
   padding: var(--space-md) var(--space-lg) var(--space-lg);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
 }
 
 /* A table that is the only content reaches the edges of the card. */
@@ -179,15 +239,10 @@ h2 {
   overflow-x: auto;
 }
 
-.table-scroll:focus-visible {
-  outline: var(--width-focus) solid var(--color-text);
-  outline-offset: var(--width-focus);
-}
-
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   /* Also inside a card, words are not split: a narrow table scrolls. */
   overflow-wrap: normal;
 }
@@ -216,7 +271,7 @@ h2 {
 
 /* What a card or a table says in place of its content. */
 .state {
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   color: var(--color-muted);
 }
 
@@ -230,7 +285,7 @@ h2 {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-field);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -275,13 +330,61 @@ h2 {
   border-color: var(--color-badge-bad-text);
 }
 
-.field-input:focus-visible {
-  outline: var(--width-focus) solid var(--color-text);
-  outline-offset: var(--width-focus);
-}
-
 .field-message {
   color: var(--color-badge-bad-text);
+}
+
+/* The searchable select component. Its field is that of the text field. The list lies above the
+   page at the field, so that a dialog around it does not cut it off. */
+.select {
+  /* Each list finds its own field. */
+  anchor-scope: --select-field;
+}
+
+.select .field-input {
+  anchor-name: --select-field;
+}
+
+.select-popup {
+  position: fixed;
+  position-anchor: --select-field;
+  position-try-fallbacks: flip-block;
+  top: anchor(bottom);
+  left: anchor(left);
+  z-index: 2;
+  width: anchor-size(width);
+  max-height: var(--height-list);
+  overflow-y: auto;
+  margin: var(--space-hair) 0;
+  padding: var(--space-field);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  list-style: none;
+  font-size: var(--font-size-md);
+  color: var(--color-text);
+  background: var(--color-card);
+  box-shadow: var(--shadow-list);
+}
+
+/* What the list says in place of its options. */
+.select-popup.state {
+  padding: var(--space-input) var(--space-cell);
+  color: var(--color-muted);
+}
+
+.select-option {
+  padding: var(--space-input) var(--space-cell);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.select-option:hover {
+  background: var(--color-badge-neutral);
+}
+
+.select-option[aria-selected="true"] {
+  color: var(--color-action-text);
+  background: var(--color-action);
 }
 
 /* The banner and toast components. */
@@ -293,7 +396,7 @@ h2 {
   justify-content: space-between;
   gap: var(--space-cell);
   border: var(--width-border) solid transparent;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   overflow-wrap: anywhere;
 }
 
@@ -368,6 +471,95 @@ h2 {
 
 .toast .button:focus-visible {
   outline-color: currentColor;
+}
+
+/* The dialog component. */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog {
+  width: min(var(--width-dialog), 92%);
+  max-width: none;
+  max-height: 88%;
+  margin: auto;
+  border: none;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-md);
+  color: var(--color-text);
+  background: var(--color-card);
+  box-shadow: var(--shadow-dialog);
+  overflow-wrap: anywhere;
+}
+
+.dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+/* The page behind an open dialog does not scroll. */
+:root:has(.dialog[open]) {
+  overflow: hidden;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dialog-head {
+  padding: var(--space-lg) var(--space-dialog) var(--space-md);
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dialog-text {
+  margin-top: var(--space-title);
+  color: var(--color-muted);
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-height: 0;
+  padding: var(--space-lg) var(--space-dialog);
+  overflow: auto;
+}
+
+.dialog-body:not(:has(*)) {
+  display: none;
+}
+
+.dialog-error {
+  color: var(--color-badge-bad-text);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-dialog);
+  border-top: var(--width-border) solid var(--color-border);
+}
+
+/* The head already draws the line above the buttons when there is nothing between them. */
+.dialog-body:not(:has(*)) + .dialog-actions {
+  border-top: none;
+}
+
+/* The cancel button is the quiet one beside the confirm button. */
+.dialog-actions .button[type="button"] {
+  color: var(--color-text);
+  background: transparent;
 }
 
 /* One example in the development gallery. */

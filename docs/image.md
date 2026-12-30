@@ -68,6 +68,25 @@ The user the container runs as (prints `999`):
 docker exec dusk id -u
 ```
 
+## Ready
+
+Whether the server, the database and the identity provider all answer:
+
+```sh
+docker exec dusk dusk ready
+```
+
+It prints `ready` and exits with code 0. Otherwise it exits with code 1 and names only the parts that
+do not answer, for example `not ready: database, identity provider`. The same answer is at
+`/ready`, without signing in: status 200 when ready and 503 when not.
+
+```sh
+curl -s -w '%{http_code}\n' http://127.0.0.1:8080/ready
+```
+
+A part that is starting or hangs is named. A part that ends stops the whole container, so that a
+restart policy can act: then nothing answers.
+
 ## Data
 
 Write a row into the database:
@@ -116,6 +135,9 @@ target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 
 With these two arguments it serves only, and it reads two environment variables, both optional:
 [`DUSK_LOG_LEVEL`](configuration.md#logs) and [`DUSK_DEFAULT_LANGUAGE`](languages.md).
-`--identity-provider` is where an identity provider listens for plain HTTP. Without arguments it is
-the entry point of the image: it takes the settings in [Configuration](configuration.md) and runs
-PostgreSQL and Rauthy too, both of which must be on the `PATH`.
+`--identity-provider` is where an identity provider listens for plain HTTP. `/ready` also checks a
+database: `--database` takes its address, such as
+`postgres://user:password@127.0.0.1:5432/dusk`, and left out it is the PostgreSQL of the image.
+`dusk ready` with the same arguments checks this server. Without arguments it is the entry point of
+the image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy
+too, both of which must be on the `PATH`.

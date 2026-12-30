@@ -4,10 +4,12 @@ mod components;
 #[cfg(feature = "gallery")]
 mod gallery;
 mod i18n;
+mod icons;
 mod theme;
 
 use components::nav_link::NavLink;
 use i18n::{t, t_with};
+use icons::Icon;
 use leptos::{html::H1, prelude::*};
 use leptos_router::{
     components::{Route, Router, Routes},
@@ -37,20 +39,28 @@ fn App() -> impl IntoView {
     view! {
         <Router>
             <div class="side">
-                <p class="brand">{t("app.name")}</p>
+                <p class="brand">
+                    <span class="logo">
+                        <img src="/assets/favicon.svg" alt=""/>
+                    </span>
+                    {t("app.name")}
+                </p>
                 <Navigation/>
             </div>
-            <main>
-                <Routes fallback=not_found>
-                    <Route path=path!("/") view=|| view! { <Page title=t("nav.overview")/> }/>
-                    <Route path=path!("/procedures") view=|| view! { <Page title=t("nav.procedures")/> }/>
-                    <Route path=path!("/registers") view=|| view! { <Page title=t("nav.registers")/> }/>
-                    <Route path=path!("/tasks") view=|| view! { <Page title=t("nav.tasks")/> }/>
-                    <Route path=path!("/reports") view=|| view! { <Page title=t("nav.reports")/> }/>
-                    <Route path=path!("/settings") view=|| view! { <Page title=t("nav.settings")/> }/>
-                    <Route path=path!("/gallery") view=gallery_page/>
-                </Routes>
-            </main>
+            <div class="page">
+                <div class="bar"></div>
+                <main>
+                    <Routes fallback=not_found>
+                        <Route path=path!("/") view=|| view! { <Page title=t("nav.overview")/> }/>
+                        <Route path=path!("/procedures") view=|| view! { <Page title=t("nav.procedures")/> }/>
+                        <Route path=path!("/registers") view=|| view! { <Page title=t("nav.registers")/> }/>
+                        <Route path=path!("/tasks") view=|| view! { <Page title=t("nav.tasks")/> }/>
+                        <Route path=path!("/reports") view=|| view! { <Page title=t("nav.reports")/> }/>
+                        <Route path=path!("/settings") view=|| view! { <Page title=t("nav.settings")/> }/>
+                        <Route path=path!("/gallery") view=gallery_page/>
+                    </Routes>
+                </main>
+            </div>
         </Router>
     }
 }
@@ -59,19 +69,19 @@ fn App() -> impl IntoView {
 #[component]
 fn Navigation() -> impl IntoView {
     let path = use_location().pathname;
-    let link = move |href: &'static str, label: &'static str| {
+    let link = move |href: &'static str, label: &'static str, icon: Icon| {
         let current = Signal::derive(move || is_current(href, &path.read()));
-        view! { <NavLink href=href label=t(label) current=current/> }
+        view! { <NavLink href=href label=t(label) icon=icon current=current/> }
     };
 
     view! {
         <nav aria-label=t("nav.label")>
-            {link("/", "nav.overview")}
-            {link("/procedures", "nav.procedures")}
-            {link("/registers", "nav.registers")}
-            {link("/tasks", "nav.tasks")}
-            {link("/reports", "nav.reports")}
-            {link("/settings", "nav.settings")}
+            {link("/", "nav.overview", Icon::House)}
+            {link("/procedures", "nav.procedures", Icon::ListChecks)}
+            {link("/registers", "nav.registers", Icon::Library)}
+            {link("/tasks", "nav.tasks", Icon::CircleCheck)}
+            {link("/reports", "nav.reports", Icon::FileText)}
+            {link("/settings", "nav.settings", Icon::Settings)}
         </nav>
     }
 }

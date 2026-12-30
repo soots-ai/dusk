@@ -20,12 +20,43 @@ const SHELL: &str = include_str!("../../client/index.html");
 const ENGLISH: &str = include_str!("../../client/locales/en.json");
 const DUTCH: &str = include_str!("../../client/locales/nl.json");
 
+macro_rules! font_files {
+    ($($name:literal),+ $(,)?) => {
+        [$(($name, include_bytes!(concat!("../../client/assets/fonts/", $name)).as_slice())),+]
+    };
+}
+
+/// Every font file that `fonts.css` names.
+const FONTS: [(&str, &[u8]); 13] = font_files![
+    "geist-mono-400-latin-ext.woff2",
+    "geist-mono-400-latin.woff2",
+    "geist-mono-500-latin-ext.woff2",
+    "geist-mono-500-latin.woff2",
+    "inter-400-latin-ext.woff2",
+    "inter-400-latin.woff2",
+    "inter-500-latin-ext.woff2",
+    "inter-500-latin.woff2",
+    "inter-600-latin-ext.woff2",
+    "inter-600-latin.woff2",
+    "inter-700-latin-ext.woff2",
+    "inter-700-latin.woff2",
+    "rationale-400-latin.woff2",
+];
+
 /// The shell for every address, except under `/api` and `/assets`. `default_language` is the
 /// configured default, `en` or `nl`.
 pub fn router(default_language: Option<&str>) -> Router {
     // Built once, and kept as long as the server runs.
     let shell: &'static str = shell(default_language).leak();
-    Router::new()
+    let with_fonts = FONTS
+        .into_iter()
+        .fold(Router::new(), |router, (name, body)| {
+            router.route(
+                &format!("/assets/fonts/{name}"),
+                get(move || async move { file("font/woff2", body) }),
+            )
+        });
+    with_fonts
         .route(
             "/assets/client.js",
             get(|| async {
@@ -41,6 +72,15 @@ pub fn router(default_language: Option<&str>) -> Router {
                 file(
                     "application/wasm",
                     include_bytes!(concat!(env!("OUT_DIR"), "/web/client_bg.wasm")),
+                )
+            }),
+        )
+        .route(
+            "/assets/fonts/fonts.css",
+            get(|| async {
+                file(
+                    "text/css; charset=utf-8",
+                    include_bytes!("../../client/assets/fonts/fonts.css"),
                 )
             }),
         )
