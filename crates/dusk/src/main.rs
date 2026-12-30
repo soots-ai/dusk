@@ -1,6 +1,8 @@
 //! The Dusk server: the web client, and the identity provider under its own path.
 
 mod proxy;
+#[cfg(test)]
+mod raw_colour;
 mod web;
 
 use anyhow::Context;

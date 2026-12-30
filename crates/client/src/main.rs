@@ -1,5 +1,7 @@
 //! The Dusk web client: the side navigation and the pages beside it.
 
+mod theme;
+
 use leptos::{html::H1, prelude::*};
 use leptos_router::{
     components::{Route, Router, Routes, A},
@@ -12,6 +14,7 @@ struct PageShown(StoredValue<bool>);
 
 fn main() {
     console_error_panic_hook::set_once();
+    theme::apply();
     leptos::mount::mount_to_body(App);
     // The shell says what to do if this message stays: the client has started, so it goes.
     if let Some(message) = document().get_element_by_id("start") {

@@ -35,6 +35,15 @@ pub fn router() -> Router {
             }),
         )
         .route(
+            "/assets/theme.css",
+            get(|| async {
+                file(
+                    "text/css; charset=utf-8",
+                    include_bytes!("../../client/theme.css"),
+                )
+            }),
+        )
+        .route(
             "/assets/style.css",
             get(|| async {
                 file(
