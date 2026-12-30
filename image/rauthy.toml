@@ -1,0 +1,27 @@
+# The identity provider in the image. It listens on loopback only; the Dusk server
+# forwards /auth/v1/ to it. Its keys and secrets are created at first start and are
+# not in this file.
+
+[cluster]
+node_id = 1
+nodes = ["1 127.0.0.1:8100 127.0.0.1:8200"]
+listen_addr_api = "127.0.0.1"
+listen_addr_raft = "127.0.0.1"
+
+[database]
+hiqlite = true
+
+[email]
+rauthy_admin_email = "admin@localhost"
+
+[server]
+listen_address = "127.0.0.1"
+port_http = 8081
+scheme = "http"
+pub_url = "localhost:8080"
+metrics_enable = false
+
+[webauthn]
+rp_id = "localhost"
+rp_origin = "http://localhost:8080"
+rp_name = "Dusk"
