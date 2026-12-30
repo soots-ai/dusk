@@ -6,6 +6,7 @@ use std::{env, fs, path::Path};
 /// Client files that can carry a colour.
 const CODE: [&str; 5] = ["rs", "css", "html", "js", "svg"];
 /// The theme, and the icon: a picture of its own, which the theme cannot reach.
+/// These two files of the client folder only, not others of the same name.
 const EXEMPT: [&str; 2] = ["theme.css", "favicon.svg"];
 
 const FUNCTIONS: [&str; 9] = [
@@ -44,6 +45,12 @@ const NAMES: &str = "aliceblue antiquewhite aqua aquamarine azure beige bisque b
     seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen \
     steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen";
 
+/// Words that can stand beside a colour in a style value, such as a border or a gradient.
+const VALUE_WORDS: &str = "at bottom center circle conic-gradient currentcolor dashed dotted \
+    double drop-shadow ellipse groove hidden important in inset left linear-gradient medium \
+    none outset overline radial-gradient ridge right solid thick thin to top transparent \
+    underline var wavy";
+
 fn in_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '-' || c == '_'
 }
@@ -75,17 +82,47 @@ fn raw_colours(code: &str) -> Vec<String> {
         start = at + c.len_utf8();
 
         let function = c == '(' && FUNCTIONS.contains(&word);
-        // A whole quoted string, or part of the value of a property that takes a colour.
-        let quoted = ['"', '\'']
-            .iter()
-            .any(|&quote| before.ends_with(quote) && after.starts_with(quote));
-        let named = NAMES.split_whitespace().any(|name| name == word)
-            && (quoted || is_colour_value(before));
+        let named = is_name(word) && (in_quoted_value(before, after) || is_colour_value(before));
         if function || named {
             found.push(word.to_string());
         }
     }
     found
+}
+
+fn is_name(word: &str) -> bool {
+    NAMES.split_whitespace().any(|name| name == word)
+}
+
+/// Whether the word between `before` and `after` stands in a quoted string that holds only a
+/// style value, such as "red" or "1px solid red", and no other text.
+fn in_quoted_value(before: &str, after: &str) -> bool {
+    ['"', '\''].into_iter().any(|quote| {
+        let (Some((_, head)), Some((tail, _))) =
+            (before.rsplit_once(quote), after.split_once(quote))
+        else {
+            return false;
+        };
+        // The code between two strings starts like this, and a value never does.
+        !head.trim_start().starts_with([',', ')', ';', ':', '='])
+            && is_value(head)
+            && is_value(tail)
+    })
+}
+
+/// Whether every part of the text can belong to a style value.
+fn is_value(text: &str) -> bool {
+    text.split(|c: char| c.is_whitespace() || ",()/!;\\".contains(c))
+        .all(|part| {
+            let number = part.trim_start_matches(['-', '+', '.']);
+            part.is_empty()
+                || number.starts_with(|c: char| c.is_ascii_digit())
+                // A custom property, or a place that `format!` fills.
+                || part.starts_with("--")
+                || part.starts_with('{')
+                || is_name(part)
+                || VALUE_WORDS.split_whitespace().any(|value| value == part)
+        })
 }
 
 /// Whether what follows `before` belongs to the value of a property that takes a colour.
@@ -98,17 +135,17 @@ fn is_colour_value(before: &str) -> bool {
     })
 }
 
-fn check(folder: &Path, checked: &mut usize, found: &mut Vec<String>) {
+fn check(client: &Path, folder: &Path, checked: &mut usize, found: &mut Vec<String>) {
     for entry in fs::read_dir(folder).expect("the client folder can be listed") {
         let path = entry.expect("the client folder can be listed").path();
         if path.is_dir() {
-            if !path.ends_with("target") {
-                check(&path, checked, found);
+            if path != client.join("target") {
+                check(client, &path, checked, found);
             }
             continue;
         }
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if !CODE.contains(&extension) || EXEMPT.iter().any(|name| path.ends_with(name)) {
+        if !CODE.contains(&extension) || EXEMPT.iter().any(|name| path == client.join(name)) {
             continue;
         }
         let code = fs::read_to_string(&path).expect("a client file can be read");
@@ -124,7 +161,7 @@ fn raw_colour_is_only_in_the_theme() {
     let server = env::var("CARGO_MANIFEST_DIR").expect("cargo names the package folder");
     let client = Path::new(&server).join("../client");
     let (mut checked, mut found) = (0, Vec::new());
-    check(&client, &mut checked, &mut found);
+    check(&client, &client, &mut checked, &mut found);
     assert!(checked > 0, "no client file was checked");
     assert!(
         found.is_empty(),
@@ -142,6 +179,8 @@ fn raw_colour_is_told_from_other_text() {
         "a { background: linear-gradient(to right, var(--color-surface), Tomato); }",
         r#"view! { <p style:color="red"/> }"#,
         r#"const STYLE: &str = "color: tomato;";"#,
+        r#"view! { <p style=("border", "1px solid red")></p> }"#,
+        r#"const A: &str = "1px solid red";"#,
     ] {
         assert!(!raw_colours(code).is_empty(), "missed in {code}");
     }
