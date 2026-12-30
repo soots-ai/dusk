@@ -163,7 +163,8 @@ Loading goes before the error, and the error before the empty text.
 | `disabled` | Optional. Cannot be used now |
 | `hidden` | Optional. Not rendered at all |
 
-The role is `textbox`, as it is a native `input` element of type `text`.
+The role is `textbox`, as it is a native `input` element of type `text`. The field takes the width
+of the space it stands in.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|
@@ -187,7 +188,8 @@ The role is `textbox`, as it is a native `input` element of type `text`.
 | `hidden` | Optional. Not rendered at all |
 
 The role is `alert` for an error and `status` for the other kinds. The colours only repeat the
-kind, so the text has to say what happened. The close button is a [button](#button).
+kind, so the text has to say what happened. The close button is a [button](#button). Where there
+is no room for it beside the text, it moves below.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|

@@ -93,6 +93,7 @@ h2 {
 .button[aria-busy="true"]::after,
 .field-box[aria-busy="true"]::after {
   content: "";
+  flex: none;
   width: var(--font-size-md);
   height: var(--font-size-md);
   border: var(--width-focus) solid;
@@ -230,6 +231,8 @@ h2 {
   align-items: flex-start;
   gap: var(--space-field);
   font-size: var(--font-size-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .field-label {
@@ -240,10 +243,13 @@ h2 {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  align-self: stretch;
 }
 
 .field-input {
-  width: var(--width-side);
+  flex: 1;
+  width: 100%;
+  min-width: 0;
   padding: var(--space-input) var(--space-cell);
   border: var(--width-border) solid var(--color-border);
   border-radius: var(--radius-input);
@@ -282,6 +288,7 @@ h2 {
 .banner,
 .toast {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-cell);
@@ -293,6 +300,11 @@ h2 {
 .banner {
   padding: var(--space-md) var(--space-card-top);
   border-radius: var(--radius-banner);
+}
+
+/* Where the text would get less than this, the close button moves below it. */
+.banner p {
+  flex: 1 1 var(--width-message-text);
 }
 
 .banner[data-kind="error"] {
@@ -347,7 +359,7 @@ h2 {
 /* A close button takes the colour of its message. */
 .banner .button,
 .toast .button {
-  flex: none;
+  max-width: 100%;
   padding: var(--space-hair) var(--space-sm);
   border: var(--width-border) solid currentColor;
   color: inherit;
@@ -367,9 +379,10 @@ h2 {
   margin-bottom: var(--space-lg);
 }
 
-/* A card, a table and a banner take the whole width of their example. */
+/* A card, a table, a text field and a banner take the whole width of their example. */
 .example > .card,
 .example > .table-scroll,
+.example > .field,
 .example > .banner {
   align-self: stretch;
 }
