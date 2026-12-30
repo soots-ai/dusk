@@ -23,9 +23,30 @@ docker run -d --name dusk -p 8080:8080 -v dusk-data:/var/lib/dusk \
 ```
 
 Every variable is described in [Configuration](configuration.md). The database and the identity
-provider's store, keys and secrets are in the volume `dusk-data`. On its first start the identity
-provider writes the password of `admin@localhost` to the container log, once. It names itself after
-`DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`.
+provider's store, keys and secrets are in the volume `dusk-data`. The identity provider names itself
+after `DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`.
+
+## The administrator of the identity provider
+
+The first start creates the account `admin@localhost` with a random password. It is not in the log.
+Read it from the data volume:
+
+```sh
+docker exec dusk cat /var/lib/dusk/identity/admin-password
+```
+
+Sign in at `<DUSK_PUBLIC_URL>/auth/v1/admin`, here `https://dusk.example.org/auth/v1/admin`, through
+[the proxy in front](configuration.md#the-proxy-in-front): the identity provider refuses a sign in
+from any other address. Before it opens the administrator page it asks you to register a passkey.
+Then change the password. The file keeps the first password only, so delete it afterwards:
+
+```sh
+docker exec dusk rm /var/lib/dusk/identity/admin-password
+```
+
+## Logs
+
+`docker logs dusk` shows all three parts. See [Logs](configuration.md#logs).
 
 ## Check
 
@@ -93,7 +114,8 @@ docker exec dusk-offline bash -c 'for path in / /auth/v1/.well-known/openid-conf
 target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
 
-With these two arguments it serves only and reads no environment variables. `--identity-provider`
-is where an identity provider listens for plain HTTP. Without arguments it is the entry point of the
+With these two arguments it serves only, and the one environment variable it reads is
+[`DUSK_LOG_LEVEL`](configuration.md#logs). `--identity-provider` is where an identity provider
+listens for plain HTTP. Without arguments it is the entry point of the
 image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy too,
 both of which must be on the `PATH`.

@@ -52,7 +52,7 @@ pub async fn forward(State(provider): State<IdentityProvider>, mut request: Requ
             Response::from_parts(parts, Body::new(body))
         }
         Err(error) => {
-            eprintln!("dusk: the identity provider did not answer: {error}");
+            tracing::error!("the identity provider did not answer: {error}");
             (
                 StatusCode::BAD_GATEWAY,
                 "The identity provider is not reachable.\n",

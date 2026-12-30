@@ -1,10 +1,15 @@
 //! The Dusk web client: the side navigation and the pages beside it.
 
+mod components;
+#[cfg(feature = "gallery")]
+mod gallery;
 mod theme;
 
+use components::nav_link::NavLink;
 use leptos::{html::H1, prelude::*};
 use leptos_router::{
-    components::{Route, Router, Routes, A},
+    components::{Route, Router, Routes},
+    hooks::use_location,
     path,
 };
 
@@ -30,27 +35,63 @@ fn App() -> impl IntoView {
         <Router>
             <div class="side">
                 <p class="brand">"Dusk"</p>
-                <nav aria-label="Main">
-                    <A href="/">"Overview"</A>
-                    <A href="/procedures">"Procedures"</A>
-                    <A href="/registers">"Registers"</A>
-                    <A href="/tasks">"Tasks"</A>
-                    <A href="/reports">"Reports"</A>
-                    <A href="/settings">"Settings"</A>
-                </nav>
+                <Navigation/>
             </div>
             <main>
-                <Routes fallback=|| view! { <Page title="Page not found"/> }>
+                <Routes fallback=not_found>
                     <Route path=path!("/") view=|| view! { <Page title="Overview"/> }/>
                     <Route path=path!("/procedures") view=|| view! { <Page title="Procedures"/> }/>
                     <Route path=path!("/registers") view=|| view! { <Page title="Registers"/> }/>
                     <Route path=path!("/tasks") view=|| view! { <Page title="Tasks"/> }/>
                     <Route path=path!("/reports") view=|| view! { <Page title="Reports"/> }/>
                     <Route path=path!("/settings") view=|| view! { <Page title="Settings"/> }/>
+                    <Route path=path!("/gallery") view=gallery_page/>
                 </Routes>
             </main>
         </Router>
     }
+}
+
+/// The links to the pages, with the one on screen marked.
+#[component]
+fn Navigation() -> impl IntoView {
+    let path = use_location().pathname;
+    let link = move |href: &'static str, label: &'static str| {
+        let current = Signal::derive(move || is_current(href, &path.read()));
+        view! { <NavLink href=href label=label current=current/> }
+    };
+
+    view! {
+        <nav aria-label="Main">
+            {link("/", "Overview")}
+            {link("/procedures", "Procedures")}
+            {link("/registers", "Registers")}
+            {link("/tasks", "Tasks")}
+            {link("/reports", "Reports")}
+            {link("/settings", "Settings")}
+        </nav>
+    }
+}
+
+/// Whether `path` is the page at `href` or one below it. Nothing is below the start page.
+fn is_current(href: &str, path: &str) -> bool {
+    path.strip_prefix(href)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+fn not_found() -> impl IntoView {
+    view! { <Page title="Page not found"/> }
+}
+
+#[cfg(feature = "gallery")]
+fn gallery_page() -> impl IntoView {
+    view! { <gallery::Gallery/> }
+}
+
+/// Without the feature the address is like any other unknown one.
+#[cfg(not(feature = "gallery"))]
+fn gallery_page() -> impl IntoView {
+    not_found()
 }
 
 /// A page with its heading, which takes the focus when the page changes.
@@ -75,5 +116,31 @@ fn Page(title: &'static str) -> impl IntoView {
         <h1 node_ref=heading tabindex="-1">
             {title}
         </h1>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_current;
+
+    #[test]
+    fn a_link_is_current_on_its_page_and_below_it_but_nothing_is_below_the_start_page() {
+        for (href, path) in [
+            ("/", "/"),
+            ("/tasks", "/tasks"),
+            ("/tasks", "/tasks/"),
+            ("/tasks", "/tasks/x"),
+        ] {
+            assert!(is_current(href, path), "{href} on {path}");
+        }
+        for (href, path) in [
+            ("/", "/tasks"),
+            ("/", "/no-such-page"),
+            ("/tasks", "/"),
+            ("/tasks", "/tasksx"),
+            ("/tasks", "/reports"),
+        ] {
+            assert!(!is_current(href, path), "{href} on {path}");
+        }
     }
 }

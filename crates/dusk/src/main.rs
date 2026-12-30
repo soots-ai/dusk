@@ -2,9 +2,12 @@
 //! Without arguments it is the entry point of the image.
 
 mod config;
+mod logging;
 mod proxy;
 #[cfg(test)]
 mod raw_colour;
+#[cfg(test)]
+mod second_component;
 #[cfg(test)]
 mod settings_docs;
 mod web;
@@ -17,7 +20,7 @@ use std::{
 };
 
 use anyhow::Context;
-use axum::{routing::any, Router};
+use axum::{middleware, routing::any, Router};
 use clap::Parser;
 use config::Settings;
 use hyper::http::uri::Authority;
@@ -53,24 +56,42 @@ fn address_and_port(value: &str) -> Result<Authority, String> {
 }
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() {
     let args = Args::parse();
     // Each of the two arguments requires the other.
     let (Some(listen), Some(identity_provider)) = (args.listen, args.identity_provider) else {
         // It returns only when the start did not happen.
-        eprintln!("dusk: {}", start());
-        process::exit(1);
+        refuse(&start());
     };
+    match config::log_level_from_environment() {
+        Ok(level) => logging::init(level),
+        Err(message) => refuse(&message),
+    }
+    if let Err(error) = serve(&listen, identity_provider).await {
+        tracing::error!("{error:#}");
+        process::exit(1);
+    }
+}
+
+/// Says why the server does not start, and ends.
+fn refuse(message: &str) -> ! {
+    println!("dusk: {message}");
+    process::exit(1);
+}
+
+async fn serve(listen: &str, identity_provider: Authority) -> anyhow::Result<()> {
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
     let app = Router::new()
         .route("/auth/v1", any(proxy::forward))
         .route("/auth/v1/", any(proxy::forward))
         .route("/auth/v1/{*path}", any(proxy::forward))
         .with_state(identity_provider)
-        .merge(web::router());
-    let listener = TcpListener::bind(&listen)
+        .merge(web::router())
+        .layer(middleware::from_fn(logging::requests));
+    let listener = TcpListener::bind(listen)
         .await
         .with_context(|| format!("cannot listen on {listen}"))?;
+    tracing::info!("listening on {listen}");
     axum::serve(listener, app).await?;
     Ok(())
 }
@@ -95,6 +116,7 @@ fn start() -> String {
         .arg(data)
         .arg(settings.port.to_string())
         .arg(server)
+        .arg(settings.log_level.to_string())
         .env_clear()
         .envs(
             std::env::vars_os()

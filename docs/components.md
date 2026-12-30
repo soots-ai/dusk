@@ -1,0 +1,360 @@
+# Components
+
+Every element of the web client's interface is built once, as a component under the one theme, and
+used everywhere. A screen composes components and holds no styling of its own. The components are
+in `crates/client/src/components/`.
+
+## The contract
+
+Every component follows these rules. A component that cannot meet them is not added.
+
+- **Inputs:** every visible text and every accessible name comes from the caller. The component
+  holds no text of its own.
+- **States:** of empty, loading, error, disabled and read only, the component has those that apply
+  to it. A state that does not apply is named in the component's documentation, with the reason.
+- **Hidden:** the caller can hide the component. It is then neither shown nor reachable by keyboard
+  or assistive software. Disabled is the exception, hiding is the rule.
+- **Keyboard:** everything it does works with the keyboard alone, and focus is visible.
+- **Assistive software:** it exposes a role and an accessible name.
+- **Theme:** colours and sizes come only from the theme file, `crates/client/theme.css`. The theme
+  checks, one for colours and one for sizes, pass: `cargo test --package dusk raw_`.
+- **Tests:** the committed tests render it in each state that applies and check the observable
+  result.
+
+A new component also gets a section on this page, an entry in [the test that finds a second
+implementation](#one-implementation-of-each-component) and an example of each of its states in the
+gallery.
+
+## Button
+
+`components::button::Button`, styled by `.button` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible text, which is also the accessible name |
+| `on_press` | Runs once for each click, Enter or Space |
+| `loading` | Optional. Busy with what was asked |
+| `disabled` | Optional. Cannot be used now |
+| `submit` | Optional. Submits the form it stands in, which then does what was asked |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `button`, as it is a native `button` element.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Loading | Yes | A turning ring, `aria-busy="true"` and `aria-disabled="true"`. It keeps the focus and does not activate |
+| Disabled | Yes | The native `disabled` attribute. It does not activate and Tab passes it |
+| Empty | No | A button shows no data that could be missing, and its caller always gives it a text |
+| Error | No | A button holds no value that can be wrong. The screen reports a failed action |
+| Read only | No | A button has no value to read. One that cannot be used is disabled or hidden |
+
+## Navigation link
+
+`components::nav_link::NavLink`, styled by `.nav-link` in `crates/client/style.css`. It is made
+for the surface of the navigation.
+
+| Input | Meaning |
+|---|---|
+| `href` | The address of the page it leads to |
+| `label` | The visible text, which is also the accessible name |
+| `current` | Optional. Its page is the one on screen: it is marked, with `aria-current="page"` |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `link`, as it is a native `a` element. Enter follows it.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A link shows no data that could be missing, and its caller always gives it a text |
+| Loading | No | Following it only changes the page. The page reports its own loading |
+| Error | No | A link holds no value that can be wrong. A page that does not exist says so itself |
+| Disabled | No | A link that cannot be followed is hidden |
+| Read only | No | A link has no value to read |
+
+## Card
+
+`components::card::Card`, a container with a title, styled by `.card` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `title` | The visible title, which is also the accessible name |
+| content | What stands between the tags |
+| `loading` | Optional. A text while the content is on its way |
+| `error` | Optional. A text when the content could not be had |
+| `empty` | Optional. A text when there is nothing to show |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `region`, as it is a `section` element with a name.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Loading | Yes | The title and the loading text, with `aria-busy="true"` |
+| Error | Yes | The title and the error text |
+| Empty | Yes | The title and the empty text |
+| Disabled | No | A card does nothing that could be unavailable. A control inside it has its own state |
+| Read only | No | A card holds no value that could be changed |
+
+When more than one of `loading`, `error` and `empty` has a text, the first in this order is shown.
+The card itself takes no keyboard focus. A [table](#table) that is the only content reaches the
+card's edges.
+
+## Badge
+
+`components::badge::Badge`, a short status, styled by `.badge` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `text` | The visible text, which is also the accessible name. It says the status |
+| `kind` | Optional. `BadgeKind::Neutral` (the default), `Good`, `Warning` or `Bad`: the colours |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `note`. It is not a live region: a screen announces a change of status where needed.
+In a table cell a long text wraps. It takes no keyboard focus, as it does nothing.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A badge is its text, which the caller always gives it. With no status, hide it |
+| Loading | No | What holds the badge says that it is loading |
+| Error | No | A badge holds no value that can be wrong. A bad status is the kind `Bad` |
+| Disabled | No | A badge does nothing that could be unavailable |
+| Read only | No | A badge has no value that could be changed |
+
+## Table
+
+`components::table::Table`, column headings and rows, styled by `.table` and `.table-scroll` in
+`crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `name` | The accessible name |
+| `columns` | The column headings |
+| `rows` | The cells of each row, one for each column. A cell can hold another component |
+| `empty_text` | Shown when there are no rows |
+| `loading` | Optional. A text while the rows are on their way |
+| `error` | Optional. A text when the rows could not be had |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `table`, and each heading is a `columnheader`. A table wider than its space scrolls
+within itself. The element that scrolls has the table's name and takes the focus with Tab; the
+arrow keys then scroll it.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No rows: the headings and the empty text |
+| Loading | Yes | The headings and the loading text, with `aria-busy="true"` |
+| Error | Yes | The headings and the error text |
+| Disabled | No | A plain table does nothing that could be unavailable. A control in a cell has its own state |
+| Read only | No | A plain table only shows values: none can be changed in it |
+
+Loading goes before the error, and the error before the empty text.
+
+## Text field
+
+`components::text_field::TextField`, a label, a one line input and a validation message, styled by
+`.field` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name. A click on it moves to the field |
+| `value` | The text in the field |
+| `on_input` | Runs with the whole text after each change the person makes. The caller keeps it |
+| `placeholder` | Optional. Shown while the field is empty |
+| `message` | Optional. What is wrong with the value |
+| `loading` | Optional. The value is on its way |
+| `readonly` | Optional. The text can be read and selected, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `textbox`, as it is a native `input` element of type `text`. The field takes the width
+of the space it stands in.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No text: the placeholder, when the caller gives one |
+| Loading | Yes | A turning ring and `aria-busy="true"`. It keeps the focus and takes no typing, as the value that arrives would replace it. It is read only meanwhile |
+| Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | The native `readonly` attribute. It takes the focus and its text can be selected |
+
+## Searchable select
+
+`components::searchable_select::SearchableSelect`, a field in which a person types to narrow a
+list of options and picks one. Its field looks like a [text field](#text-field); the list is
+styled by `.select-popup` and `.select-option` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name of the field and of the list |
+| `options` | The options, each a text of its own |
+| `value` | The chosen option, or none. The caller keeps it |
+| `on_pick` | Runs once for each pick, with the picked option |
+| `empty_text` | Shown when no option matches, or there are none |
+| `loading` | Optional. A text while the options are on their way |
+| `error` | Optional. A text when the options could not be had |
+| `readonly` | Optional. The choice can be read, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+The field has the role `combobox`, the list `listbox` and each entry `option`.
+
+Typing shows the options whose text contains what was typed, whatever the letter case. A click on
+the field, or Arrow Down or Arrow Up in it, opens the list with every option. The arrow keys move
+the mark, which the field exposes with `aria-activedescendant`; the focus stays on the field.
+Enter or a click picks an option and closes the list. Escape, or leaving the field, closes the
+list and keeps the earlier choice. Inside a [dialog](#dialog), Escape with the list open closes
+only the list.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No match, or no options: the list shows the empty text |
+| Loading | Yes | The list shows the loading text in place of the options. A turning ring and `aria-busy="true"` beside the field |
+| Error | Yes | The list shows the error text in place of the options |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | The native `readonly` attribute. It takes the focus, and the list does not open |
+
+Loading goes before the error, and the error before the empty text.
+
+## Banner
+
+`components::banner::Banner`, a message that stays in the page, styled by `.banner` in
+`crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `text` | The visible message |
+| `kind` | Optional. `MessageKind::Info` (the default), `Success`, `Warning` or `Error`: the colours and the role |
+| `close_label` | The text of the close button, which is also its accessible name |
+| `on_close` | Runs when the person closes it. The caller then hides or removes it |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `alert` for an error and `status` for the other kinds. The colours only repeat the
+kind, so the text has to say what happened. The close button is a [button](#button). Where there
+is no room for it beside the text, it moves below.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A banner is its text, which the caller always gives it. With nothing to say, hide it |
+| Loading | No | What holds the banner says that it is loading. A message is shown once there is one |
+| Error | Yes | The kind `Error`: an alert |
+| Disabled | No | A message cannot be unavailable, and it can always be closed |
+| Read only | No | A banner holds no value that could be changed |
+
+## Toast
+
+`components::toast::Toast`, a short message above the page, styled by `.toast` in
+`crates/client/style.css`. It stands in a `components::toast::ToastStack`, which keeps toasts at
+the lower edge of the window, one over the other. A screen has one stack.
+
+The inputs, the roles and the close button are those of the [banner](#banner).
+
+A toast does not take the focus when it appears. It has no timer: it stays until the person closes
+it or the caller removes it. It is reached with Tab where the stack stands in the page.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A toast is its text, which the caller always gives it. With nothing to say, show none |
+| Loading | No | A toast reports what has happened. What is still running says so itself |
+| Error | Yes | The kind `Error`: an alert |
+| Disabled | No | A message cannot be unavailable, and it can always be closed |
+| Read only | No | A toast holds no value that could be changed |
+
+## Dialog
+
+`components::dialog::Dialog`, a modal dialog with a confirmation form, styled by `.dialog` in
+`crates/client/style.css`. It is built from the [button](#button); form content is usually a
+[text field](#text-field).
+
+| Input | Meaning |
+|---|---|
+| `open` | Whether it is on screen |
+| `title` | The visible title, which is also the accessible name |
+| `text` | What the person is asked to confirm. It is also the accessible description |
+| `confirm_label` | The text of the confirm button, which is also its accessible name |
+| `cancel_label` | The text of the cancel button, which is also its accessible name |
+| `on_confirm` | Runs once for each confirmation. The caller does the work and closes the dialog |
+| `on_cancel` | Runs on Escape and on the cancel button. The caller closes the dialog |
+| content | Optional. Form content between the text and the buttons |
+| `loading` | Optional. The caller is working on a confirmation |
+| `error` | Optional. What went wrong with the confirmation |
+
+The caller hides the dialog by setting `open` to `false`: it is then not rendered at all.
+
+The role is `dialog`, as it is a native `dialog` element, shown as modal. The page behind is
+dimmed and cannot be reached or scrolled. A click on it does not close the dialog.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first |
+| Escape | Cancels, also while loading |
+| Enter in a field | Confirms |
+| Enter or Space on a button | Cancels or confirms |
+
+An Enter that is held down counts once: its repeats neither confirm nor cancel. In a textarea
+they still add lines.
+
+Opening moves the focus to the first control. Closing gives it back to what had it before, which
+is normally the control that opened the dialog.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No form content: the title, the text and the two buttons |
+| Loading | Yes | The confirm button is busy, as a [button](#button) is, and confirming does nothing. Cancel and Escape still close the dialog; closing does not stop the caller's work. The caller sets `loading` in `on_confirm` |
+| Error | Yes | The error text above the buttons, as an alert. The dialog can be confirmed again |
+| Disabled | No | A dialog that cannot be used is not opened |
+| Read only | No | A dialog holds no value of its own. A field in it has its own state |
+
+## One implementation of each component
+
+The test `no_component_is_built_outside_the_library`, in `crates/dusk/src/second_component.rs`,
+reads the client's `.rs`, `.html` and `.js` files outside `src/components/`. It fails when one of
+them builds a component of the library again, and names the file and the line. Run it with:
+
+```sh
+cargo test --package dusk second_component
+```
+
+It looks for the HTML element of a component, as a tag or as a call that creates one, and for text
+such as its role or its class. It reads text, not Rust: a string with such a tag is found too.
+Lines that are only a comment are skipped.
+
+To add a later component:
+
+1. Add its file to `crates/client/src/components/` and name it in `mod.rs`.
+2. Add one entry to `COMPONENTS` in `crates/dusk/src/second_component.rs`: the name of the file,
+   the HTML elements that draw it, and any other text that does. For a component `divider.rs`
+   that draws an `hr` element:
+
+   ```rust
+   Component {
+       module: "divider",
+       elements: &["hr"],
+       text: &[],
+   },
+   ```
+
+3. Run the command above. It also fails for a file in `components/` that has no entry.
+
+## The gallery
+
+The gallery, at `/gallery`, shows every component in every state that applies, how often each
+example button was activated and each example dialog confirmed, and what each example select was
+used to choose. It is for development: it is only
+built with the Cargo feature `gallery`, which is off by default. Never release a build that has it.
+
+With what [the build](build.md) needs, run from the root of the repository:
+
+```sh
+cargo build --release --locked --offline --package dusk --features gallery
+target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
+```
+
+Then open `http://127.0.0.1:8080/gallery`. The gallery needs no identity provider, so nothing has
+to listen on the second address. If `CARGO_TARGET_DIR` is set, the server is in `release/` under
+that folder.
+
+The next build without `--features gallery` leaves the gallery out again.
+
+## Tests
+
+```sh
+cargo test --package dusk-client
+```

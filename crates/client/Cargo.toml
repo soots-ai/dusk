@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The page at /gallery that shows every component. For development, never for a release.
+gallery = []
+
 [dependencies]
 console_error_panic_hook.workspace = true
 futures.workspace = true
@@ -22,4 +26,6 @@ wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
 
 [dev-dependencies]
+# Renders components to HTML in native tests.
+tachys = { version = "0.2", features = ["ssr"] }
 wasm-bindgen-test.workspace = true
