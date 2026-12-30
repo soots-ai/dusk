@@ -39,22 +39,49 @@ pre {
 .brand {
   display: flex;
   align-items: center;
+  gap: var(--space-sm);
   height: var(--height-bar);
-  padding: 0 var(--space-card-top);
+  padding: var(--space-card-top) var(--space-card-top) var(--space-cell);
+  line-height: 1;
   font-family: var(--font-family-brand);
   font-size: var(--font-size-xl);
   letter-spacing: var(--letter-spacing-brand);
   text-transform: uppercase;
 }
 
+/* The logo on its tile, left of the name. */
+.logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-logo);
+  height: var(--size-logo);
+  border-radius: var(--radius-logo);
+  background: var(--color-logo-tile);
+}
+
+.logo img {
+  width: var(--size-logo-image);
+  height: var(--size-logo-image);
+}
+
 /* The navigation link component. */
 .nav-link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
   padding: var(--space-entry) var(--space-sm);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
   color: var(--color-nav-text);
   text-decoration: none;
+}
+
+.nav-icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
 }
 
 .nav-link:hover {

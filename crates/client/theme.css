@@ -43,6 +43,9 @@
   /* Dims the page behind a dialog. */
   --color-scrim: rgb(9 9 11 / 0.28);
 
+  /* Behind the logo, in both sets. */
+  --color-logo-tile: #1a1033;
+
   /* Text, the fixed width text and the name of the product. */
   --font-family: Inter, system-ui, -apple-system, sans-serif;
   --font-family-mono: "Geist Mono", ui-monospace, monospace;
@@ -84,6 +87,11 @@
   --radius-input: 8px;
   --radius-banner: 10px;
   --width-side: 220px;
+  /* An icon, and the logo: its tile and how much of the tile the picture takes. */
+  --size-icon: 16px;
+  --size-logo: 28px;
+  --size-logo-image: 64%;
+  --radius-logo: 24%;
   --height-bar: 52px;
   --width-message-text: 200px;
   --width-focus: 2px;
