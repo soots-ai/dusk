@@ -23,7 +23,8 @@ fn build_client() -> Result<(), String> {
     let target = out.join("client-target");
     let web = out.join("web");
 
-    let cargo = Command::new(variable("CARGO")?)
+    let mut cargo = Command::new(variable("CARGO")?);
+    cargo
         .args(["build", "--locked", "--release"])
         .args(["--package", "dusk-client"])
         .args(["--target", "wasm32-unknown-unknown"])
@@ -32,8 +33,12 @@ fn build_client() -> Result<(), String> {
         // Flags and wrappers meant for the server's build, such as clippy's or coverage's.
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
-        .env_remove("RUSTC_WORKSPACE_WRAPPER")
-        .status();
+        .env_remove("RUSTC_WORKSPACE_WRAPPER");
+    // The server has no gallery itself: its feature of that name is for the client.
+    if env::var_os("CARGO_FEATURE_GALLERY").is_some() {
+        cargo.args(["--features", "gallery"]);
+    }
+    let cargo = cargo.status();
     succeeded("cargo build of dusk-client", cargo)?;
 
     let bindgen = |program: PathBuf| {

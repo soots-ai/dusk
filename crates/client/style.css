@@ -55,6 +55,70 @@ h1 {
   font-size: var(--font-size-xl);
 }
 
+h2 {
+  margin: var(--space-xl) 0 var(--space-md);
+  font-size: var(--font-size-lg);
+}
+
+/* The button component. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-lg);
+  border: none;
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--color-action-text);
+  background: var(--color-action);
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: var(--width-focus) solid var(--color-text);
+  outline-offset: var(--width-focus);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* A turning ring beside the caller's text, without words of its own. */
+.button[aria-busy="true"]::after {
+  content: "";
+  width: var(--font-size-md);
+  height: var(--font-size-md);
+  border: var(--width-focus) solid;
+  border-right-color: transparent;
+  border-radius: var(--font-size-md);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button[aria-busy="true"]::after {
+    animation: turn 1s linear infinite;
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* One example in the development gallery. */
+.example {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+
 .start {
   padding: var(--space-xl);
 }

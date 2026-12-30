@@ -1,5 +1,10 @@
 //! The Dusk web client: the side navigation and the pages beside it.
 
+// No screen of the shell uses a component yet: only the gallery and the tests build the library.
+#[cfg(any(feature = "gallery", test))]
+mod components;
+#[cfg(feature = "gallery")]
+mod gallery;
 mod theme;
 
 use leptos::{html::H1, prelude::*};
@@ -40,17 +45,33 @@ fn App() -> impl IntoView {
                 </nav>
             </div>
             <main>
-                <Routes fallback=|| view! { <Page title="Page not found"/> }>
+                <Routes fallback=not_found>
                     <Route path=path!("/") view=|| view! { <Page title="Overview"/> }/>
                     <Route path=path!("/procedures") view=|| view! { <Page title="Procedures"/> }/>
                     <Route path=path!("/registers") view=|| view! { <Page title="Registers"/> }/>
                     <Route path=path!("/tasks") view=|| view! { <Page title="Tasks"/> }/>
                     <Route path=path!("/reports") view=|| view! { <Page title="Reports"/> }/>
                     <Route path=path!("/settings") view=|| view! { <Page title="Settings"/> }/>
+                    <Route path=path!("/gallery") view=gallery_page/>
                 </Routes>
             </main>
         </Router>
     }
+}
+
+fn not_found() -> impl IntoView {
+    view! { <Page title="Page not found"/> }
+}
+
+#[cfg(feature = "gallery")]
+fn gallery_page() -> impl IntoView {
+    view! { <gallery::Gallery/> }
+}
+
+/// Without the feature the address is like any other unknown one.
+#[cfg(not(feature = "gallery"))]
+fn gallery_page() -> impl IntoView {
+    not_found()
 }
 
 /// A page with its heading, which takes the focus when the page changes.
