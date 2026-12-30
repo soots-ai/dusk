@@ -6,7 +6,7 @@ use std::{collections::BTreeSet, env, fs, path::Path};
 
 /// Strings of the client's Rust code that are never shown: names that the browser reads, and names
 /// of placeholders.
-const NOT_TEXT: [&str; 29] = [
+const NOT_TEXT: [&str; 30] = [
     "(prefers-color-scheme: dark)",
     "alert",
     "bad",
@@ -33,6 +33,7 @@ const NOT_TEXT: [&str; 29] = [
     "submit",
     "success",
     "system",
+    "tab",
     "text",
     "toast",
     "warning",
@@ -41,8 +42,9 @@ const NOT_TEXT: [&str; 29] = [
 const ARIA_VALUE: &str = "true";
 /// Macros whose strings are not shown on the page: paths, and lines of the browser console.
 const MACROS: [&str; 5] = ["debug_warn", "error", "include_str", "path", "warn"];
-/// Functions whose string names something in the page: a selector, or a part of an element's id.
-const LOOKUPS: [&str; 3] = ["matches", "part", "query_selector_all"];
+/// Functions whose string names something in the page: a selector, a class, or a part of an
+/// element's id.
+const LOOKUPS: [&str; 4] = ["draw", "matches", "part", "query_selector_all"];
 /// Attributes whose value is not shown. `data-` attributes are not either.
 const HIDDEN_ATTRIBUTES: [&str; 21] = [
     "aria-autocomplete",
@@ -547,6 +549,7 @@ fn visible_text_is_told_from_other_code() {
         r#"match key { "ArrowUp" | "Tab" if open => {} "Enter" => {} }"#,
         r#"key == "ArrowDown" && field.matches(":disabled")"#,
         r#"let id = format!("{id}-title"); Path("M13 6h8")"#,
+        r#"view! { <div>{icon.draw("nav-icon")}</div> }"#,
     ] {
         assert_eq!(in_rust(code, &keys), Vec::new(), "found in {code}");
     }

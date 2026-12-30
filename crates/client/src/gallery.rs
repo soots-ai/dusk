@@ -254,30 +254,30 @@ pub fn Gallery() -> impl IntoView {
         />
         <h2>{t("gallery.toast")}</h2>
         <ToastExample/>
-        <h2>"Page header"</h2>
+        <h2>{t("gallery.page-header")}</h2>
         <PageHeaderExamples/>
-        <h2>"Tabs"</h2>
+        <h2>{t("gallery.tabs")}</h2>
         <TabsExample
-            caption="With counts"
-            name="Supplier records"
-            tabs=&[("Open", Some(3)), ("Overdue", Some(12)), ("Closed", Some(0))]
+            caption="gallery.with-counts"
+            name="gallery.supplier-records"
+            tabs=&[("gallery.open", Some(3)), ("gallery.overdue", Some(12)), ("gallery.closed", Some(0))]
         />
         <TabsExample
-            caption="Without counts"
-            name="Supplier views"
-            tabs=&[("Details", None), ("Contacts", None), ("History", None)]
+            caption="gallery.without-counts"
+            name="gallery.supplier-views"
+            tabs=&[("gallery.details", None), ("gallery.contacts", None), ("gallery.history", None)]
         />
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <Tabs
-                name="Old views"
-                tabs=vec![Tab::new("Old details")]
+                name=t("gallery.old-views")
+                tabs=vec![Tab::new(t("gallery.old-details"))]
                 selected=0
                 on_select=|_| {}
                 hidden=true
             />
         </figure>
-        <h2>"Empty state"</h2>
+        <h2>{t("gallery.empty-state")}</h2>
         <EmptyStateExamples/>
     }
 }
@@ -287,46 +287,47 @@ pub fn Gallery() -> impl IntoView {
 fn PageHeaderExamples() -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>"Description and actions"</figcaption>
+            <figcaption>{t("gallery.description-and-actions")}</figcaption>
             <PageHeader
-                title="Suppliers"
-                description=Some("Everyone you buy services from".to_string())
+                title=t("gallery.suppliers")
+                description=Some(t("gallery.suppliers.description"))
             >
-                <Button label="Export" on_press=|()| {}/>
-                <Button label="Add supplier" on_press=|()| {}/>
+                <Button label=t("gallery.export") on_press=|()| {}/>
+                <Button label=t("gallery.add-supplier") on_press=|()| {}/>
             </PageHeader>
         </figure>
         <figure class="example">
-            <figcaption>"Description only"</figcaption>
+            <figcaption>{t("gallery.description-only")}</figcaption>
             <PageHeader
-                title="Contracts"
-                description=Some("What was agreed with each supplier".to_string())
+                title=t("gallery.contracts")
+                description=Some(t("gallery.contracts.description"))
             />
         </figure>
         <figure class="example">
-            <figcaption>"One action only"</figcaption>
-            <PageHeader title="Reviews">
-                <Button label="Start review" on_press=|()| {}/>
+            <figcaption>{t("gallery.one-action")}</figcaption>
+            <PageHeader title=t("gallery.reviews")>
+                <Button label=t("gallery.start-review") on_press=|()| {}/>
             </PageHeader>
         </figure>
         <figure class="example">
-            <figcaption>"Title only"</figcaption>
-            <PageHeader title="Exits"/>
+            <figcaption>{t("gallery.title-only")}</figcaption>
+            <PageHeader title=t("gallery.exits")/>
         </figure>
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <PageHeader
-                title="Old suppliers"
-                description=Some("Suppliers of earlier years".to_string())
+                title=t("gallery.old-suppliers")
+                description=Some(t("gallery.old-suppliers.description"))
                 hidden=true
             >
-                <Button label="Restore supplier" on_press=|()| {}/>
+                <Button label=t("gallery.restore-supplier") on_press=|()| {}/>
             </PageHeader>
         </figure>
     }
 }
 
-/// A row of tabs, each with or without a count, and what its caller was last told.
+/// A row of tabs, each with or without a count, and what its caller was last told. The texts are
+/// keys of the language files.
 #[component]
 fn TabsExample(
     caption: &'static str,
@@ -336,19 +337,20 @@ fn TabsExample(
     let selected = RwSignal::new(0_usize);
     let row = tabs
         .iter()
-        .map(|&(label, count)| Tab::new(label).count(count))
+        .map(|&(label, count)| Tab::new(t(label)).count(count))
         .collect::<Vec<_>>();
+    let chosen = move || tabs.get(selected.get()).map(|(label, _)| t(label));
 
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <Tabs
-                name=name
+                name=t(name)
                 tabs=row
                 selected=selected
                 on_select=move |place| selected.set(place)
             />
-            <p>"Selected: " {move || tabs.get(selected.get()).map(|(label, _)| *label)}</p>
+            <p>{move || t_with("gallery.selected", &[("tab", &chosen().unwrap_or_default())])}</p>
         </figure>
     }
 }
@@ -358,29 +360,29 @@ fn TabsExample(
 fn EmptyStateExamples() -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>"With an action"</figcaption>
+            <figcaption>{t("gallery.with-action")}</figcaption>
             <EmptyState
                 icon=Icon::Package
-                title="No suppliers yet"
-                text="Add the first one to start."
+                title=t("gallery.no-suppliers")
+                text=t("gallery.no-suppliers.text")
             >
-                <Button label="Add first supplier" on_press=|()| {}/>
+                <Button label=t("gallery.add-first-supplier") on_press=|()| {}/>
             </EmptyState>
         </figure>
         <figure class="example">
-            <figcaption>"Without an action"</figcaption>
+            <figcaption>{t("gallery.without-action")}</figcaption>
             <EmptyState
                 icon=Icon::FileText
-                title="No contracts yet"
-                text="Contracts appear here."
+                title=t("gallery.no-contracts")
+                text=t("gallery.no-contracts.text")
             />
         </figure>
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <EmptyState
                 icon=Icon::Package
-                title="No old suppliers"
-                text="Suppliers of earlier years appear here."
+                title=t("gallery.no-old-suppliers")
+                text=t("gallery.no-old-suppliers.text")
                 hidden=true
             />
         </figure>
