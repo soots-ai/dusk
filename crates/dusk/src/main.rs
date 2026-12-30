@@ -2,6 +2,8 @@
 //! Without arguments it is the entry point of the image.
 
 mod config;
+#[cfg(test)]
+mod language_files;
 mod logging;
 mod proxy;
 #[cfg(test)]
@@ -10,6 +12,8 @@ mod raw_colour;
 mod second_component;
 #[cfg(test)]
 mod settings_docs;
+#[cfg(test)]
+mod visible_text;
 mod web;
 
 use std::{
@@ -67,7 +71,11 @@ async fn main() {
         Ok(level) => logging::init(level),
         Err(message) => refuse(&message),
     }
-    if let Err(error) = serve(&listen, identity_provider).await {
+    let default_language = match config::default_language_from_environment() {
+        Ok(language) => language,
+        Err(message) => refuse(&message),
+    };
+    if let Err(error) = serve(&listen, identity_provider, default_language).await {
         tracing::error!("{error:#}");
         process::exit(1);
     }
@@ -79,14 +87,18 @@ fn refuse(message: &str) -> ! {
     process::exit(1);
 }
 
-async fn serve(listen: &str, identity_provider: Authority) -> anyhow::Result<()> {
+async fn serve(
+    listen: &str,
+    identity_provider: Authority,
+    default_language: Option<&str>,
+) -> anyhow::Result<()> {
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
     let app = Router::new()
         .route("/auth/v1", any(proxy::forward))
         .route("/auth/v1/", any(proxy::forward))
         .route("/auth/v1/{*path}", any(proxy::forward))
         .with_state(identity_provider)
-        .merge(web::router())
+        .merge(web::router(default_language))
         .layer(middleware::from_fn(logging::requests));
     let listener = TcpListener::bind(listen)
         .await
@@ -117,6 +129,7 @@ fn start() -> String {
         .arg(settings.port.to_string())
         .arg(server)
         .arg(settings.log_level.to_string())
+        .arg(settings.default_language)
         .env_clear()
         .envs(
             std::env::vars_os()

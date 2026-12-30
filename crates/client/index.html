@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="@LANGUAGE@" data-default-language="@DEFAULT_LANGUAGE@">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dusk</title>
+<title>{{app.name}}</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/theme.css">
 <link rel="stylesheet" href="/assets/style.css">
 <script type="module" src="/assets/client.js"></script>
 </head>
 <body>
-<p id="start" class="start">Loading Dusk. If this message stays, Dusk could not load. Reload the page, or try a current browser with WebAssembly.</p>
-<noscript>Dusk needs JavaScript and WebAssembly.</noscript>
+<p id="start" class="start">{{start.loading}}</p>
+<noscript>{{start.no-script}}</noscript>
 </body>
 </html>

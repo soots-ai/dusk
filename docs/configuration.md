@@ -16,7 +16,7 @@ setup page. An empty value counts as not set.
 | `DUSK_SMTP_PASSWORD` | no | | Password at the mail server. |
 | `DUSK_SMTP_FROM` | no | | Address that mail is sent from. |
 | `DUSK_SMTP_MODE` | no | `starttls` | How to connect to the mail server: `starttls`, `tls` or `none`. |
-| `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. |
+| `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. See [Languages](languages.md). |
 | `DUSK_LOG_LEVEL` | no | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`. See [Logs](#logs). |
 
 No other variable changes a setting: PostgreSQL, the identity provider and the server get only

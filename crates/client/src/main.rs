@@ -3,9 +3,11 @@
 mod components;
 #[cfg(feature = "gallery")]
 mod gallery;
+mod i18n;
 mod theme;
 
 use components::nav_link::NavLink;
+use i18n::{t, t_with};
 use leptos::{html::H1, prelude::*};
 use leptos_router::{
     components::{Route, Router, Routes},
@@ -20,6 +22,7 @@ struct PageShown(StoredValue<bool>);
 fn main() {
     console_error_panic_hook::set_once();
     theme::apply();
+    i18n::init();
     leptos::mount::mount_to_body(App);
     // The shell says what to do if this message stays: the client has started, so it goes.
     if let Some(message) = document().get_element_by_id("start") {
@@ -34,17 +37,17 @@ fn App() -> impl IntoView {
     view! {
         <Router>
             <div class="side">
-                <p class="brand">"Dusk"</p>
+                <p class="brand">{t("app.name")}</p>
                 <Navigation/>
             </div>
             <main>
                 <Routes fallback=not_found>
-                    <Route path=path!("/") view=|| view! { <Page title="Overview"/> }/>
-                    <Route path=path!("/procedures") view=|| view! { <Page title="Procedures"/> }/>
-                    <Route path=path!("/registers") view=|| view! { <Page title="Registers"/> }/>
-                    <Route path=path!("/tasks") view=|| view! { <Page title="Tasks"/> }/>
-                    <Route path=path!("/reports") view=|| view! { <Page title="Reports"/> }/>
-                    <Route path=path!("/settings") view=|| view! { <Page title="Settings"/> }/>
+                    <Route path=path!("/") view=|| view! { <Page title=t("nav.overview")/> }/>
+                    <Route path=path!("/procedures") view=|| view! { <Page title=t("nav.procedures")/> }/>
+                    <Route path=path!("/registers") view=|| view! { <Page title=t("nav.registers")/> }/>
+                    <Route path=path!("/tasks") view=|| view! { <Page title=t("nav.tasks")/> }/>
+                    <Route path=path!("/reports") view=|| view! { <Page title=t("nav.reports")/> }/>
+                    <Route path=path!("/settings") view=|| view! { <Page title=t("nav.settings")/> }/>
                     <Route path=path!("/gallery") view=gallery_page/>
                 </Routes>
             </main>
@@ -58,17 +61,17 @@ fn Navigation() -> impl IntoView {
     let path = use_location().pathname;
     let link = move |href: &'static str, label: &'static str| {
         let current = Signal::derive(move || is_current(href, &path.read()));
-        view! { <NavLink href=href label=label current=current/> }
+        view! { <NavLink href=href label=t(label) current=current/> }
     };
 
     view! {
-        <nav aria-label="Main">
-            {link("/", "Overview")}
-            {link("/procedures", "Procedures")}
-            {link("/registers", "Registers")}
-            {link("/tasks", "Tasks")}
-            {link("/reports", "Reports")}
-            {link("/settings", "Settings")}
+        <nav aria-label=t("nav.label")>
+            {link("/", "nav.overview")}
+            {link("/procedures", "nav.procedures")}
+            {link("/registers", "nav.registers")}
+            {link("/tasks", "nav.tasks")}
+            {link("/reports", "nav.reports")}
+            {link("/settings", "nav.settings")}
         </nav>
     }
 }
@@ -80,7 +83,7 @@ fn is_current(href: &str, path: &str) -> bool {
 }
 
 fn not_found() -> impl IntoView {
-    view! { <Page title="Page not found"/> }
+    view! { <Page title=t("not-found.title")/> }
 }
 
 #[cfg(feature = "gallery")]
@@ -96,15 +99,16 @@ fn gallery_page() -> impl IntoView {
 
 /// A page with its heading, which takes the focus when the page changes.
 #[component]
-fn Page(title: &'static str) -> impl IntoView {
+fn Page(title: String) -> impl IntoView {
     let heading = NodeRef::<H1>::new();
     let PageShown(shown) = expect_context();
+    let document_title = t_with("page.title", &[("page", &title)]);
 
     Effect::new(move |_| {
         let Some(heading) = heading.get() else {
             return;
         };
-        document().set_title(&format!("{title} - Dusk"));
+        document().set_title(&document_title);
         if shown.get_value() {
             // Fails only for an element that cannot take the focus, which a heading with a tabindex can.
             let _ = heading.focus();
