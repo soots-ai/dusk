@@ -9,6 +9,7 @@ pub enum Shape {
     Circle(&'static str),
 }
 
+use leptos::prelude::*;
 use Shape::{Circle, Path};
 
 /// An icon, by what it stands for in Lucide.
@@ -20,10 +21,39 @@ pub enum Icon {
     CircleCheck,
     FileText,
     Settings,
+    #[cfg(any(feature = "gallery", test))]
+    Package,
 }
 
 impl Icon {
-    pub fn shapes(self) -> &'static [Shape] {
+    /// The icon as lines in the colour of the text, hidden from assistive software.
+    pub fn draw(self, class: &'static str) -> impl IntoView {
+        let shapes = self
+            .shapes()
+            .iter()
+            .map(|shape| match *shape {
+                Shape::Path(d) => view! { <path d=d/> }.into_any(),
+                Shape::Circle(r) => view! { <circle cx="12" cy="12" r=r/> }.into_any(),
+            })
+            .collect_view();
+
+        view! {
+            <svg
+                class=class
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                {shapes}
+            </svg>
+        }
+    }
+
+    fn shapes(self) -> &'static [Shape] {
         match self {
             Self::House => &[
                 Path("M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"),
@@ -53,6 +83,13 @@ impl Icon {
             Self::Settings => &[
                 Path("M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"),
                 Circle("3"),
+            ],
+            #[cfg(any(feature = "gallery", test))]
+            Self::Package => &[
+                Path("M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"),
+                Path("M12 22V12"),
+                Path("M3.29 7 12 12l8.71-5"),
+                Path("m7.5 4.27 9 5.15"),
             ],
         }
     }

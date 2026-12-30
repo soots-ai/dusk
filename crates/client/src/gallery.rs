@@ -10,9 +10,12 @@ use crate::{
         button::Button,
         card::Card,
         dialog::Dialog,
+        empty_state::EmptyState,
         nav_link::NavLink,
+        page_header::PageHeader,
         searchable_select::SearchableSelect,
         table::Table,
+        tabs::{Tab, Tabs},
         text_field::TextField,
         toast::{Toast, ToastStack},
     },
@@ -221,6 +224,136 @@ pub fn Gallery() -> impl IntoView {
         />
         <h2>"Toast"</h2>
         <ToastExample/>
+        <h2>"Page header"</h2>
+        <PageHeaderExamples/>
+        <h2>"Tabs"</h2>
+        <TabsExample
+            caption="With counts"
+            name="Supplier records"
+            tabs=&[("Open", Some(3)), ("Overdue", Some(12)), ("Closed", Some(0))]
+        />
+        <TabsExample
+            caption="Without counts"
+            name="Supplier views"
+            tabs=&[("Details", None), ("Contacts", None), ("History", None)]
+        />
+        <figure class="example">
+            <figcaption>"Hidden by the caller"</figcaption>
+            <Tabs
+                name="Old views"
+                tabs=vec![Tab::new("Old details")]
+                selected=0
+                on_select=|_| {}
+                hidden=true
+            />
+        </figure>
+        <h2>"Empty state"</h2>
+        <EmptyStateExamples/>
+    }
+}
+
+/// The page header with and without its description and its actions.
+#[component]
+fn PageHeaderExamples() -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>"Description and actions"</figcaption>
+            <PageHeader
+                title="Suppliers"
+                description=Some("Everyone you buy services from".to_string())
+            >
+                <Button label="Export" on_press=|()| {}/>
+                <Button label="Add supplier" on_press=|()| {}/>
+            </PageHeader>
+        </figure>
+        <figure class="example">
+            <figcaption>"Description only"</figcaption>
+            <PageHeader
+                title="Contracts"
+                description=Some("What was agreed with each supplier".to_string())
+            />
+        </figure>
+        <figure class="example">
+            <figcaption>"One action only"</figcaption>
+            <PageHeader title="Reviews">
+                <Button label="Start review" on_press=|()| {}/>
+            </PageHeader>
+        </figure>
+        <figure class="example">
+            <figcaption>"Title only"</figcaption>
+            <PageHeader title="Exits"/>
+        </figure>
+        <figure class="example">
+            <figcaption>"Hidden by the caller"</figcaption>
+            <PageHeader
+                title="Old suppliers"
+                description=Some("Suppliers of earlier years".to_string())
+                hidden=true
+            >
+                <Button label="Restore supplier" on_press=|()| {}/>
+            </PageHeader>
+        </figure>
+    }
+}
+
+/// A row of tabs, each with or without a count, and what its caller was last told.
+#[component]
+fn TabsExample(
+    caption: &'static str,
+    name: &'static str,
+    tabs: &'static [(&'static str, Option<u32>)],
+) -> impl IntoView {
+    let selected = RwSignal::new(0_usize);
+    let row = tabs
+        .iter()
+        .map(|&(label, count)| Tab::new(label).count(count))
+        .collect::<Vec<_>>();
+
+    view! {
+        <figure class="example">
+            <figcaption>{caption}</figcaption>
+            <Tabs
+                name=name
+                tabs=row
+                selected=selected
+                on_select=move |place| selected.set(place)
+            />
+            <p>"Selected: " {move || tabs.get(selected.get()).map(|(label, _)| *label)}</p>
+        </figure>
+    }
+}
+
+/// The empty state with and without its action.
+#[component]
+fn EmptyStateExamples() -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>"With an action"</figcaption>
+            <EmptyState
+                icon=Icon::Package
+                title="No suppliers yet"
+                text="Add the first one to start."
+            >
+                <Button label="Add first supplier" on_press=|()| {}/>
+            </EmptyState>
+        </figure>
+        <figure class="example">
+            <figcaption>"Without an action"</figcaption>
+            <EmptyState
+                icon=Icon::FileText
+                title="No contracts yet"
+                text="Contracts appear here."
+            />
+        </figure>
+        <figure class="example">
+            <figcaption>"Hidden by the caller"</figcaption>
+            <EmptyState
+                icon=Icon::Package
+                title="No old suppliers"
+                text="Suppliers of earlier years appear here."
+                hidden=true
+            />
+        </figure>
     }
 }
 
