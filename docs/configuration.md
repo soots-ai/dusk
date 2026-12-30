@@ -17,6 +17,7 @@ setup page. An empty value counts as not set.
 | `DUSK_SMTP_FROM` | no | | Address that mail is sent from. |
 | `DUSK_SMTP_MODE` | no | `starttls` | How to connect to the mail server: `starttls`, `tls` or `none`. |
 | `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. |
+| `DUSK_LOG_LEVEL` | no | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`. See [Logs](#logs). |
 
 No other variable changes a setting: PostgreSQL, the identity provider and the server get only
 `PATH`, `HOME` and `LANG` from the environment.
@@ -26,6 +27,28 @@ No other variable changes a setting: PostgreSQL, the identity provider and the s
 When a required variable is missing or a value is not allowed, the start prints one line that names
 the variable, and exits with code 1. Nothing else is started and no data is written. The line never
 repeats the value.
+
+## Logs
+
+The server, PostgreSQL and the identity provider write to the container's standard output, so
+`docker logs` shows all of them. No log file is written. Every line starts with the part that wrote
+it: `dusk:`, `postgres:` or `rauthy:`.
+
+The server writes one line for each request, with the method, the path, the status and the time it
+took. It leaves out everything after the `?`, and writes `***` for a token that a link of the
+identity provider has in its path:
+
+```text
+dusk: 2026-01-31T12:00:00.000000Z INFO GET /auth/v1/users/1a2b/reset/*** 200 1.4ms
+```
+
+`DUSK_LOG_LEVEL` applies to all three parts, with these limits, so that no level shows a secret:
+
+- The server logs requests from `info` up.
+- PostgreSQL's startup and shutdown lines appear at every level. It never logs the text of a
+  statement.
+- The identity provider goes no further than `info`, also at `debug` and `trace`, and it writes no
+  access log of its own.
 
 ## The proxy in front
 

@@ -1,7 +1,11 @@
 //! The settings of the image, read from environment variables. See docs/configuration.md.
 
-use std::{ffi::OsString, path::PathBuf};
+use std::{
+    ffi::{OsStr, OsString},
+    path::PathBuf,
+};
 
+use tracing::level_filters::LevelFilter;
 use url::{Host, Url};
 
 /// The ports the identity provider listens on, as set in image/rauthy.toml.
@@ -12,6 +16,7 @@ pub struct Settings {
     pub public_url: PublicUrl,
     pub port: u16,
     pub data_dir: PathBuf,
+    pub log_level: LevelFilter,
 }
 
 /// The public web address: https, a host name, and no path.
@@ -22,7 +27,7 @@ pub struct PublicUrl {
 
 impl Settings {
     pub fn from_environment() -> Result<Self, String> {
-        Self::read(|name| std::env::var_os(name))
+        Self::read(environment)
     }
 
     /// Reads and checks every setting through `variable`. An empty value counts as not set.
@@ -80,11 +85,34 @@ impl Settings {
             return Err("DUSK_DEFAULT_LANGUAGE must be en or nl".into());
         }
 
+        let log_level = log_level(variable("DUSK_LOG_LEVEL"))?;
+
         Ok(Self {
             public_url,
             port,
             data_dir: data_dir.into(),
+            log_level,
         })
+    }
+}
+
+/// The one setting that a server with arguments reads too.
+pub fn log_level_from_environment() -> Result<LevelFilter, String> {
+    log_level(environment("DUSK_LOG_LEVEL"))
+}
+
+fn environment(name: &str) -> Option<OsString> {
+    std::env::var_os(name)
+}
+
+fn log_level(value: Option<OsString>) -> Result<LevelFilter, String> {
+    match value.as_deref().map(OsStr::to_str) {
+        None | Some(Some("" | "info")) => Ok(LevelFilter::INFO),
+        Some(Some("error")) => Ok(LevelFilter::ERROR),
+        Some(Some("warn")) => Ok(LevelFilter::WARN),
+        Some(Some("debug")) => Ok(LevelFilter::DEBUG),
+        Some(Some("trace")) => Ok(LevelFilter::TRACE),
+        _ => Err("DUSK_LOG_LEVEL must be error, warn, info, debug or trace".into()),
     }
 }
 
