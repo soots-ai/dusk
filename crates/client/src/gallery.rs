@@ -41,6 +41,17 @@ pub fn Gallery() -> impl IntoView {
         <CardExample caption="Empty" title="Contacts" empty="No contact yet"/>
         <CardExample caption="Loading" title="Contract" loading="Loading the contract"/>
         <CardExample caption="Error" title="Reviews" error="The reviews could not be loaded"/>
+        <figure class="example">
+            <figcaption>"With a table"</figcaption>
+            <Card title="Risks of the supplier">
+                <Table
+                    name="Supplier risks"
+                    columns=vec!["Risk".into(), "Status".into()]
+                    rows=risk_rows()
+                    empty_text="No risks of the supplier"
+                />
+            </Card>
+        </figure>
         <CardExample
             caption="Hidden by the caller"
             title="Former supplier"

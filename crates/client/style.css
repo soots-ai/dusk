@@ -130,6 +130,11 @@ h2 {
   font-size: var(--font-size-sm);
 }
 
+/* A table that is the only content reaches the edges of the card. */
+.card-body:has(> .table-scroll):not(:has(> :not(.table-scroll, .state))) {
+  padding: var(--space-cell) 0 0;
+}
+
 /* The badge component. */
 .badge {
   display: inline-block;
@@ -158,6 +163,14 @@ h2 {
   background: var(--color-badge-bad);
 }
 
+/* In a table cell a long status wraps instead of widening the table. */
+.table td .badge {
+  border-radius: var(--radius-cell-badge);
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+
 /* The table component. */
 .table-scroll {
   overflow-x: auto;
@@ -172,6 +185,8 @@ h2 {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--font-size-sm);
+  /* Also inside a card, words are not split: a narrow table scrolls. */
+  overflow-wrap: normal;
 }
 
 .table th,

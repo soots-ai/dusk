@@ -93,7 +93,8 @@ The role is `region`, as it is a `section` element with a name.
 | Read only | No | A card holds no value that could be changed |
 
 When more than one of `loading`, `error` and `empty` has a text, the first in this order is shown.
-The card itself takes no keyboard focus.
+The card itself takes no keyboard focus. A [table](#table) that is the only content reaches the
+card's edges.
 
 ## Badge
 
@@ -106,7 +107,7 @@ The card itself takes no keyboard focus.
 | `hidden` | Optional. Not rendered at all |
 
 The role is `note`. It is not a live region: a screen announces a change of status where needed.
-It takes no keyboard focus, as it does nothing.
+In a table cell a long text wraps. It takes no keyboard focus, as it does nothing.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|

@@ -40,7 +40,7 @@
   --space-md: 12px;
   --space-lg: 16px;
   --space-xl: 24px;
-  /* A column heading, a cell and the top of a card, above and below. */
+  /* Above and below a column heading and a cell, and at the top of a card and of a table in one. */
   --space-heading: 9px;
   --space-cell: 10px;
   --space-card-top: 14px;
@@ -48,6 +48,7 @@
   --radius-md: 6px;
   --radius-lg: 14px;
   --radius-full: 999px;
+  --radius-cell-badge: 12px;
   --width-side: 240px;
   --width-focus: 2px;
   --width-border: 1px;
