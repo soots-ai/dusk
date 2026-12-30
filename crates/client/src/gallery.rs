@@ -9,6 +9,7 @@ use crate::{
         banner::{Banner, MessageKind},
         button::Button,
         card::Card,
+        dialog::Dialog,
         nav_link::NavLink,
         table::Table,
         text_field::TextField,
@@ -26,6 +27,31 @@ pub fn Gallery() -> impl IntoView {
         <ButtonExample caption="Loading" label="Send" loading=true/>
         <ButtonExample caption="Disabled" label="Delete" disabled=true/>
         <ButtonExample caption="Hidden by the caller" label="Archive" hidden=true/>
+        <h2>"Dialog"</h2>
+        <NormalDialogExample/>
+        <DialogExample
+            caption="Without content"
+            opener="Open dialog without content"
+            title="Archive the report?"
+            text="An archived report can be read but not changed."
+            confirm_label="Archive report"
+        />
+        <DialogExample
+            caption="Loading"
+            opener="Open loading dialog"
+            title="Send the request?"
+            text="The supplier gets it at once."
+            confirm_label="Send request"
+            answer=Answer::Waits
+        />
+        <DialogExample
+            caption="Error"
+            opener="Open failing dialog"
+            title="Remove the contact?"
+            text="The contact gets no more messages."
+            confirm_label="Remove contact"
+            answer=Answer::Fails("The contact could not be removed")
+        />
         <h2>"Navigation link"</h2>
         <NavLinkExample caption="Normal" href="/tasks" label="Open tasks"/>
         <NavLinkExample caption="Current page" href="/gallery" label="This gallery" current=true/>
@@ -178,6 +204,100 @@ fn ButtonExample(
                 hidden=hidden
             />
             <p>"Activations: " {activations}</p>
+        </figure>
+    }
+}
+
+/// The dialog with form content, closed by a confirmation.
+#[component]
+fn NormalDialogExample() -> impl IntoView {
+    let open = RwSignal::new(false);
+    let confirmations = RwSignal::new(0_u32);
+    let reason = RwSignal::new(String::new());
+
+    view! {
+        <figure class="example">
+            <figcaption>"Normal"</figcaption>
+            <Button label="Open normal dialog" on_press=move |()| open.set(true)/>
+            <p>"Confirmed: " {confirmations}</p>
+            <Dialog
+                open=open
+                title="Delete the supplier?"
+                text="Its contacts are deleted too. This cannot be undone."
+                confirm_label="Delete supplier"
+                cancel_label="Keep supplier"
+                on_confirm=move |()| {
+                    confirmations.update(|count| *count += 1);
+                    open.set(false);
+                }
+                on_cancel=move |()| open.set(false)
+            >
+                <TextField
+                    label="Reason"
+                    value=reason
+                    on_input=move |text: String| reason.set(text)
+                />
+            </Dialog>
+        </figure>
+    }
+}
+
+/// What the caller of an example dialog does with a confirmation.
+#[derive(Clone, Copy, Default)]
+enum Answer {
+    /// Closes the dialog.
+    #[default]
+    Closes,
+    /// Starts work that does not end.
+    Waits,
+    /// Fails at once, with this text.
+    Fails(&'static str),
+}
+
+/// One state of the dialog without form content, with how often it was confirmed.
+#[component]
+fn DialogExample(
+    caption: &'static str,
+    opener: &'static str,
+    title: &'static str,
+    text: &'static str,
+    confirm_label: &'static str,
+    #[prop(optional)] answer: Answer,
+) -> impl IntoView {
+    let open = RwSignal::new(false);
+    let confirmations = RwSignal::new(0_u32);
+    let loading = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+
+    view! {
+        <figure class="example">
+            <figcaption>{caption}</figcaption>
+            <Button
+                label=opener
+                on_press=move |()| {
+                    error.set(None);
+                    open.set(true);
+                }
+            />
+            <p>"Confirmed: " {confirmations}</p>
+            <Dialog
+                open=open
+                title=title
+                text=text
+                confirm_label=confirm_label
+                cancel_label="Cancel"
+                on_confirm=move |()| {
+                    confirmations.update(|count| *count += 1);
+                    match answer {
+                        Answer::Closes => open.set(false),
+                        Answer::Waits => loading.set(true),
+                        Answer::Fails(message) => error.set(Some(message.to_string())),
+                    }
+                }
+                on_cancel=move |()| open.set(false)
+                loading=loading
+                error=error
+            />
         </figure>
     }
 }
