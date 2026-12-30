@@ -1,0 +1,144 @@
+//! A banner: a message that stays in the page until it is closed. Its states are described in
+//! `docs/components.md`.
+
+use leptos::{prelude::*, text_prop::TextProp};
+
+use super::button::Button;
+
+/// What a message is about, shown by its colours. An error interrupts assistive software.
+#[derive(Clone, Copy, Default)]
+pub enum MessageKind {
+    Error,
+    Success,
+    Warning,
+    #[default]
+    Info,
+}
+
+impl MessageKind {
+    /// Its name in the markup, which the styles follow.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Success => "success",
+            Self::Warning => "warning",
+            Self::Info => "info",
+        }
+    }
+
+    fn role(self) -> &'static str {
+        match self {
+            Self::Error => "alert",
+            Self::Success | Self::Warning | Self::Info => "status",
+        }
+    }
+}
+
+/// A message in the page, with a button to close it.
+#[component]
+pub fn Banner(
+    /// The visible message.
+    #[prop(into)]
+    text: TextProp,
+    #[prop(into, optional)] kind: Signal<MessageKind>,
+    /// The text of the close button, which is also its accessible name.
+    #[prop(into)]
+    close_label: TextProp,
+    /// Runs when the person closes it. The caller then hides or removes it.
+    #[prop(into)]
+    on_close: Callback<()>,
+    /// Not rendered at all.
+    #[prop(into, optional)]
+    hidden: Signal<bool>,
+) -> impl IntoView {
+    message("banner", text, kind, close_label, on_close, hidden)
+}
+
+/// What a banner and a toast have in common: their role, the text and the close button.
+pub(super) fn message(
+    class: &'static str,
+    text: TextProp,
+    kind: Signal<MessageKind>,
+    close_label: TextProp,
+    on_close: Callback<()>,
+    hidden: Signal<bool>,
+) -> impl IntoView {
+    move || {
+        let text = text.clone();
+        let close_label = close_label.clone();
+        (!hidden.get()).then(|| {
+            view! {
+                <div
+                    class=class
+                    data-kind=move || kind.get().name()
+                    role=move || kind.get().role()
+                >
+                    <p>{move || text.get()}</p>
+                    <Button label=close_label on_press=on_close/>
+                </div>
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use leptos::tachys::view::RenderHtml;
+
+    /// The HTML of a banner of the given kind, with the text "Saved".
+    fn render(kind: MessageKind, hidden: bool) -> String {
+        let owner = Owner::new();
+        owner.with(|| {
+            view! {
+                <Banner
+                    text="Saved"
+                    kind=kind
+                    close_label="Dismiss"
+                    on_close=|()| {}
+                    hidden=hidden
+                />
+            }
+            .to_html()
+            .replace("<!>", "")
+        })
+    }
+
+    fn shows(html: &str, role: &str, kind: &str) {
+        assert!(html.contains(&format!(r#"role="{role}""#)), "{html}");
+        assert!(html.contains(&format!(r#"data-kind="{kind}""#)), "{html}");
+        assert!(html.contains(">Saved</p>"), "{html}");
+    }
+
+    #[test]
+    fn banner_error_is_an_alert_with_the_callers_text() {
+        shows(&render(MessageKind::Error, false), "alert", "error");
+    }
+
+    #[test]
+    fn banner_other_kinds_are_a_status_with_the_callers_text() {
+        for (kind, name) in [
+            (MessageKind::Success, "success"),
+            (MessageKind::Warning, "warning"),
+            (MessageKind::Info, "info"),
+        ] {
+            shows(&render(kind, false), "status", name);
+        }
+    }
+
+    #[test]
+    fn banner_close_is_a_button_with_the_callers_name() {
+        let html = render(MessageKind::Info, false);
+        assert_eq!(html.matches("<button").count(), 1, "{html}");
+        assert!(html.contains(r#"type="button""#), "{html}");
+        assert!(html.contains(">Dismiss</button>"), "{html}");
+    }
+
+    #[test]
+    fn banner_hidden_is_not_rendered() {
+        let html = render(MessageKind::Error, true);
+        for absent in ["<div", "<button", "Saved", "Dismiss", "role="] {
+            assert!(!html.contains(absent), "{html}");
+        }
+    }
+}

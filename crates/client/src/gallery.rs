@@ -6,10 +6,13 @@ use leptos::{prelude::*, text_prop::TextProp};
 use crate::{
     components::{
         badge::{Badge, BadgeKind},
+        banner::{Banner, MessageKind},
         button::Button,
         card::Card,
         nav_link::NavLink,
         table::Table,
+        text_field::TextField,
+        toast::{Toast, ToastStack},
     },
     Page,
 };
@@ -81,6 +84,56 @@ pub fn Gallery() -> impl IntoView {
         />
         <WideTableExample/>
         <HiddenTableExample/>
+        <h2>"Text field"</h2>
+        <SampleTextFieldExample/>
+        <TextFieldExample
+            caption="Empty"
+            label="Field empty"
+            placeholder="Nothing typed yet"
+        />
+        <TextFieldExample
+            caption="With a validation message"
+            label="Field with message"
+            text="Wrong value"
+            message="This value is not valid"
+        />
+        <TextFieldExample caption="Loading" label="Field loading" loading=true/>
+        <TextFieldExample caption="Read only" label="Field read only" text="Fixed text" readonly=true/>
+        <TextFieldExample caption="Disabled" label="Field disabled" text="Old text" disabled=true/>
+        <TextFieldExample caption="Hidden by the caller" label="Field hidden" hidden=true/>
+        <h2>"Banner"</h2>
+        <BannerExample
+            caption="Error"
+            kind=MessageKind::Error
+            text="Error banner text"
+            close_label="Close error banner"
+        />
+        <BannerExample
+            caption="Success"
+            kind=MessageKind::Success
+            text="Success banner text"
+            close_label="Close success banner"
+        />
+        <BannerExample
+            caption="Warning"
+            kind=MessageKind::Warning
+            text="Warning banner text"
+            close_label="Close warning banner"
+        />
+        <BannerExample
+            caption="Info"
+            kind=MessageKind::Info
+            text="Info banner text"
+            close_label="Close info banner"
+        />
+        <BannerExample
+            caption="Hidden by the caller"
+            text="Hidden banner text"
+            close_label="Close hidden banner"
+            hidden=true
+        />
+        <h2>"Toast"</h2>
+        <ToastExample/>
     }
 }
 
@@ -270,6 +323,131 @@ fn HiddenTableExample() -> impl IntoView {
                 empty_text="Nothing was retired"
                 hidden=true
             />
+        </figure>
+    }
+}
+
+/// A field that shows what its caller got.
+#[component]
+fn SampleTextFieldExample() -> impl IntoView {
+    let value = RwSignal::new("Initial text".to_string());
+    let received = RwSignal::new(String::new());
+
+    view! {
+        <figure class="example">
+            <figcaption>"Value"</figcaption>
+            <TextField
+                label="Field sample"
+                value=value
+                on_input=move |text: String| {
+                    received.set(text.clone());
+                    value.set(text);
+                }
+            />
+            <p>"Received: " {received}</p>
+        </figure>
+    }
+}
+
+/// One state of the text field.
+#[component]
+fn TextFieldExample(
+    caption: &'static str,
+    label: &'static str,
+    #[prop(optional)] text: &'static str,
+    #[prop(optional)] placeholder: &'static str,
+    #[prop(optional)] message: Option<&'static str>,
+    #[prop(optional)] loading: bool,
+    #[prop(optional)] readonly: bool,
+    #[prop(optional)] disabled: bool,
+    #[prop(optional)] hidden: bool,
+) -> impl IntoView {
+    let value = RwSignal::new(text.to_string());
+
+    view! {
+        <figure class="example">
+            <figcaption>{caption}</figcaption>
+            <TextField
+                label=label
+                value=value
+                on_input=move |text: String| value.set(text)
+                placeholder=placeholder
+                message=message.map(String::from)
+                loading=loading
+                readonly=readonly
+                disabled=disabled
+                hidden=hidden
+            />
+        </figure>
+    }
+}
+
+/// One kind or state of the banner. Its caller hides it when it is closed.
+#[component]
+fn BannerExample(
+    caption: &'static str,
+    text: &'static str,
+    close_label: &'static str,
+    #[prop(optional)] kind: MessageKind,
+    #[prop(optional)] hidden: bool,
+) -> impl IntoView {
+    let closed = RwSignal::new(hidden);
+
+    view! {
+        <figure class="example">
+            <figcaption>{caption}</figcaption>
+            <Banner
+                text=text
+                kind=kind
+                close_label=close_label
+                on_close=move |()| closed.set(true)
+                hidden=closed
+            />
+        </figure>
+    }
+}
+
+/// The toasts that the buttons make appear and remove, and one that stays hidden.
+#[component]
+fn ToastExample() -> impl IntoView {
+    let error = RwSignal::new(false);
+    let info = RwSignal::new(false);
+
+    view! {
+        <figure class="example">
+            <figcaption>"Shown on request"</figcaption>
+            <Button label="Show error toast" on_press=move |()| error.set(true)/>
+            <Button label="Show info toast" on_press=move |()| info.set(true)/>
+            <Button
+                label="Remove toasts"
+                on_press=move |()| {
+                    error.set(false);
+                    info.set(false);
+                }
+            />
+            <ToastStack>
+                <Show when=move || error.get()>
+                    <Toast
+                        text="Error toast text"
+                        kind=MessageKind::Error
+                        close_label="Close error toast"
+                        on_close=move |()| error.set(false)
+                    />
+                </Show>
+                <Show when=move || info.get()>
+                    <Toast
+                        text="Info toast text"
+                        close_label="Close info toast"
+                        on_close=move |()| info.set(false)
+                    />
+                </Show>
+                <Toast
+                    text="Hidden toast text"
+                    close_label="Close hidden toast"
+                    on_close=|()| {}
+                    hidden=true
+                />
+            </ToastStack>
         </figure>
     }
 }

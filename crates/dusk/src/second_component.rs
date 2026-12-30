@@ -57,6 +57,25 @@ const COMPONENTS: &[Component] = &[
             r#"class="table-scroll""#,
         ],
     },
+    Component {
+        module: "text_field",
+        elements: &["input"],
+        text: &[
+            r#"role="textbox""#,
+            r#"class="field""#,
+            r#"class="field-input""#,
+        ],
+    },
+    Component {
+        module: "banner",
+        elements: &[],
+        text: &[r#"role="alert""#, r#"role="status""#, r#"class="banner""#],
+    },
+    Component {
+        module: "toast",
+        elements: &[],
+        text: &[r#"class="toast""#, r#"class="toasts""#],
+    },
 ];
 
 /// Client files that can hold markup.
