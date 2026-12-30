@@ -21,7 +21,8 @@ Every component follows these rules. A component that cannot meet them is not ad
 - **Tests:** the committed tests render it in each state that applies and check the observable
   result.
 
-A new component also gets a section on this page and an example of each of its states in the
+A new component also gets a section on this page, an entry in [the test that finds a second
+implementation](#one-implementation-of-each-component) and an example of each of its states in the
 gallery.
 
 ## Button
@@ -46,11 +47,64 @@ The role is `button`, as it is a native `button` element.
 | Error | No | A button holds no value that can be wrong. The screen reports a failed action |
 | Read only | No | A button has no value to read. One that cannot be used is disabled or hidden |
 
+## Navigation link
+
+`components::nav_link::NavLink`, styled by `.nav-link` in `crates/client/style.css`. It is made
+for the surface of the navigation.
+
+| Input | Meaning |
+|---|---|
+| `href` | The address of the page it leads to |
+| `label` | The visible text, which is also the accessible name |
+| `current` | Optional. Its page is the one on screen: it is marked, with `aria-current="page"` |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `link`, as it is a native `a` element. Enter follows it.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A link shows no data that could be missing, and its caller always gives it a text |
+| Loading | No | Following it only changes the page. The page reports its own loading |
+| Error | No | A link holds no value that can be wrong. A page that does not exist says so itself |
+| Disabled | No | A link that cannot be followed is hidden |
+| Read only | No | A link has no value to read |
+
+## One implementation of each component
+
+The test `no_component_is_built_outside_the_library`, in `crates/dusk/src/second_component.rs`,
+reads the client's `.rs`, `.html` and `.js` files outside `src/components/`. It fails when one of
+them builds a component of the library again, and names the file and the line. Run it with:
+
+```sh
+cargo test --package dusk second_component
+```
+
+It looks for the HTML element of a component, as a tag or as a call that creates one, and for text
+such as its role or its class. It reads text, not Rust: a string with such a tag is found too.
+Lines that are only a comment are skipped.
+
+To add a later component:
+
+1. Add its file to `crates/client/src/components/` and name it in `mod.rs`.
+2. Add one entry to `COMPONENTS` in `crates/dusk/src/second_component.rs`: the name of the file,
+   the HTML elements that draw it, and any other text that does. For a component `divider.rs`
+   that draws an `hr` element:
+
+   ```rust
+   Component {
+       module: "divider",
+       elements: &["hr"],
+       text: &[],
+   },
+   ```
+
+3. Run the command above. It also fails for a file in `components/` that has no entry.
+
 ## The gallery
 
 The gallery, at `/gallery`, shows every component in every state that applies, and how often each
-example was activated. It is for development: it is only built with the Cargo feature `gallery`,
-which is off by default. Never release a build that has it.
+example button was activated. It is for development: it is only built with the Cargo feature
+`gallery`, which is off by default. Never release a build that has it.
 
 With what [the build](build.md) needs, run from the root of the repository:
 

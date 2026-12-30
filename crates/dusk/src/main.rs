@@ -7,6 +7,8 @@ mod proxy;
 #[cfg(test)]
 mod raw_colour;
 #[cfg(test)]
+mod second_component;
+#[cfg(test)]
 mod settings_docs;
 mod web;
 
