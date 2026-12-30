@@ -27,6 +27,17 @@
   --color-badge-warning-text: #b45309;
   --color-badge-bad: #fee2e2;
   --color-badge-bad-text: #c62828;
+  --color-banner-error: #fef2f2;
+  --color-banner-error-border: #fecaca;
+  --color-banner-success: #f0fdf4;
+  --color-banner-success-border: #bbf7d0;
+  --color-banner-warning: #fefce8;
+  --color-banner-warning-border: #fde68a;
+  --color-banner-info: #eff6ff;
+  --color-banner-info-border: #bfdbfe;
+  --color-toast: #190f2e;
+  --color-toast-text: #ffffff;
+  --color-shadow: rgb(0 0 0 / 0.2);
 
   --font-size-xs: 12px;
   --font-size-sm: 14px;
@@ -44,14 +55,22 @@
   --space-heading: 9px;
   --space-cell: 10px;
   --space-card-top: 14px;
+  /* Between a label and its field, inside an input, and below the toasts. */
+  --space-field: 6px;
+  --space-input: 7px;
+  --space-toast: 20px;
 
   --radius-md: 6px;
   --radius-lg: 14px;
   --radius-full: 999px;
   --radius-cell-badge: 12px;
+  --radius-input: 8px;
+  --radius-banner: 10px;
   --width-side: 240px;
+  --width-message-text: 200px;
   --width-focus: 2px;
   --width-border: 1px;
+  --shadow-toast: 0 6px 20px var(--color-shadow);
 }
 
 /* The dark set. The client marks the root element when it applies. */
@@ -81,4 +100,15 @@
   --color-badge-warning-text: #fbbf24;
   --color-badge-bad: #45131c;
   --color-badge-bad-text: #f87171;
+  --color-banner-error: #3a1219;
+  --color-banner-error-border: #7f2a36;
+  --color-banner-success: #163b22;
+  --color-banner-success-border: #2a6f42;
+  --color-banner-warning: #3b3816;
+  --color-banner-warning-border: #6f612a;
+  --color-banner-info: #16273b;
+  --color-banner-info-border: #2a496f;
+  --color-toast: #c51b61;
+  --color-toast-text: #fff5f9;
+  --color-shadow: rgb(0 0 0 / 0.5);
 }

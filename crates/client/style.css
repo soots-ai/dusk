@@ -89,9 +89,11 @@ h2 {
   cursor: progress;
 }
 
-/* A turning ring beside the caller's text, without words of its own. */
-.button[aria-busy="true"]::after {
+/* A turning ring beside a busy button or field, without words of its own. */
+.button[aria-busy="true"]::after,
+.field-box[aria-busy="true"]::after {
   content: "";
+  flex: none;
   width: var(--font-size-md);
   height: var(--font-size-md);
   border: var(--width-focus) solid;
@@ -100,7 +102,8 @@ h2 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .button[aria-busy="true"]::after {
+  .button[aria-busy="true"]::after,
+  .field-box[aria-busy="true"]::after {
     animation: turn 1s linear infinite;
   }
 }
@@ -221,6 +224,152 @@ h2 {
   padding: var(--space-cell) var(--space-md);
 }
 
+/* The text field component. */
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-field);
+  font-size: var(--font-size-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.field-label {
+  font-weight: 500;
+}
+
+.field-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  align-self: stretch;
+}
+
+.field-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-input) var(--space-cell);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-card);
+}
+
+.field-input::placeholder {
+  color: var(--color-muted);
+}
+
+.field-input:read-only {
+  background: var(--color-badge-neutral);
+}
+
+.field-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.field-input[aria-invalid="true"] {
+  border-color: var(--color-badge-bad-text);
+}
+
+.field-input:focus-visible {
+  outline: var(--width-focus) solid var(--color-text);
+  outline-offset: var(--width-focus);
+}
+
+.field-message {
+  color: var(--color-badge-bad-text);
+}
+
+/* The banner and toast components. */
+.banner,
+.toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-cell);
+  border: var(--width-border) solid transparent;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.banner {
+  padding: var(--space-md) var(--space-card-top);
+  border-radius: var(--radius-banner);
+}
+
+/* Where the text would get less than this, the close button moves below it. */
+.banner p {
+  flex: 1 1 var(--width-message-text);
+}
+
+.banner[data-kind="error"] {
+  border-color: var(--color-banner-error-border);
+  background: var(--color-banner-error);
+}
+
+.banner[data-kind="success"] {
+  border-color: var(--color-banner-success-border);
+  background: var(--color-banner-success);
+}
+
+.banner[data-kind="warning"] {
+  border-color: var(--color-banner-warning-border);
+  background: var(--color-banner-warning);
+}
+
+.banner[data-kind="info"] {
+  border-color: var(--color-banner-info-border);
+  background: var(--color-banner-info);
+}
+
+/* The stack lets the page be used around its toasts. */
+.toasts {
+  position: fixed;
+  right: var(--space-lg);
+  bottom: var(--space-toast);
+  left: var(--space-lg);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 100%;
+  padding: var(--space-cell) var(--space-lg);
+  border-radius: var(--radius-input);
+  color: var(--color-toast-text);
+  background: var(--color-toast);
+  box-shadow: var(--shadow-toast);
+  pointer-events: auto;
+}
+
+.toast[data-kind="error"] {
+  color: var(--color-badge-bad-text);
+  background: var(--color-badge-bad);
+}
+
+/* A close button takes the colour of its message. */
+.banner .button,
+.toast .button {
+  max-width: 100%;
+  padding: var(--space-hair) var(--space-sm);
+  border: var(--width-border) solid currentColor;
+  color: inherit;
+  background: transparent;
+}
+
+.toast .button:focus-visible {
+  outline-color: currentColor;
+}
+
 /* One example in the development gallery. */
 .example {
   display: flex;
@@ -230,9 +379,11 @@ h2 {
   margin-bottom: var(--space-lg);
 }
 
-/* A card and a table take the whole width of their example. */
+/* A card, a table, a text field and a banner take the whole width of their example. */
 .example > .card,
-.example > .table-scroll {
+.example > .table-scroll,
+.example > .field,
+.example > .banner {
   align-self: stretch;
 }
 
