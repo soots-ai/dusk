@@ -1,24 +1,13 @@
-//! The Dusk server: a placeholder page, and the identity provider under its own path.
+//! The Dusk server: the web client, and the identity provider under its own path.
 
 mod proxy;
+mod web;
 
 use anyhow::Context;
-use axum::{
-    response::Html,
-    routing::{any, get},
-    Router,
-};
+use axum::{routing::any, Router};
 use clap::Parser;
 use hyper::http::uri::Authority;
 use tokio::net::TcpListener;
-
-const PLACEHOLDER: &str = "<!doctype html>
-<html lang=\"en\">
-<meta charset=\"utf-8\">
-<title>Dusk</title>
-<p>Dusk is running.</p>
-</html>
-";
 
 /// The Dusk server.
 #[derive(Parser)]
@@ -45,11 +34,11 @@ async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let identity_provider = proxy::IdentityProvider::new(args.identity_provider);
     let app = Router::new()
-        .route("/", get(|| async { Html(PLACEHOLDER) }))
         .route("/auth/v1", any(proxy::forward))
         .route("/auth/v1/", any(proxy::forward))
         .route("/auth/v1/{*path}", any(proxy::forward))
-        .with_state(identity_provider);
+        .with_state(identity_provider)
+        .merge(web::router());
     let listener = TcpListener::bind(&args.listen)
         .await
         .with_context(|| format!("cannot listen on {}", args.listen))?;

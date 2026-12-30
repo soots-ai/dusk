@@ -3,6 +3,9 @@ FROM ghcr.io/sebadob/rauthy:0.38.5@sha256:21d2ecaa95c5dc47f40182d427ae3c3fb8645e
 
 FROM rust:1.101.0-trixie AS build
 WORKDIR /src
+# What the build of the web client needs. See docs/build.md.
+RUN rustup target add wasm32-unknown-unknown \
+    && cargo install --locked wasm-bindgen-cli --version 0.2.131
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 # vendor/ is not in git: fill it with the locked dependencies, then compile offline from it.

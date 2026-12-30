@@ -1,0 +1,55 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  display: flex;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+  color: #1d2433;
+  background: #f4f5f7;
+}
+
+.side {
+  width: 240px;
+  flex: none;
+  padding: 16px;
+  color: #ffffff;
+  background: #14213d;
+}
+
+.brand {
+  padding: 0 12px 16px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+nav a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: #c9d3ea;
+  text-decoration: none;
+}
+
+nav a:hover,
+nav a[aria-current="page"] {
+  color: #ffffff;
+  background: #2b3a5c;
+}
+
+nav a:focus-visible {
+  outline: 2px solid #ffffff;
+}
+
+main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px;
+}
+
+h1 {
+  font-size: 24px;
+}
