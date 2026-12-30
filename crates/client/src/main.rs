@@ -37,17 +37,20 @@ fn App() -> impl IntoView {
                 <p class="brand">"Dusk"</p>
                 <Navigation/>
             </div>
-            <main>
-                <Routes fallback=not_found>
-                    <Route path=path!("/") view=|| view! { <Page title="Overview"/> }/>
-                    <Route path=path!("/procedures") view=|| view! { <Page title="Procedures"/> }/>
-                    <Route path=path!("/registers") view=|| view! { <Page title="Registers"/> }/>
-                    <Route path=path!("/tasks") view=|| view! { <Page title="Tasks"/> }/>
-                    <Route path=path!("/reports") view=|| view! { <Page title="Reports"/> }/>
-                    <Route path=path!("/settings") view=|| view! { <Page title="Settings"/> }/>
-                    <Route path=path!("/gallery") view=gallery_page/>
-                </Routes>
-            </main>
+            <div class="page">
+                <div class="bar"></div>
+                <main>
+                    <Routes fallback=not_found>
+                        <Route path=path!("/") view=|| view! { <Page title="Overview"/> }/>
+                        <Route path=path!("/procedures") view=|| view! { <Page title="Procedures"/> }/>
+                        <Route path=path!("/registers") view=|| view! { <Page title="Registers"/> }/>
+                        <Route path=path!("/tasks") view=|| view! { <Page title="Tasks"/> }/>
+                        <Route path=path!("/reports") view=|| view! { <Page title="Reports"/> }/>
+                        <Route path=path!("/settings") view=|| view! { <Page title="Settings"/> }/>
+                        <Route path=path!("/gallery") view=gallery_page/>
+                    </Routes>
+                </main>
+            </div>
         </Router>
     }
 }

@@ -7,53 +7,91 @@
 body {
   display: flex;
   min-height: 100vh;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-family);
   font-size: var(--font-size-md);
+  line-height: var(--line-height);
   color: var(--color-text);
   background: var(--color-surface);
 }
 
+code,
+pre {
+  font-family: var(--font-family-mono);
+}
+
+:focus-visible {
+  outline: var(--width-focus) solid var(--color-ring);
+  outline-offset: var(--width-focus);
+}
+
+/* The shell: the navigation at the left, the top bar and the page beside it. */
 .side {
   width: var(--width-side);
   flex: none;
-  padding: var(--space-lg);
-  color: var(--color-nav-text-strong);
+  border-right: var(--width-border) solid var(--color-border);
   background: var(--color-nav-surface);
 }
 
+.side nav {
+  padding: var(--space-sm);
+}
+
 .brand {
-  padding: 0 var(--space-md) var(--space-lg);
-  font-size: var(--font-size-lg);
-  font-weight: bold;
+  display: flex;
+  align-items: center;
+  height: var(--height-bar);
+  padding: 0 var(--space-card-top);
+  font-family: var(--font-family-brand);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--letter-spacing-brand);
+  text-transform: uppercase;
 }
 
 /* The navigation link component. */
 .nav-link {
   display: block;
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-entry) var(--space-sm);
   border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
   color: var(--color-nav-text);
   text-decoration: none;
 }
 
-.nav-link:hover,
-.nav-link[aria-current="page"] {
-  color: var(--color-nav-text-strong);
-  background: var(--color-nav-highlight);
+.nav-link:hover {
+  background: var(--color-nav-hover);
 }
 
-.nav-link:focus-visible {
-  outline: var(--width-focus) solid var(--color-nav-text-strong);
+.nav-link[aria-current="page"] {
+  font-weight: 600;
+  color: var(--color-nav-text-strong);
+  background: var(--color-nav-highlight);
+  box-shadow: var(--shadow-current);
+}
+
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-card);
+}
+
+.bar {
+  height: var(--height-bar);
+  flex: none;
+  border-bottom: var(--width-border) solid var(--color-border);
+  background: var(--color-card);
 }
 
 main {
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-xl);
+  padding: var(--space-page-top) var(--space-xl) var(--space-page-bottom);
 }
 
 h1 {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-xxl);
+  font-weight: 600;
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-heading);
 }
 
 h2 {
@@ -75,11 +113,6 @@ h2 {
   cursor: pointer;
 }
 
-.button:focus-visible {
-  outline: var(--width-focus) solid var(--color-text);
-  outline-offset: var(--width-focus);
-}
-
 .button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -94,11 +127,11 @@ h2 {
 .field-box[aria-busy="true"]::after {
   content: "";
   flex: none;
-  width: var(--font-size-md);
-  height: var(--font-size-md);
+  width: var(--font-size-lg);
+  height: var(--font-size-lg);
   border: var(--width-focus) solid;
   border-right-color: transparent;
-  border-radius: var(--font-size-md);
+  border-radius: var(--font-size-lg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -124,13 +157,13 @@ h2 {
 
 .card-title {
   padding: var(--space-card-top) var(--space-lg) 0;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
 .card-body {
   padding: var(--space-md) var(--space-lg) var(--space-lg);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
 }
 
 /* A table that is the only content reaches the edges of the card. */
@@ -179,15 +212,10 @@ h2 {
   overflow-x: auto;
 }
 
-.table-scroll:focus-visible {
-  outline: var(--width-focus) solid var(--color-text);
-  outline-offset: var(--width-focus);
-}
-
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   /* Also inside a card, words are not split: a narrow table scrolls. */
   overflow-wrap: normal;
 }
@@ -216,7 +244,7 @@ h2 {
 
 /* What a card or a table says in place of its content. */
 .state {
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   color: var(--color-muted);
 }
 
@@ -230,7 +258,7 @@ h2 {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-field);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -275,11 +303,6 @@ h2 {
   border-color: var(--color-badge-bad-text);
 }
 
-.field-input:focus-visible {
-  outline: var(--width-focus) solid var(--color-text);
-  outline-offset: var(--width-focus);
-}
-
 .field-message {
   color: var(--color-badge-bad-text);
 }
@@ -310,7 +333,7 @@ h2 {
   border: var(--width-border) solid var(--color-border);
   border-radius: var(--radius-input);
   list-style: none;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   color: var(--color-text);
   background: var(--color-card);
   box-shadow: var(--shadow-list);
@@ -346,7 +369,7 @@ h2 {
   justify-content: space-between;
   gap: var(--space-cell);
   border: var(--width-border) solid transparent;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   overflow-wrap: anywhere;
 }
 
@@ -436,7 +459,7 @@ h2 {
   margin: auto;
   border: none;
   border-radius: var(--radius-lg);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   color: var(--color-text);
   background: var(--color-card);
   box-shadow: var(--shadow-dialog);
@@ -465,7 +488,7 @@ h2 {
 
 .dialog-title {
   margin: 0;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
   font-weight: 600;
   line-height: 1.3;
 }

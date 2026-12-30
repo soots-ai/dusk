@@ -4,17 +4,19 @@
 :root {
   color-scheme: light;
 
-  --color-surface: #f4f5f7;
-  --color-text: #1d2433;
-  --color-nav-surface: #14213d;
-  --color-nav-text: #c9d3ea;
-  --color-nav-text-strong: #ffffff;
-  --color-nav-highlight: #2b3a5c;
-  --color-success: #1e6b3a;
-  --color-warning: #9a3412;
+  --color-surface: #f6f2f8;
+  --color-text: #1a0a2e;
+  --color-nav-surface: #f6f2f8;
+  --color-nav-text: #3b2f52;
+  --color-nav-text-strong: #190f2e;
+  --color-nav-highlight: #efe9f5;
+  --color-nav-hover: #ece5f2;
+  --color-ring: #5d5470;
+  --color-success: #1f7a3a;
+  --color-warning: #b45309;
   --color-info: #1d4ed8;
   --color-attention: #b45309;
-  --color-action: #1d4ed8;
+  --color-action: #190f2e;
   --color-action-text: #ffffff;
   --color-card: #ffffff;
   --color-border: #e4dcec;
@@ -41,12 +43,21 @@
   /* Dims the page behind a dialog. */
   --color-scrim: rgb(9 9 11 / 0.28);
 
+  /* Text, the fixed width text and the name of the product. */
+  --font-family: Inter, system-ui, -apple-system, sans-serif;
+  --font-family-mono: "Geist Mono", ui-monospace, monospace;
+  --font-family-brand: Rationale, Inter, system-ui, sans-serif;
+  --line-height: 1.5;
+  --line-height-heading: 1.2;
+  --letter-spacing-heading: -0.015em;
+  --letter-spacing-brand: 0.08em;
+
   --font-size-xs: 12px;
-  --font-size-sm: 14px;
-  --font-size-md: 16px;
-  --font-size-lg: 18px;
-  --font-size-xl: 24px;
-  --font-size-xxl: 32px;
+  --font-size-sm: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --font-size-xxl: 24px;
 
   --space-hair: 1px;
   --space-sm: 8px;
@@ -61,6 +72,10 @@
   --space-field: 6px;
   --space-input: 7px;
   --space-toast: 20px;
+  /* A navigation entry, and above and below the content of a page. */
+  --space-entry: 6px;
+  --space-page-top: 22px;
+  --space-page-bottom: 40px;
 
   --radius-md: 6px;
   --radius-lg: 14px;
@@ -68,10 +83,13 @@
   --radius-cell-badge: 12px;
   --radius-input: 8px;
   --radius-banner: 10px;
-  --width-side: 240px;
+  --width-side: 220px;
+  --height-bar: 52px;
   --width-message-text: 200px;
   --width-focus: 2px;
   --width-border: 1px;
+  /* The mark at the left of the current navigation entry. */
+  --shadow-current: inset 3px 0 0 var(--color-nav-text-strong);
   --shadow-toast: 0 6px 20px var(--color-shadow);
   /* A dialog: its width, its padding, and its shadow. */
   --width-dialog: 620px;
@@ -87,18 +105,20 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-surface: #111520;
-  --color-text: #e6e9f0;
-  --color-nav-surface: #090c14;
-  --color-nav-text: #aab6d3;
-  --color-nav-text-strong: #f1f3f9;
-  --color-nav-highlight: #222e4d;
-  --color-success: #6fd08c;
-  --color-warning: #fb923c;
-  --color-info: #8ab4ff;
+  --color-surface: #0b0810;
+  --color-text: #ffffff;
+  --color-nav-surface: #0b0810;
+  --color-nav-text: #ece6f5;
+  --color-nav-text-strong: #f1ebf7;
+  --color-nav-highlight: #201829;
+  --color-nav-hover: #201829;
+  --color-ring: #f1ebf7;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-info: #93c5fd;
   --color-attention: #fbbf24;
-  --color-action: #8ab4ff;
-  --color-action-text: #111520;
+  --color-action: #c51b61;
+  --color-action-text: #ffffff;
   --color-card: #15101d;
   --color-border: #332a40;
   --color-muted: #aaa2b8;
@@ -119,6 +139,6 @@
   --color-banner-info: #16273b;
   --color-banner-info-border: #2a496f;
   --color-toast: #c51b61;
-  --color-toast-text: #fff5f9;
-  --color-shadow: rgb(0 0 0 / 0.5);
+  --color-toast-text: #ffffff;
+  --color-shadow: rgb(0 0 0 / 0.2);
 }
