@@ -48,15 +48,21 @@ rauthy_pid=$!
 dusk --listen 0.0.0.0:8080 --identity-provider 127.0.0.1:8081 &
 dusk_pid=$!
 
+# A signal sent just after a service started can be lost, so it is repeated until all have exited.
 stop_all() {
-  kill -TERM "$dusk_pid" "$rauthy_pid" 2>/dev/null || true
-  kill -INT "$postgres_pid" 2>/dev/null || true # PostgreSQL's fast shutdown
-  wait || true
+  while [ -n "$(jobs -rp)" ]; do
+    kill -TERM "$dusk_pid" "$rauthy_pid" 2>/dev/null || true
+    kill -INT "$postgres_pid" 2>/dev/null || true # PostgreSQL's fast shutdown
+    sleep 0.2
+  done
 }
 trap 'stop_all; exit 0' TERM INT
 
 # One of the three ending ends the container, so a restart policy can act.
-wait -n || true
+# Not `wait -n`: it can miss a service that exited before the call.
+while [ "$(jobs -rp | wc -l)" -eq 3 ]; do
+  sleep 1
+done
 echo "dusk-start: a service stopped, stopping the others" >&2
 stop_all
 exit 1
