@@ -6,8 +6,9 @@ use std::{collections::BTreeSet, env, fs, path::Path};
 
 /// Strings of the client's Rust code that are never shown: names that the browser reads, and names
 /// of placeholders.
-const NOT_TEXT: [&str; 14] = [
+const NOT_TEXT: [&str; 18] = [
     "(prefers-color-scheme: dark)",
+    "bad",
     "count",
     "dark",
     "data-default-language",
@@ -15,19 +16,24 @@ const NOT_TEXT: [&str; 14] = [
     "dusk.language",
     "dusk.theme",
     "en",
+    "good",
     "lang",
     "light",
+    "neutral",
     "nl",
     "page",
     "start",
     "system",
+    "warning",
 ];
 /// `aria-busy` and `aria-disabled` take this one.
 const ARIA_VALUE: &str = "true";
 /// Macros whose strings are not shown on the page: paths, and lines of the browser console.
 const MACROS: [&str; 5] = ["debug_warn", "error", "include_str", "path", "warn"];
 /// Attributes whose value is not shown. `data-` attributes are not either.
-const HIDDEN_ATTRIBUTES: [&str; 6] = ["class", "href", "id", "rel", "tabindex", "type"];
+const HIDDEN_ATTRIBUTES: [&str; 8] = [
+    "class", "href", "id", "rel", "role", "scope", "tabindex", "type",
+];
 /// Attributes whose value a person sees or hears, so it must come from a language file.
 const SHOWN_ATTRIBUTES: [&str; 7] = [
     "alt",
