@@ -1,14 +1,16 @@
-#!/bin/bash
 # Process 1 of the image: runs PostgreSQL, Rauthy and the Dusk server, and stops them together.
+# The Dusk server runs this with bash, once it has checked the settings.
+# Arguments: the data folder, the listen port and the Dusk server program.
 set -euo pipefail
 # Job control: a background job must not ignore SIGINT, which stops PostgreSQL even while it starts.
 set -m
 umask 077
 
-pg_volume=/var/lib/postgresql/data
-rauthy_volume=/var/lib/rauthy
-pgdata="$pg_volume/pgdata"
-secrets="$rauthy_volume/secrets.env"
+pgdata="$1/postgres"
+identity="$1/identity"
+secrets="$identity/secrets.env"
+port="$2"
+server="$3"
 
 trap 'exit 0' TERM INT
 
@@ -32,20 +34,25 @@ if [ ! -f "$secrets" ]; then
   mv "$secrets.new" "$secrets"
 fi
 
-# No TCP listener: PostgreSQL is reached over its Unix socket only.
-postgres -D "$pgdata" -c listen_addresses= &
+# PostgreSQL is reached over its Unix socket only, as in the image. A machine without a folder
+# for that socket gets loopback TCP, where no role has a password to sign in with.
+if [ -w /var/run/postgresql ]; then
+  postgres -D "$pgdata" -c listen_addresses= &
+else
+  postgres -D "$pgdata" -c listen_addresses=127.0.0.1 -c unix_socket_directories= &
+fi
 postgres_pid=$!
 
 (
-  cd "$rauthy_volume"
+  cd "$identity"
   set -a
   . "$secrets"
   DISABLE_APP_VERSION_CHECK=true
-  exec rauthy serve -c /etc/dusk/rauthy.toml
+  exec rauthy serve -c rauthy.toml
 ) &
 rauthy_pid=$!
 
-dusk --listen 0.0.0.0:8080 --identity-provider 127.0.0.1:8081 &
+"$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 &
 dusk_pid=$!
 
 # A signal sent just after a service started can be lost, so it is repeated until all have exited.
