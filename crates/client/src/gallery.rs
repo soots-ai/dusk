@@ -16,6 +16,7 @@ use crate::{
         text_field::TextField,
         toast::{Toast, ToastStack},
     },
+    icons::Icon,
     Page,
 };
 
@@ -55,12 +56,19 @@ pub fn Gallery() -> impl IntoView {
         />
         <HiddenDialogExample/>
         <h2>"Navigation link"</h2>
-        <NavLinkExample caption="Normal" href="/tasks" label="Open tasks"/>
-        <NavLinkExample caption="Current page" href="/gallery" label="This gallery" current=true/>
+        <NavLinkExample caption="Normal" href="/tasks" label="Open tasks" icon=Icon::CircleCheck/>
+        <NavLinkExample
+            caption="Current page"
+            href="/gallery"
+            label="This gallery"
+            icon=Icon::Library
+            current=true
+        />
         <NavLinkExample
             caption="Hidden by the caller"
             href="/reports"
             label="Old reports"
+            icon=Icon::FileText
             hidden=true
         />
         <h2>"Card"</h2>
@@ -222,6 +230,7 @@ fn NavLinkExample(
     caption: &'static str,
     href: &'static str,
     label: &'static str,
+    icon: Icon,
     #[prop(optional)] current: bool,
     #[prop(optional)] hidden: bool,
 ) -> impl IntoView {
@@ -229,7 +238,7 @@ fn NavLinkExample(
         <figure class="example">
             <figcaption>{caption}</figcaption>
             <div class="nav-ground">
-                <NavLink href=href label=label current=current hidden=hidden/>
+                <NavLink href=href label=label icon=icon current=current hidden=hidden/>
             </div>
         </figure>
     }

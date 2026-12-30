@@ -57,6 +57,7 @@ for the surface of the navigation.
 |---|---|
 | `href` | The address of the page it leads to |
 | `label` | The visible text, which is also the accessible name |
+| `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software |
 | `current` | Optional. Its page is the one on screen: it is marked, with `aria-current="page"` |
 | `hidden` | Optional. Not rendered at all |
 

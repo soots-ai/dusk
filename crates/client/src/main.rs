@@ -3,9 +3,11 @@
 mod components;
 #[cfg(feature = "gallery")]
 mod gallery;
+mod icons;
 mod theme;
 
 use components::nav_link::NavLink;
+use icons::Icon;
 use leptos::{html::H1, prelude::*};
 use leptos_router::{
     components::{Route, Router, Routes},
@@ -34,7 +36,12 @@ fn App() -> impl IntoView {
     view! {
         <Router>
             <div class="side">
-                <p class="brand">"Dusk"</p>
+                <p class="brand">
+                    <span class="logo">
+                        <img src="/assets/favicon.svg" alt=""/>
+                    </span>
+                    "Dusk"
+                </p>
                 <Navigation/>
             </div>
             <div class="page">
@@ -59,19 +66,19 @@ fn App() -> impl IntoView {
 #[component]
 fn Navigation() -> impl IntoView {
     let path = use_location().pathname;
-    let link = move |href: &'static str, label: &'static str| {
+    let link = move |href: &'static str, label: &'static str, icon: Icon| {
         let current = Signal::derive(move || is_current(href, &path.read()));
-        view! { <NavLink href=href label=label current=current/> }
+        view! { <NavLink href=href label=label icon=icon current=current/> }
     };
 
     view! {
         <nav aria-label="Main">
-            {link("/", "Overview")}
-            {link("/procedures", "Procedures")}
-            {link("/registers", "Registers")}
-            {link("/tasks", "Tasks")}
-            {link("/reports", "Reports")}
-            {link("/settings", "Settings")}
+            {link("/", "Overview", Icon::House)}
+            {link("/procedures", "Procedures", Icon::ListChecks)}
+            {link("/registers", "Registers", Icon::Library)}
+            {link("/tasks", "Tasks", Icon::CircleCheck)}
+            {link("/reports", "Reports", Icon::FileText)}
+            {link("/settings", "Settings", Icon::Settings)}
         </nav>
     }
 }
