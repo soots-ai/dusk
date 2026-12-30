@@ -56,7 +56,8 @@ It reads the client's `.rs`, `.html`, `.css` and `.svg` files and names the file
 finds. In Rust code, outside tests, it accepts a string that is a key, an address, the value of an
 attribute that is not shown, such as `class`, or one of the names listed as `NOT_TEXT` in
 `crates/dusk/src/visible_text.rs`. A new name that the browser reads, and that is never shown, goes
-into that list.
+into that list. Between the tags of `view!` it accepts no words and no string, and in a shown
+attribute, such as `title`, no string: write `{t("…")}` or `t("…")` there.
 
 ## Build as the image does
 

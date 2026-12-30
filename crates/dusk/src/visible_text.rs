@@ -217,31 +217,87 @@ fn is_address(text: &str) -> bool {
     text.starts_with('/') && !text.contains(char::is_whitespace)
 }
 
+/// Where the tag that starts at `from` ends. A `>` inside brackets or in `->` does not end it.
+fn tag_end(tokens: &[(usize, Token)], from: usize) -> usize {
+    let (mut at, mut depth) = (from, 0);
+    while at < tokens.len() {
+        match tokens[at].1 {
+            Token::Mark('(' | '[' | '{') => at = closing(tokens, at),
+            Token::Mark('<') => depth += 1,
+            Token::Mark('>') if tokens[at - 1].1 != Token::Mark('-') => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            _ => {}
+        }
+        at += 1;
+    }
+    at
+}
+
+/// Reads what the `view!` block between `from` and `to` puts into elements. Notes where its strings
+/// stand, and finds the words written there without quotes.
+fn content(
+    tokens: &[(usize, Token)],
+    from: usize,
+    to: usize,
+    strings: &mut BTreeSet<usize>,
+    found: &mut Vec<(usize, String)>,
+) {
+    let mut words: Vec<(usize, &str)> = Vec::new();
+    let mut at = from;
+    while at <= to {
+        let next = match tokens.get(at) {
+            Some((line, Token::Word(word))) if at < to => {
+                words.push((*line, word));
+                at += 1;
+                continue;
+            }
+            // A sign between words, such as a comma, does not end them.
+            Some((_, Token::Mark(c))) if at < to && !"<{".contains(*c) => {
+                at += 1;
+                continue;
+            }
+            Some((_, Token::Mark('<'))) if at < to => tag_end(tokens, at) + 1,
+            Some((_, Token::Mark('{'))) if at < to => {
+                let end = closing(tokens, at);
+                // A block that is one string shows it as it is.
+                if end == at + 2 {
+                    strings.insert(at + 1);
+                }
+                end + 1
+            }
+            Some((_, Token::Text(_))) if at < to => {
+                strings.insert(at);
+                at + 1
+            }
+            _ => to + 1,
+        };
+        if words.iter().any(|(_, word)| has_letters(word)) {
+            let text: Vec<&str> = words.iter().map(|(_, word)| *word).collect();
+            found.push((words[0].0, text.join(" ")));
+        }
+        words.clear();
+        at = next;
+    }
+}
+
 /// The visible texts written in Rust code, each with its line.
 fn in_rust(code: &str, keys: &BTreeSet<String>) -> Vec<(usize, String)> {
     let tokens = shipped(tokens(code));
     let mark = |at: usize, c: char| matches!(tokens.get(at), Some((_, Token::Mark(m))) if *m == c);
-    // `</` closes an element of `view!`, so what stands before it is its content.
-    let closes = |at: usize| mark(at, '<') && mark(at + 1, '/');
     let mut found = Vec::new();
-    for (at, (line, token)) in tokens.iter().enumerate() {
-        if closes(at) {
-            // Words without quotes are text too.
-            let start = tokens[..at]
-                .iter()
-                .rposition(|(_, t)| matches!(t, Token::Mark('>' | '}') | Token::Text(_)))
-                .map_or(0, |end| end + 1);
-            let words: Vec<&str> = tokens[start..at]
-                .iter()
-                .filter_map(|(_, t)| match t {
-                    Token::Word(word) => Some(word.as_str()),
-                    _ => None,
-                })
-                .collect();
-            if words.iter().any(|word| has_letters(word)) {
-                found.push((*line, words.join(" ")));
-            }
+    // Where the strings stand that an element shows.
+    let mut strings = BTreeSet::new();
+    for (at, (_, token)) in tokens.iter().enumerate() {
+        if matches!(token, Token::Word(word) if word == "view") && mark(at + 1, '!') {
+            let end = closing(&tokens, at + 2);
+            content(&tokens, at + 3, end, &mut strings, &mut found);
         }
+    }
+    for (at, (line, token)) in tokens.iter().enumerate() {
         let Token::Text(text) = token else {
             continue;
         };
@@ -250,7 +306,7 @@ fn in_rust(code: &str, keys: &BTreeSet<String>) -> Vec<(usize, String)> {
         }
         let name = attribute(&tokens, at);
         let name = name.as_deref();
-        let shown = closes(at + 1) || name.is_some_and(|n| SHOWN_ATTRIBUTES.contains(&n));
+        let shown = strings.contains(&at) || name.is_some_and(|n| SHOWN_ATTRIBUTES.contains(&n));
         let hidden = name.is_some_and(|n| HIDDEN_ATTRIBUTES.contains(&n) || n.starts_with("data-"))
             || (at >= 3
                 && mark(at - 1, '(')
@@ -264,6 +320,7 @@ fn in_rust(code: &str, keys: &BTreeSet<String>) -> Vec<(usize, String)> {
             found.push((*line, text.clone()));
         }
     }
+    found.sort();
     found
 }
 
@@ -401,6 +458,11 @@ fn visible_text_is_told_from_other_code() {
     for code in [
         r#"view! { <p>"Planted words here"</p> }"#,
         r#"view! { <p>Planted words here</p> }"#,
+        r#"view! { <p>Zebra words {t("nav.tasks")}</p> }"#,
+        r#"view! { <p>Hello there <b>{t("nav.tasks")}</b></p> }"#,
+        r#"view! { <p><b/>after it</p> }"#,
+        r#"view! { <p>{t("nav.tasks")} left<br/></p> }"#,
+        r#"view! { <p>"page" {t("nav.tasks")}</p> }"#,
         r#"view! { <nav aria-label="Planted words here"/> }"#,
         r#"view! { <input placeholder="Planted"/> }"#,
         r#"view! { <p title="page"></p> }"#,
@@ -413,6 +475,8 @@ fn visible_text_is_told_from_other_code() {
     }
     for code in [
         r#"view! { <p class="side" data-test="x" tabindex="-1">{t("nav.tasks")}</p> }"#,
+        r#"view! { <A<T> href="/x" on:click=move |_| -> () { f() }>{move || 1}</A> }"#,
+        "view! { <p>({count}), {total}.</p> }",
         "// \"A comment\"\n/* \"and another\" */",
         "#[cfg(test)]\nmod tests { const TEXT: &str = \"Save\"; }",
         r#"fn f<'a>(x: &'a str) -> char { '"' }"#,
