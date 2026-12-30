@@ -111,6 +111,116 @@ h2 {
   }
 }
 
+/* The card component. */
+.card {
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  overflow-wrap: anywhere;
+}
+
+.card-title {
+  padding: var(--space-card-top) var(--space-lg) 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.card-body {
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  font-size: var(--font-size-sm);
+}
+
+/* A table that is the only content reaches the edges of the card. */
+.card-body:has(> .table-scroll):not(:has(> :not(.table-scroll, .state))) {
+  padding: var(--space-cell) 0 0;
+}
+
+/* The badge component. */
+.badge {
+  display: inline-block;
+  padding: var(--space-hair) var(--space-sm);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--color-badge-neutral-text);
+  background: var(--color-badge-neutral);
+}
+
+.badge[data-kind="good"] {
+  color: var(--color-badge-good-text);
+  background: var(--color-badge-good);
+}
+
+.badge[data-kind="warning"] {
+  color: var(--color-badge-warning-text);
+  background: var(--color-badge-warning);
+}
+
+.badge[data-kind="bad"] {
+  color: var(--color-badge-bad-text);
+  background: var(--color-badge-bad);
+}
+
+/* In a table cell a long status wraps instead of widening the table. */
+.table td .badge {
+  border-radius: var(--radius-cell-badge);
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+
+/* The table component. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll:focus-visible {
+  outline: var(--width-focus) solid var(--color-text);
+  outline-offset: var(--width-focus);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  /* Also inside a card, words are not split: a narrow table scrolls. */
+  overflow-wrap: normal;
+}
+
+.table th,
+.table td {
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.table th {
+  padding: var(--space-heading) var(--space-md);
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.table td {
+  padding: var(--space-cell) var(--space-md);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* What a card or a table says in place of its content. */
+.state {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.table-scroll + .state {
+  padding: var(--space-cell) var(--space-md);
+}
+
 /* One example in the development gallery. */
 .example {
   display: flex;
@@ -120,9 +230,16 @@ h2 {
   margin-bottom: var(--space-lg);
 }
 
+/* A card and a table take the whole width of their example. */
+.example > .card,
+.example > .table-scroll {
+  align-self: stretch;
+}
+
 /* The navigation's surface in the gallery, behind the examples of its links. */
 .nav-ground {
   width: var(--width-side);
+  max-width: 100%;
   padding: var(--space-lg);
   background: var(--color-nav-surface);
 }
