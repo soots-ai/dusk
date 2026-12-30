@@ -146,6 +146,78 @@ arrow keys then scroll it.
 
 Loading goes before the error, and the error before the empty text.
 
+## Text field
+
+`components::text_field::TextField`, a label, a one line input and a validation message, styled by
+`.field` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible label, which is also the accessible name. A click on it moves to the field |
+| `value` | The text in the field |
+| `on_input` | Runs with the whole text after each change the person makes. The caller keeps it |
+| `placeholder` | Optional. Shown while the field is empty |
+| `message` | Optional. What is wrong with the value |
+| `loading` | Optional. The value is on its way |
+| `readonly` | Optional. The text can be read and selected, not changed |
+| `disabled` | Optional. Cannot be used now |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `textbox`, as it is a native `input` element of type `text`. The field takes the width
+of the space it stands in.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No text: the placeholder, when the caller gives one |
+| Loading | Yes | A turning ring and `aria-busy="true"`. It keeps the focus and takes no typing, as the value that arrives would replace it. It is read only meanwhile |
+| Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
+| Disabled | Yes | The native `disabled` attribute. Tab passes it |
+| Read only | Yes | The native `readonly` attribute. It takes the focus and its text can be selected |
+
+## Banner
+
+`components::banner::Banner`, a message that stays in the page, styled by `.banner` in
+`crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `text` | The visible message |
+| `kind` | Optional. `MessageKind::Info` (the default), `Success`, `Warning` or `Error`: the colours and the role |
+| `close_label` | The text of the close button, which is also its accessible name |
+| `on_close` | Runs when the person closes it. The caller then hides or removes it |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `alert` for an error and `status` for the other kinds. The colours only repeat the
+kind, so the text has to say what happened. The close button is a [button](#button). Where there
+is no room for it beside the text, it moves below.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A banner is its text, which the caller always gives it. With nothing to say, hide it |
+| Loading | No | What holds the banner says that it is loading. A message is shown once there is one |
+| Error | Yes | The kind `Error`: an alert |
+| Disabled | No | A message cannot be unavailable, and it can always be closed |
+| Read only | No | A banner holds no value that could be changed |
+
+## Toast
+
+`components::toast::Toast`, a short message above the page, styled by `.toast` in
+`crates/client/style.css`. It stands in a `components::toast::ToastStack`, which keeps toasts at
+the lower edge of the window, one over the other. A screen has one stack.
+
+The inputs, the roles and the close button are those of the [banner](#banner).
+
+A toast does not take the focus when it appears. It has no timer: it stays until the person closes
+it or the caller removes it. It is reached with Tab where the stack stands in the page.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A toast is its text, which the caller always gives it. With nothing to say, show none |
+| Loading | No | A toast reports what has happened. What is still running says so itself |
+| Error | Yes | The kind `Error`: an alert |
+| Disabled | No | A message cannot be unavailable, and it can always be closed |
+| Read only | No | A toast holds no value that could be changed |
+
 ## One implementation of each component
 
 The test `no_component_is_built_outside_the_library`, in `crates/dusk/src/second_component.rs`,
