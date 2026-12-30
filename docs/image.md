@@ -7,7 +7,8 @@ access.
 
 ## Build
 
-From a clean checkout. The build downloads the base images and the locked Rust dependencies.
+From a clean checkout. The build downloads the base images, the locked Rust dependencies and what
+[the build of the web client](build.md) needs.
 
 ```sh
 docker build -t dusk:dev .
@@ -82,8 +83,10 @@ docker exec dusk-offline bash -c 'for path in / /auth/v1/.well-known/openid-conf
 
 ## The server without a container
 
+[Build it](build.md), then run it:
+
 ```sh
-cargo run -p dusk -- --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
+target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
 
 It needs no environment variables. `--identity-provider` is where an identity provider listens for
