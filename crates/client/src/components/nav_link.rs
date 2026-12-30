@@ -2,7 +2,7 @@
 
 use leptos::{prelude::*, text_prop::TextProp};
 
-use crate::icons::{Icon, Shape};
+use crate::icons::Icon;
 
 /// A link to a page of the client. The router follows it without loading the page again.
 #[component]
@@ -33,38 +33,11 @@ pub fn NavLink(
                     class="nav-link"
                     aria-current=move || current.get().then_some("page")
                 >
-                    {icon.map(drawing)}
+                    {icon.map(|icon| icon.draw("nav-icon"))}
                     {move || label.get()}
                 </a>
             }
         })
-    }
-}
-
-/// The icon as lines in the colour of the text, hidden from assistive software.
-fn drawing(icon: Icon) -> impl IntoView {
-    let shapes = icon
-        .shapes()
-        .iter()
-        .map(|shape| match *shape {
-            Shape::Path(d) => view! { <path d=d/> }.into_any(),
-            Shape::Circle(r) => view! { <circle cx="12" cy="12" r=r/> }.into_any(),
-        })
-        .collect_view();
-
-    view! {
-        <svg
-            class="nav-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-        >
-            {shapes}
-        </svg>
     }
 }
 

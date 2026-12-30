@@ -11,11 +11,17 @@ pub mod button;
 pub mod card;
 #[cfg(any(feature = "gallery", test))]
 pub mod dialog;
+#[cfg(any(feature = "gallery", test))]
+pub mod empty_state;
 pub mod nav_link;
+#[cfg(any(feature = "gallery", test))]
+pub mod page_header;
 #[cfg(any(feature = "gallery", test))]
 pub mod searchable_select;
 #[cfg(any(feature = "gallery", test))]
 pub mod table;
+#[cfg(any(feature = "gallery", test))]
+pub mod tabs;
 #[cfg(any(feature = "gallery", test))]
 pub mod text_field;
 #[cfg(any(feature = "gallery", test))]

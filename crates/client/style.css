@@ -562,6 +562,118 @@ h2 {
   background: transparent;
 }
 
+/* The page header component. */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-header);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+  color: var(--color-text);
+}
+
+.page-header-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-header-title {
+  font-size: var(--font-size-xxl);
+  font-weight: 600;
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-heading);
+}
+
+/* A title alone keeps the room above a description. */
+.page-header-text:has(> .page-header-title:only-child) {
+  padding-bottom: var(--space-description);
+}
+
+.page-header-description {
+  margin-top: var(--space-description);
+  color: var(--color-muted);
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* The tabs component. */
+.tabs {
+  display: flex;
+  gap: var(--space-tab-gap);
+  margin-bottom: var(--space-tabs-bottom);
+  border-bottom: var(--width-border) solid var(--color-border);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+  color: var(--color-text);
+}
+
+.tab {
+  margin-bottom: calc(-1 * var(--width-border));
+  padding: var(--space-sm) 0;
+  border: none;
+  border-bottom: var(--width-tab-mark) solid transparent;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-muted);
+  background: none;
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--color-action);
+  color: var(--color-text);
+}
+
+.tab-count {
+  margin-left: var(--space-count);
+  padding: 0 var(--space-count);
+  border-radius: var(--radius-count);
+  font-size: var(--font-size-xs);
+  background: var(--color-badge-neutral);
+}
+
+/* The empty state component. */
+.empty-state {
+  padding: var(--space-empty);
+  border: var(--width-border) dashed var(--color-border-dashed);
+  border-radius: var(--radius-empty);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+  text-align: center;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.empty-state-icon {
+  width: var(--size-empty-icon);
+  height: var(--size-empty-icon);
+}
+
+.empty-state-title {
+  margin-top: var(--space-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.empty-state-text {
+  font-size: var(--font-size-sm);
+}
+
+.empty-state-action {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-md);
+}
+
 /* One example in the development gallery. */
 .example {
   display: flex;
@@ -571,7 +683,10 @@ h2 {
   margin-bottom: var(--space-lg);
 }
 
-/* A card, a table, a text field and a banner take the whole width of their example. */
+/* These components take the whole width of their example. */
+.example > .page-header,
+.example > .tabs,
+.example > .empty-state,
 .example > .card,
 .example > .table-scroll,
 .example > .field,
