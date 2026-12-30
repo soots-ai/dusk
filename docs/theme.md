@@ -84,6 +84,11 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--width-focus` | `:focus-visible` outline width | `2px` | `2px` |
 | `--width-border` | border width of `.side` and `.bar` | `1px` | `1px` |
 | `--width-dialog` | `.modal` width | `620px` | `620px` |
+| `--color-logo-tile` | `.logo` background, behind the picture | `#1a1033` | `#1a1033` |
+| `--size-icon` | `svg.lucide` width and height | `16px` | `16px` |
+| `--size-logo` | `.logo` width and height | `28px` | `28px` |
+| `--size-logo-image` | `.logo` background size | `64%` | `64%` |
+| `--radius-logo` | `.logo` border-radius | `24%` | `24%` |
 | `--shadow-current` | `.ni.on` box-shadow | `inset 3px 0 0 var(--color-nav-text-strong)` | `inset 3px 0 0 var(--color-nav-text-strong)` |
 | `--shadow-toast` | `.toast` box-shadow | `0 6px 20px var(--color-shadow)` | `0 6px 20px var(--color-shadow)` |
 | `--shadow-dialog` | `.modal` box-shadow | `0 20px 50px var(--color-shadow)` | `0 20px 50px var(--color-shadow)` |
