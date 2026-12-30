@@ -101,6 +101,12 @@ pub fn log_level_from_environment() -> Result<LevelFilter, String> {
     log_level(environment("DUSK_LOG_LEVEL"))
 }
 
+/// The one setting that `dusk ready` reads without arguments.
+pub fn port_from_environment() -> Result<u16, String> {
+    let value = environment("DUSK_PORT").and_then(|value| value.into_string().ok());
+    port("DUSK_PORT", &value.unwrap_or_default())
+}
+
 fn environment(name: &str) -> Option<OsString> {
     std::env::var_os(name)
 }
