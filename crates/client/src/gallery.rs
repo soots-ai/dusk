@@ -372,6 +372,7 @@ fn CheckboxExample(
                 }
                 message=message.map(t)
                 readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
                 disabled=disabled
             />
             <Reported value=shown reports=reports/>
@@ -453,6 +454,7 @@ fn CountrySelectExample(
                 }
                 message=message.map(t)
                 readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
                 disabled=disabled
             />
             <Reported value=shown reports=reports/>
@@ -587,6 +589,7 @@ fn DateFieldExample(
                 }
                 message=message.map(t)
                 readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
                 disabled=disabled
             />
             <Reported value=value reports=reports/>
@@ -668,6 +671,7 @@ fn FileFieldExample(
                 }
                 message=message.map(t)
                 readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
                 disabled=disabled
             />
             <Reported value=shown reports=reports/>

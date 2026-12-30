@@ -282,5 +282,6 @@
   "gallery.former-contract-file": "Former contract file",
   "gallery.choose-file": "Choose file",
   "gallery.no-file": "No file chosen",
+  "gallery.cannot-change": "Cannot be changed",
   "gallery.file-size": "{text}, {count} bytes"
 }

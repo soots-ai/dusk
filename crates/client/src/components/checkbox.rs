@@ -3,7 +3,7 @@
 
 use leptos::{ev::MouseEvent, html, prelude::*, text_prop::TextProp};
 
-use super::{field_id, field_message};
+use super::{described_by, field_id, field_message, readonly_note};
 use crate::icons::Icon;
 
 /// A box that the person ticks or clears, named by its label.
@@ -22,19 +22,22 @@ pub fn Checkbox(
     #[prop(into, optional)]
     message: Signal<Option<String>>,
     #[prop(into, optional)] readonly: Signal<bool>,
+    /// The words for read only, which describe the control to assistive software while it is.
+    #[prop(into, optional)]
+    readonly_text: Signal<Option<String>>,
     #[prop(into, optional)] disabled: Signal<bool>,
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
 ) -> impl IntoView {
     let id = field_id();
-    let message_id = format!("{id}-message");
 
     move || {
         let label = label.clone();
         let id = id.clone();
-        let message_id = message_id.clone();
-        let description = message_id.clone();
+        let message_id = format!("{id}-message");
+        let note_id = id.clone();
+        let described = id.clone();
         let input = NodeRef::<html::Input>::new();
         (!hidden.get()).then(|| {
             view! {
@@ -52,7 +55,8 @@ pub fn Checkbox(
                                 aria-readonly=move || readonly.get().then_some("true")
                                 aria-invalid=move || message.read().is_some().then_some("true")
                                 aria-describedby=move || {
-                                    message.read().is_some().then(|| description.clone())
+                                    let note = readonly.get() && readonly_text.read().is_some();
+                                    described_by(&described, message.read().is_some(), note)
                                 }
                                 // A native checkbox has no read only: the click, which a
                                 // press of Space also makes, is taken back.
@@ -77,6 +81,7 @@ pub fn Checkbox(
                         </label>
                     </div>
                     {field_message(message, message_id)}
+                    {readonly_note(readonly, readonly_text, &note_id)}
                 </div>
             }
         })
@@ -86,7 +91,9 @@ pub fn Checkbox(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::markup::{assert_invalid, assert_labelled, attribute, has, tag};
+    use crate::components::markup::{
+        assert_described, assert_invalid, assert_labelled, attribute, has, tag,
+    };
     use leptos::tachys::view::RenderHtml;
 
     #[derive(Default)]
@@ -94,6 +101,7 @@ mod tests {
         value: bool,
         message: Option<&'static str>,
         readonly: bool,
+        readonly_text: bool,
         disabled: bool,
         hidden: bool,
     }
@@ -109,6 +117,7 @@ mod tests {
                     on_change=|_: bool| {}
                     message=state.message.map(String::from)
                     readonly=state.readonly
+                    readonly_text=state.readonly_text.then(|| "Fixed here".to_string())
                     disabled=state.disabled
                     hidden=state.hidden
                 />
@@ -162,6 +171,29 @@ mod tests {
         assert_eq!(attribute(input, "aria-readonly"), Some("true"), "{input}");
         assert!(!has(input, "disabled"), "{input}");
         assert!(has(input, "checked"), "{input}");
+    }
+
+    #[test]
+    fn checkbox_read_only_is_described_by_the_callers_words() {
+        let fixed = |message| {
+            render(State {
+                message,
+                readonly: true,
+                readonly_text: true,
+                ..State::default()
+            })
+        };
+        let html = fixed(None);
+        assert_described(&html, tag(&html, "input"), &["Fixed here"]);
+        let html = fixed(Some("Tick it"));
+        assert_described(&html, tag(&html, "input"), &["Tick it", "Fixed here"]);
+
+        let html = render(State {
+            readonly_text: true,
+            ..State::default()
+        });
+        assert!(!html.contains("Fixed here"), "{html}");
+        assert!(!has(tag(&html, "input"), "aria-describedby"), "{html}");
     }
 
     #[test]

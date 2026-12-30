@@ -9,7 +9,7 @@ use leptos::{
 };
 use web_sys::File;
 
-use super::{field_id, field_message};
+use super::{described_by, field_id, field_message, readonly_note};
 
 /// A field for one file of the person's device, named by its label.
 #[component]
@@ -33,6 +33,9 @@ pub fn FileField(
     #[prop(into, optional)]
     message: Signal<Option<String>>,
     #[prop(into, optional)] readonly: Signal<bool>,
+    /// The words for read only, which describe the control to assistive software while it is.
+    #[prop(into, optional)]
+    readonly_text: Signal<Option<String>>,
     #[prop(into, optional)] disabled: Signal<bool>,
     /// Not rendered at all.
     #[prop(into, optional)]
@@ -41,7 +44,6 @@ pub fn FileField(
     let id = field_id();
     let label_id = format!("{id}-label");
     let name_id = format!("{id}-name");
-    let message_id = format!("{id}-message");
 
     // A native file field has no read only: what would choose a file is stopped.
     let refuse_drop = move |event: DragEvent| {
@@ -59,8 +61,9 @@ pub fn FileField(
         let name_id = name_id.clone();
         // The label and then what the box shows, so that the file is also heard.
         let named_by = format!("{label_id} {name_id}");
-        let message_id = message_id.clone();
-        let description = message_id.clone();
+        let message_id = format!("{id}-message");
+        let note_id = id.clone();
+        let described = id.clone();
         let input = NodeRef::<html::Input>::new();
         (!hidden.get()).then(|| {
             view! {
@@ -98,7 +101,8 @@ pub fn FileField(
                                 aria-labelledby=named_by
                                 aria-invalid=move || message.read().is_some().then_some("true")
                                 aria-describedby=move || {
-                                    message.read().is_some().then(|| description.clone())
+                                    let note = readonly.get() && readonly_text.read().is_some();
+                                    described_by(&described, message.read().is_some(), note)
                                 }
                                 on:click=move |event: MouseEvent| {
                                     if readonly.get_untracked() {
@@ -123,6 +127,7 @@ pub fn FileField(
                         </div>
                     </div>
                     {field_message(message, message_id)}
+                    {readonly_note(readonly, readonly_text, &note_id)}
                 </div>
             }
         })
@@ -132,7 +137,9 @@ pub fn FileField(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::markup::{assert_invalid, assert_labelled, attribute, has, tag};
+    use crate::components::markup::{
+        assert_described, assert_invalid, assert_labelled, attribute, has, tag,
+    };
     use leptos::tachys::view::RenderHtml;
 
     #[derive(Default)]
@@ -140,6 +147,7 @@ mod tests {
         value: Option<&'static str>,
         message: Option<&'static str>,
         readonly: bool,
+        readonly_text: bool,
         disabled: bool,
         hidden: bool,
     }
@@ -157,6 +165,7 @@ mod tests {
                     on_pick=|_: File| {}
                     message=state.message.map(String::from)
                     readonly=state.readonly
+                    readonly_text=state.readonly_text.then(|| "Fixed here".to_string())
                     disabled=state.disabled
                     hidden=state.hidden
                 />
@@ -232,6 +241,29 @@ mod tests {
         );
         assert!(!has(tag(&html, "input"), "disabled"), "{html}");
         assert!(html.contains(">proof.pdf</span>"), "{html}");
+    }
+
+    #[test]
+    fn file_field_read_only_is_described_by_the_callers_words() {
+        let fixed = |message| {
+            render(State {
+                message,
+                readonly: true,
+                readonly_text: true,
+                ..State::default()
+            })
+        };
+        let html = fixed(None);
+        assert_described(&html, tag(&html, "input"), &["Fixed here"]);
+        let html = fixed(Some("Too large"));
+        assert_described(&html, tag(&html, "input"), &["Too large", "Fixed here"]);
+
+        let html = render(State {
+            readonly_text: true,
+            ..State::default()
+        });
+        assert!(!html.contains("Fixed here"), "{html}");
+        assert!(!has(tag(&html, "input"), "aria-describedby"), "{html}");
     }
 
     #[test]

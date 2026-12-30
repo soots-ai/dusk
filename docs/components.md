@@ -226,6 +226,7 @@ styled by `.checkbox-row` and `.checkbox-input` in `crates/client/style.css`.
 | `on_change` | Runs once for each change the person makes, with the new value |
 | `message` | Optional. What is wrong with the value |
 | `readonly` | Optional. The value can be read, not changed |
+| `readonly_text` | Optional. Words such as "Cannot be changed", which describe the box to assistive software while it is read only |
 | `disabled` | Optional. Cannot be used now |
 | `hidden` | Optional. Not rendered at all |
 
@@ -237,7 +238,7 @@ The role is `checkbox`, as it is a native `input` element of type `checkbox`. Sp
 | Loading | No | The screen shows a box once it has its value, and reports its own loading until then |
 | Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the box is its description |
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
-| Read only | Yes | `aria-readonly="true"`. It takes the focus, and a click or Space does nothing |
+| Read only | Yes | `aria-readonly="true"`. It takes the focus, and a click or Space does nothing. Chrome does not report this state for a checkbox, so give `readonly_text`: it is then part of the description |
 
 ## Select
 
@@ -253,6 +254,7 @@ The role is `checkbox`, as it is a native `input` element of type `checkbox`. Sp
 | `on_change` | Runs once for each change the person makes, with the chosen option |
 | `message` | Optional. What is wrong with the choice |
 | `readonly` | Optional. The choice can be read, not changed |
+| `readonly_text` | Optional. Words such as "Cannot be changed", which describe the field to assistive software while it is read only |
 | `disabled` | Optional. Cannot be used now |
 | `hidden` | Optional. Not rendered at all |
 
@@ -265,7 +267,7 @@ its keys.
 | Loading | No | The screen shows the field once it has its options. A list that is on its way is the searchable select's |
 | Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
-| Read only | Yes | `aria-readonly="true"`. It takes the focus, its list does not open and keys do not change it |
+| Read only | Yes | `aria-readonly="true"`. It takes the focus, its list does not open and keys do not change it. Chrome does not report this state for a select, so give `readonly_text`: it is then part of the description |
 
 ## Text area
 
@@ -306,6 +308,7 @@ line.
 | `on_input` | Runs after each change the person makes, with the date in that form, or an empty text while it is not whole. While a year is typed it also runs for each shorter year |
 | `message` | Optional. What is wrong with the value |
 | `readonly` | Optional. The date can be read, not changed |
+| `readonly_text` | Optional. Words such as "Cannot be changed", which describe the field to assistive software while it is read only |
 | `disabled` | Optional. Cannot be used now |
 | `hidden` | Optional. Not rendered at all |
 
@@ -318,7 +321,7 @@ writes it, takes the keys for its day, month and year, and has a calendar.
 | Loading | No | The screen shows the field once it has its date, and reports its own loading until then |
 | Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
-| Read only | Yes | The native `readonly` attribute. It takes the focus, and neither keys nor the calendar change it |
+| Read only | Yes | The native `readonly` attribute. It takes the focus, and neither keys nor the calendar change it. Chrome does not report this state for a date input, so give `readonly_text`: it is then part of the description |
 
 ## File field
 
@@ -334,6 +337,7 @@ validation message, styled by `.file-box` in `crates/client/style.css`.
 | `on_pick` | Runs once for each file the person chooses or drops on the box, with the file itself. The caller keeps it |
 | `message` | Optional. What is wrong with the file |
 | `readonly` | Optional. The file name can be read, no file can be chosen |
+| `readonly_text` | Optional. Words such as "Cannot be changed", which describe the field to assistive software while it is read only |
 | `disabled` | Optional. Cannot be used now |
 | `hidden` | Optional. Not rendered at all |
 
@@ -348,7 +352,7 @@ file chooser.
 | Loading | No | It only hands the file to its caller, which reports what it then does with it |
 | Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the box is its description |
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
-| Read only | Yes | It takes the focus, and no file can be chosen or dropped. No role for it can say read only, so a caller that needs to say it does so in the label |
+| Read only | Yes | It takes the focus, and no file can be chosen or dropped. No role for it can say read only, so give `readonly_text`: it is then part of the description |
 
 ## Banner
 

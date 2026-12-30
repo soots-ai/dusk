@@ -3,7 +3,7 @@
 
 use leptos::{html, prelude::*, text_prop::TextProp};
 
-use super::{field_id, field_message};
+use super::{described_by, field_id, field_message, readonly_note};
 
 /// A field for one date, named by its label.
 #[component]
@@ -21,13 +21,15 @@ pub fn DateField(
     #[prop(into, optional)]
     message: Signal<Option<String>>,
     #[prop(into, optional)] readonly: Signal<bool>,
+    /// The words for read only, which describe the control to assistive software while it is.
+    #[prop(into, optional)]
+    readonly_text: Signal<Option<String>>,
     #[prop(into, optional)] disabled: Signal<bool>,
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
 ) -> impl IntoView {
     let id = field_id();
-    let message_id = format!("{id}-message");
     let input = NodeRef::<html::Input>::new();
 
     // Writing the date that the field already holds would clear a date that is half typed.
@@ -46,8 +48,9 @@ pub fn DateField(
     move || {
         let label = label.clone();
         let id = id.clone();
-        let message_id = message_id.clone();
-        let description = message_id.clone();
+        let message_id = format!("{id}-message");
+        let note_id = id.clone();
+        let described = id.clone();
         (!hidden.get()).then(|| {
             view! {
                 <div class="field">
@@ -65,12 +68,14 @@ pub fn DateField(
                             disabled=move || disabled.get()
                             aria-invalid=move || message.read().is_some().then_some("true")
                             aria-describedby=move || {
-                                message.read().is_some().then(|| description.clone())
+                                let note = readonly.get() && readonly_text.read().is_some();
+                                described_by(&described, message.read().is_some(), note)
                             }
                             on:input=move |event| on_input.run(event_target_value(&event))
                         />
                     </div>
                     {field_message(message, message_id)}
+                    {readonly_note(readonly, readonly_text, &note_id)}
                 </div>
             }
         })
@@ -80,7 +85,9 @@ pub fn DateField(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::markup::{assert_invalid, assert_labelled, attribute, has, tag};
+    use crate::components::markup::{
+        assert_described, assert_invalid, assert_labelled, attribute, has, tag,
+    };
     use leptos::tachys::view::RenderHtml;
 
     #[derive(Default)]
@@ -88,6 +95,7 @@ mod tests {
         value: &'static str,
         message: Option<&'static str>,
         readonly: bool,
+        readonly_text: bool,
         disabled: bool,
         hidden: bool,
     }
@@ -103,6 +111,7 @@ mod tests {
                     on_input=|_: String| {}
                     message=state.message.map(String::from)
                     readonly=state.readonly
+                    readonly_text=state.readonly_text.then(|| "Fixed here".to_string())
                     disabled=state.disabled
                     hidden=state.hidden
                 />
@@ -158,6 +167,29 @@ mod tests {
         let input = tag(&html, "input");
         assert!(has(input, "readonly"), "{input}");
         assert!(!has(input, "disabled"), "{input}");
+    }
+
+    #[test]
+    fn date_field_read_only_is_described_by_the_callers_words() {
+        let fixed = |message| {
+            render(State {
+                message,
+                readonly: true,
+                readonly_text: true,
+                ..State::default()
+            })
+        };
+        let html = fixed(None);
+        assert_described(&html, tag(&html, "input"), &["Fixed here"]);
+        let html = fixed(Some("Too late"));
+        assert_described(&html, tag(&html, "input"), &["Too late", "Fixed here"]);
+
+        let html = render(State {
+            readonly_text: true,
+            ..State::default()
+        });
+        assert!(!html.contains("Fixed here"), "{html}");
+        assert!(!has(tag(&html, "input"), "aria-describedby"), "{html}");
     }
 
     #[test]
