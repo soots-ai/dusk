@@ -1,26 +1,44 @@
 //! The Dusk server: the web client, and the identity provider under its own path.
+//! Without arguments it is the entry point of the image.
 
+mod config;
 mod proxy;
 #[cfg(test)]
 mod raw_colour;
+#[cfg(test)]
+mod settings_docs;
 mod web;
+
+use std::{
+    fs,
+    os::unix::{fs::DirBuilderExt, process::CommandExt},
+    path::{self, PathBuf},
+    process,
+};
 
 use anyhow::Context;
 use axum::{routing::any, Router};
 use clap::Parser;
+use config::Settings;
 use hyper::http::uri::Authority;
 use tokio::net::TcpListener;
 
-/// The Dusk server.
+/// Runs PostgreSQL, the identity provider and the server, and stops them together.
+const START_SCRIPT: &str = include_str!("../../../image/start.sh");
+/// The identity provider's configuration, without the public address.
+const IDENTITY_PROVIDER_CONFIG: &str = include_str!("../../../image/rauthy.toml");
+
+/// The Dusk server. Without arguments it takes its settings from environment variables and also
+/// runs PostgreSQL and the identity provider.
 #[derive(Parser)]
 #[command(name = "dusk", version)]
 struct Args {
     /// Where to serve HTTP.
-    #[arg(long, value_name = "address:port")]
-    listen: String,
+    #[arg(long, value_name = "address:port", requires = "identity_provider")]
+    listen: Option<String>,
     /// Where the identity provider listens for HTTP.
-    #[arg(long, value_name = "address:port", value_parser = address_and_port)]
-    identity_provider: Authority,
+    #[arg(long, value_name = "address:port", value_parser = address_and_port, requires = "listen")]
+    identity_provider: Option<Authority>,
 }
 
 fn address_and_port(value: &str) -> Result<Authority, String> {
@@ -34,16 +52,64 @@ fn address_and_port(value: &str) -> Result<Authority, String> {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
-    let identity_provider = proxy::IdentityProvider::new(args.identity_provider);
+    // Each of the two arguments requires the other.
+    let (Some(listen), Some(identity_provider)) = (args.listen, args.identity_provider) else {
+        // It returns only when the start did not happen.
+        eprintln!("dusk: {}", start());
+        process::exit(1);
+    };
+    let identity_provider = proxy::IdentityProvider::new(identity_provider);
     let app = Router::new()
         .route("/auth/v1", any(proxy::forward))
         .route("/auth/v1/", any(proxy::forward))
         .route("/auth/v1/{*path}", any(proxy::forward))
         .with_state(identity_provider)
         .merge(web::router());
-    let listener = TcpListener::bind(&args.listen)
+    let listener = TcpListener::bind(&listen)
         .await
-        .with_context(|| format!("cannot listen on {}", args.listen))?;
+        .with_context(|| format!("cannot listen on {listen}"))?;
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+/// Checks every setting before anything is created or started, then becomes the start script.
+/// Returns why that did not happen.
+fn start() -> String {
+    let settings = match Settings::from_environment() {
+        Ok(settings) => settings,
+        Err(message) => return message,
+    };
+    let data = match prepare(&settings) {
+        Ok(data) => data,
+        Err(error) => return format!("DUSK_DATA_DIR cannot be used: {error}"),
+    };
+    let server = match std::env::current_exe() {
+        Ok(server) => server,
+        Err(error) => return format!("cannot find the server program: {error}"),
+    };
+    let error = process::Command::new("bash")
+        .args(["-c", START_SCRIPT, "dusk-start"])
+        .arg(data)
+        .arg(settings.port.to_string())
+        .arg(server)
+        .exec();
+    format!("cannot run bash: {error}")
+}
+
+/// Creates the data folder and writes the identity provider's configuration into it.
+/// Returns the folder's full path.
+fn prepare(settings: &Settings) -> std::io::Result<PathBuf> {
+    let data = path::absolute(&settings.data_dir)?;
+    let identity = data.join("identity");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&identity)?;
+    let public = &settings.public_url;
+    let config = IDENTITY_PROVIDER_CONFIG
+        .replace("@PUBLIC_AUTHORITY@", &public.authority())
+        .replace("@PUBLIC_HOST@", &public.host)
+        .replace("@PUBLIC_PORT@", &public.port.to_string());
+    fs::write(identity.join("rauthy.toml"), config)?;
+    Ok(data)
 }

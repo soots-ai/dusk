@@ -1,0 +1,130 @@
+//! The settings of the image, read from environment variables. See docs/configuration.md.
+
+use std::{ffi::OsString, path::PathBuf};
+
+use url::{Host, Url};
+
+/// The ports the identity provider listens on, as set in image/rauthy.toml.
+const IDENTITY_PROVIDER_PORTS: [u16; 3] = [8081, 8100, 8200];
+
+/// The settings that a start uses. The others are only checked so far.
+pub struct Settings {
+    pub public_url: PublicUrl,
+    pub port: u16,
+    pub data_dir: PathBuf,
+}
+
+/// The public web address: https, a host name, and no path.
+pub struct PublicUrl {
+    pub host: String,
+    pub port: u16,
+}
+
+impl Settings {
+    pub fn from_environment() -> Result<Self, String> {
+        Self::read(|name| std::env::var_os(name))
+    }
+
+    /// Reads and checks every setting through `variable`. An empty value counts as not set.
+    /// No message repeats a value, because a value can hold a password.
+    pub fn read(variable: impl Fn(&str) -> Option<OsString>) -> Result<Self, String> {
+        let raw = |name: &str| variable(name).filter(|value| !value.is_empty());
+        let optional = |name: &str| {
+            raw(name)
+                .map(|value| value.into_string())
+                .transpose()
+                .map_err(|_| format!("{name} is not valid UTF-8 text"))
+        };
+        let missing = |name: &str| format!("{name} is required, but it is not set or empty");
+        let required = |name: &str| optional(name)?.ok_or_else(|| missing(name));
+
+        let public_url = PublicUrl::parse(&required("DUSK_PUBLIC_URL")?).ok_or(
+            "DUSK_PUBLIC_URL must be an https address with a host name and no path, \
+             such as https://dusk.example.org",
+        )?;
+
+        let port = port("DUSK_PORT", &required("DUSK_PORT")?)?;
+        if IDENTITY_PROVIDER_PORTS.contains(&port) {
+            return Err(
+                "DUSK_PORT must not be 8081, 8100 or 8200: the identity provider uses them".into(),
+            );
+        }
+
+        let data_dir = raw("DUSK_DATA_DIR").ok_or_else(|| missing("DUSK_DATA_DIR"))?;
+
+        match required("DUSK_DATABASE")?.as_str() {
+            "bundled" => {}
+            "external" => {
+                return Err(
+                    "DUSK_DATABASE: an external database is not supported yet, use bundled".into(),
+                )
+            }
+            _ => return Err("DUSK_DATABASE must be bundled or external".into()),
+        }
+        optional("DUSK_DATABASE_PASSWORD")?;
+
+        optional("DUSK_SMTP_HOST")?;
+        if let Some(value) = optional("DUSK_SMTP_PORT")? {
+            self::port("DUSK_SMTP_PORT", &value)?;
+        }
+        optional("DUSK_SMTP_USER")?;
+        optional("DUSK_SMTP_PASSWORD")?;
+        optional("DUSK_SMTP_FROM")?;
+        if let Some(mode) = optional("DUSK_SMTP_MODE")? {
+            if !["starttls", "tls", "none"].contains(&mode.as_str()) {
+                return Err("DUSK_SMTP_MODE must be starttls, tls or none".into());
+            }
+        }
+
+        if !["en", "nl"].contains(&required("DUSK_DEFAULT_LANGUAGE")?.as_str()) {
+            return Err("DUSK_DEFAULT_LANGUAGE must be en or nl".into());
+        }
+
+        Ok(Self {
+            public_url,
+            port,
+            data_dir: data_dir.into(),
+        })
+    }
+}
+
+fn port(name: &str, value: &str) -> Result<u16, String> {
+    value
+        .parse()
+        .ok()
+        .filter(|port| *port != 0)
+        .ok_or_else(|| format!("{name} must be a port number from 1 to 65535"))
+}
+
+impl PublicUrl {
+    fn parse(value: &str) -> Option<Self> {
+        let (scheme, rest) = value.split_once("://")?;
+        // Checked on the text as written: the URL parser would tidy some of these away.
+        let rest = rest.strip_suffix('/').unwrap_or(rest);
+        let extra = |c: char| "/\\?#@".contains(c) || c.is_whitespace() || c.is_control();
+        if !scheme.eq_ignore_ascii_case("https") || rest.contains(extra) {
+            return None;
+        }
+        let url = Url::parse(value).ok()?;
+        // Passkeys are tied to a host name, so an IP address will not do.
+        let Host::Domain(host) = url.host()? else {
+            return None;
+        };
+        let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
+        if !host.chars().all(plain) {
+            return None;
+        }
+        Some(Self {
+            host: host.to_string(),
+            port: url.port_or_known_default()?,
+        })
+    }
+
+    /// The host, with the port when it is not the usual one.
+    pub fn authority(&self) -> String {
+        match self.port {
+            443 => self.host.clone(),
+            port => format!("{}:{port}", self.host),
+        }
+    }
+}

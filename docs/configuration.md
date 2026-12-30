@@ -1,0 +1,31 @@
+# Configuration
+
+The image is configured with environment variables only. There is no config file, no prompt and no
+setup page. An empty value counts as not set.
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `DUSK_PUBLIC_URL` | yes | | The public web address: `https`, a host name and an optional port, and no path, for example `https://dusk.example.org`. Keep it for the life of a deployment: passkeys are tied to it. |
+| `DUSK_PORT` | yes | | The port that serves plain HTTP, from 1 to 65535. Not 8081, 8100 or 8200, which the identity provider uses inside the image. |
+| `DUSK_DATA_DIR` | yes | | The folder that holds all data. In the image use the volume `/var/lib/dusk`. |
+| `DUSK_DATABASE` | yes | | Which database: `bundled`, the PostgreSQL in the image, or `external`, which is not supported yet and is refused. |
+| `DUSK_DATABASE_PASSWORD` | no | | Password of an external database. Not used yet. |
+| `DUSK_SMTP_HOST` | no | | Host name of the mail server. No mail is sent yet; the same holds for the other SMTP settings. |
+| `DUSK_SMTP_PORT` | no | `587` | Port of the mail server, from 1 to 65535. |
+| `DUSK_SMTP_USER` | no | | User name at the mail server. |
+| `DUSK_SMTP_PASSWORD` | no | | Password at the mail server. |
+| `DUSK_SMTP_FROM` | no | | Address that mail is sent from. |
+| `DUSK_SMTP_MODE` | no | `starttls` | How to connect to the mail server: `starttls`, `tls` or `none`. |
+| `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. |
+
+## A start that cannot succeed
+
+When a required variable is missing or a value is not allowed, the start prints one line that names
+the variable, and exits with code 1. Nothing else is started and no data is written. The line never
+repeats the value.
+
+## The proxy in front
+
+The image serves plain HTTP. Put a proxy in front of it that serves the public web address over
+HTTPS and sets `X-Forwarded-For` to the address of the client, replacing what the client sent. The
+identity provider reads the client's address from it.
