@@ -17,6 +17,7 @@ pub struct Settings {
     pub port: u16,
     pub data_dir: PathBuf,
     pub log_level: LevelFilter,
+    pub default_language: &'static str,
 }
 
 /// The public web address: https, a host name, and no path.
@@ -81,9 +82,7 @@ impl Settings {
             }
         }
 
-        if !["en", "nl"].contains(&required("DUSK_DEFAULT_LANGUAGE")?.as_str()) {
-            return Err("DUSK_DEFAULT_LANGUAGE must be en or nl".into());
-        }
+        let default_language = language(&required("DUSK_DEFAULT_LANGUAGE")?)?;
 
         let log_level = log_level(variable("DUSK_LOG_LEVEL"))?;
 
@@ -92,11 +91,12 @@ impl Settings {
             port,
             data_dir: data_dir.into(),
             log_level,
+            default_language,
         })
     }
 }
 
-/// The one setting that a server with arguments reads too.
+/// A setting that a server with arguments reads too.
 pub fn log_level_from_environment() -> Result<LevelFilter, String> {
     log_level(environment("DUSK_LOG_LEVEL"))
 }
@@ -105,6 +105,22 @@ pub fn log_level_from_environment() -> Result<LevelFilter, String> {
 pub fn port_from_environment() -> Result<u16, String> {
     let value = environment("DUSK_PORT").and_then(|value| value.into_string().ok());
     port("DUSK_PORT", &value.unwrap_or_default())
+}
+
+/// The other setting that a server with arguments reads. There it may be left out.
+pub fn default_language_from_environment() -> Result<Option<&'static str>, String> {
+    environment("DUSK_DEFAULT_LANGUAGE")
+        .filter(|value| !value.is_empty())
+        .map(|value| language(&value.to_string_lossy()))
+        .transpose()
+}
+
+fn language(value: &str) -> Result<&'static str, String> {
+    match value {
+        "en" => Ok("en"),
+        "nl" => Ok("nl"),
+        _ => Err("DUSK_DEFAULT_LANGUAGE must be en or nl".into()),
+    }
 }
 
 fn environment(name: &str) -> Option<OsString> {

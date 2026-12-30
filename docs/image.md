@@ -133,10 +133,11 @@ docker exec dusk-offline bash -c 'for path in / /auth/v1/.well-known/openid-conf
 target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
 
-With these two arguments it serves only, and the one setting it reads from the environment is
-[`DUSK_LOG_LEVEL`](configuration.md#logs). `--identity-provider` is where an identity provider
-listens for plain HTTP. `/ready` also checks a database: `--database` takes its address, such as
+With these two arguments it serves only, and it reads two environment variables, both optional:
+[`DUSK_LOG_LEVEL`](configuration.md#logs) and [`DUSK_DEFAULT_LANGUAGE`](languages.md).
+`--identity-provider` is where an identity provider listens for plain HTTP. `/ready` also checks a
+database: `--database` takes its address, such as
 `postgres://user:password@127.0.0.1:5432/dusk`, and left out it is the PostgreSQL of the image.
-`dusk ready` with the same arguments checks this server. Without arguments it is the entry point of the
-image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy too,
-both of which must be on the `PATH`.
+`dusk ready` with the same arguments checks this server. Without arguments it is the entry point of
+the image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy
+too, both of which must be on the `PATH`.

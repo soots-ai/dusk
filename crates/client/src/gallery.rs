@@ -19,6 +19,7 @@ use crate::{
         text_field::TextField,
         toast::{Toast, ToastStack},
     },
+    i18n::{t, t_with},
     icons::Icon,
     Page,
 };
@@ -26,228 +27,257 @@ use crate::{
 #[component]
 pub fn Gallery() -> impl IntoView {
     view! {
-        <Page title="Gallery"/>
-        <h2>"Button"</h2>
-        <ButtonExample caption="Normal" label="Save"/>
-        <ButtonExample caption="Loading" label="Send" loading=true/>
-        <ButtonExample caption="Disabled" label="Delete" disabled=true/>
-        <ButtonExample caption="Hidden by the caller" label="Archive" hidden=true/>
-        <h2>"Dialog"</h2>
+        <Page title=t("gallery.title")/>
+        <h2>{t("gallery.button")}</h2>
+        <ButtonExample caption="gallery.normal" label="gallery.save"/>
+        <ButtonExample caption="gallery.loading" label="gallery.send" loading=true/>
+        <ButtonExample caption="gallery.disabled" label="gallery.delete" disabled=true/>
+        <ButtonExample caption="gallery.hidden" label="gallery.archive" hidden=true/>
+        <h2>{t("gallery.dialog")}</h2>
         <NormalDialogExample/>
         <DialogExample
-            caption="Without content"
-            opener="Open dialog without content"
-            title="Archive the report?"
-            text="An archived report can be read but not changed."
-            confirm_label="Archive report"
+            caption="gallery.no-content"
+            opener="gallery.no-content.open"
+            heading="gallery.archive-report.title"
+            text="gallery.archive-report.text"
+            confirm_label="gallery.archive-report.confirm"
         />
         <DialogExample
-            caption="Loading"
-            opener="Open loading dialog"
-            title="Send the request?"
-            text="The supplier gets it at once."
-            confirm_label="Send request"
+            caption="gallery.loading"
+            opener="gallery.send-request.open"
+            heading="gallery.send-request.title"
+            text="gallery.send-request.text"
+            confirm_label="gallery.send-request.confirm"
             answer=Answer::Waits
         />
         <DialogExample
-            caption="Error"
-            opener="Open failing dialog"
-            title="Remove the contact?"
-            text="The contact gets no more messages."
-            confirm_label="Remove contact"
-            answer=Answer::Fails("The contact could not be removed")
+            caption="gallery.error"
+            opener="gallery.remove-contact.open"
+            heading="gallery.remove-contact.title"
+            text="gallery.remove-contact.text"
+            confirm_label="gallery.remove-contact.confirm"
+            answer=Answer::Fails("gallery.remove-contact.error")
         />
         <HiddenDialogExample/>
-        <h2>"Navigation link"</h2>
-        <NavLinkExample caption="Normal" href="/tasks" label="Open tasks" icon=Icon::CircleCheck/>
+        <h2>{t("gallery.nav-link")}</h2>
         <NavLinkExample
-            caption="Current page"
+            caption="gallery.normal"
+            href="/tasks"
+            label="gallery.open-tasks"
+            icon=Icon::CircleCheck
+        />
+        <NavLinkExample
+            caption="gallery.current"
             href="/gallery"
-            label="This gallery"
+            label="gallery.this-gallery"
             icon=Icon::Library
             current=true
         />
         <NavLinkExample
-            caption="Hidden by the caller"
+            caption="gallery.hidden"
             href="/reports"
-            label="Old reports"
+            label="gallery.old-reports"
             icon=Icon::FileText
             hidden=true
         />
-        <h2>"Card"</h2>
+        <h2>{t("gallery.card")}</h2>
         <CardExample
-            caption="Content"
-            title="Supplier"
-            content="Hosting and support, renewed each year"
+            caption="gallery.content"
+            heading="gallery.supplier"
+            content="gallery.supplier.content"
         />
-        <CardExample caption="Empty" title="Contacts" empty="No contact yet"/>
-        <CardExample caption="Loading" title="Contract" loading="Loading the contract"/>
-        <CardExample caption="Error" title="Reviews" error="The reviews could not be loaded"/>
+        <CardExample caption="gallery.empty" heading="gallery.contacts" empty="gallery.contacts.empty"/>
+        <CardExample
+            caption="gallery.loading"
+            heading="gallery.contract"
+            loading="gallery.contract.loading"
+        />
+        <CardExample caption="gallery.error" heading="gallery.reviews" error="gallery.reviews.error"/>
         <figure class="example">
-            <figcaption>"With a table"</figcaption>
-            <Card title="Risks of the supplier">
+            <figcaption>{t("gallery.with-table")}</figcaption>
+            <Card title=t("gallery.supplier-risks.title")>
                 <Table
-                    name="Supplier risks"
-                    columns=vec!["Risk".into(), "Status".into()]
+                    name=t("gallery.supplier-risks")
+                    columns=risk_columns()
                     rows=risk_rows()
-                    empty_text="No risks of the supplier"
+                    empty_text=t("gallery.supplier-risks.empty")
                 />
             </Card>
         </figure>
         <CardExample
-            caption="Hidden by the caller"
-            title="Former supplier"
-            content="Ended when the service moved"
+            caption="gallery.hidden"
+            heading="gallery.former-supplier"
+            content="gallery.former-supplier.content"
             hidden=true
         />
-        <h2>"Badge"</h2>
-        <BadgeExample caption="Neutral" text="Draft" kind=BadgeKind::Neutral/>
-        <BadgeExample caption="Good" text="Done" kind=BadgeKind::Good/>
-        <BadgeExample caption="Warning" text="Due soon" kind=BadgeKind::Warning/>
-        <BadgeExample caption="Bad" text="Overdue" kind=BadgeKind::Bad/>
-        <BadgeExample caption="Hidden by the caller" text="Withdrawn" hidden=true/>
-        <h2>"Table"</h2>
-        <TableExample caption="Rows" name="Open risks" rows=risk_rows()/>
-        <TableExample caption="Empty" name="Accepted risks" empty_text="No accepted risks"/>
+        <h2>{t("gallery.badge")}</h2>
+        <BadgeExample caption="gallery.neutral" text="gallery.draft" kind=BadgeKind::Neutral/>
+        <BadgeExample caption="gallery.good" text="gallery.done" kind=BadgeKind::Good/>
+        <BadgeExample caption="gallery.warning" text="gallery.due-soon" kind=BadgeKind::Warning/>
+        <BadgeExample caption="gallery.bad" text="gallery.overdue" kind=BadgeKind::Bad/>
+        <BadgeExample caption="gallery.hidden" text="gallery.withdrawn" hidden=true/>
+        <h2>{t("gallery.table")}</h2>
+        <TableExample caption="gallery.rows" name="gallery.open-risks" rows=risk_rows()/>
         <TableExample
-            caption="Loading"
-            name="Reviewed risks"
-            rows=risk_rows()
-            loading="Loading the risks"
+            caption="gallery.empty"
+            name="gallery.accepted-risks"
+            empty_text="gallery.accepted-risks.empty"
         />
         <TableExample
-            caption="Error"
-            name="Treated risks"
+            caption="gallery.loading"
+            name="gallery.reviewed-risks"
             rows=risk_rows()
-            error="The risks could not be loaded"
+            loading="gallery.reviewed-risks.loading"
+        />
+        <TableExample
+            caption="gallery.error"
+            name="gallery.treated-risks"
+            rows=risk_rows()
+            error="gallery.treated-risks.error"
         />
         <WideTableExample/>
         <HiddenTableExample/>
-        <h2>"Text field"</h2>
+        <h2>{t("gallery.text-field")}</h2>
         <SampleTextFieldExample/>
         <TextFieldExample
-            caption="Empty"
-            label="Field empty"
-            placeholder="Nothing typed yet"
+            caption="gallery.empty"
+            label="gallery.field-empty"
+            hint="gallery.field-empty.placeholder"
         />
         <TextFieldExample
-            caption="With a validation message"
-            label="Field with message"
-            text="Wrong value"
-            message="This value is not valid"
+            caption="gallery.with-message"
+            label="gallery.field-message"
+            text="gallery.field-message.value"
+            message="gallery.field-message.message"
         />
-        <TextFieldExample caption="Loading" label="Field loading" loading=true/>
-        <TextFieldExample caption="Read only" label="Field read only" text="Fixed text" readonly=true/>
-        <TextFieldExample caption="Disabled" label="Field disabled" text="Old text" disabled=true/>
-        <TextFieldExample caption="Hidden by the caller" label="Field hidden" hidden=true/>
-        <h2>"Searchable select"</h2>
+        <TextFieldExample caption="gallery.loading" label="gallery.field-loading" loading=true/>
+        <TextFieldExample
+            caption="gallery.read-only"
+            label="gallery.field-read-only"
+            text="gallery.field-read-only.value"
+            readonly=true
+        />
+        <TextFieldExample
+            caption="gallery.disabled"
+            label="gallery.field-disabled"
+            text="gallery.field-disabled.value"
+            disabled=true
+        />
+        <TextFieldExample caption="gallery.hidden" label="gallery.field-hidden" hidden=true/>
+        <h2>{t("gallery.select")}</h2>
         <SelectExample
-            caption="Normal"
-            label="Owner"
-            options=&["Ana Duarte", "Banu Kaya", "Joana Prins", "Émile Roy", "Sam Okoro"]
-            empty_text="No person matches"
+            caption="gallery.normal"
+            label="gallery.owner"
+            options=&[
+                "gallery.person.ana",
+                "gallery.person.banu",
+                "gallery.person.joana",
+                "gallery.person.emile",
+                "gallery.person.sam",
+            ]
+            empty_text="gallery.owner.none"
         />
         <SelectExample
-            caption="Empty"
-            label="Deputy"
+            caption="gallery.empty"
+            label="gallery.deputy"
             options=&[]
-            empty_text="No person to choose yet"
+            empty_text="gallery.deputy.none"
         />
         <SelectExample
-            caption="Loading"
-            label="Reviewer"
+            caption="gallery.loading"
+            label="gallery.reviewer"
             options=&[]
-            empty_text="No reviewer matches"
-            loading="Loading the people"
+            empty_text="gallery.reviewer.none"
+            loading="gallery.reviewer.loading"
         />
         <SelectExample
-            caption="Error"
-            label="Approver"
+            caption="gallery.error"
+            label="gallery.approver"
             options=&[]
-            empty_text="No approver matches"
-            error="The people could not be loaded"
+            empty_text="gallery.approver.none"
+            error="gallery.approver.error"
         />
         <SelectExample
-            caption="Read only"
-            label="Author"
-            options=&["Ana Duarte", "Banu Kaya"]
-            choice="Banu Kaya"
-            empty_text="No author matches"
+            caption="gallery.read-only"
+            label="gallery.author"
+            options=&["gallery.person.ana", "gallery.person.banu"]
+            choice="gallery.person.banu"
+            empty_text="gallery.author.none"
             readonly=true
         />
         <SelectExample
-            caption="Disabled"
-            label="Former owner"
-            options=&["Ana Duarte", "Sam Okoro"]
-            choice="Sam Okoro"
-            empty_text="No former owner matches"
+            caption="gallery.disabled"
+            label="gallery.former-owner"
+            options=&["gallery.person.ana", "gallery.person.sam"]
+            choice="gallery.person.sam"
+            empty_text="gallery.former-owner.none"
             disabled=true
         />
         <SelectExample
-            caption="Hidden by the caller"
-            label="Auditor"
-            options=&["Joana Prins"]
-            empty_text="No auditor matches"
+            caption="gallery.hidden"
+            label="gallery.auditor"
+            options=&["gallery.person.joana"]
+            empty_text="gallery.auditor.none"
             hidden=true
         />
         <DialogSelectExample/>
-        <h2>"Banner"</h2>
+        <h2>{t("gallery.banner")}</h2>
         <BannerExample
-            caption="Error"
+            caption="gallery.error"
             kind=MessageKind::Error
-            text="Error banner text"
-            close_label="Close error banner"
+            text="gallery.banner.error"
+            close_label="gallery.banner.error.close"
         />
         <BannerExample
-            caption="Success"
+            caption="gallery.success"
             kind=MessageKind::Success
-            text="Success banner text"
-            close_label="Close success banner"
+            text="gallery.banner.success"
+            close_label="gallery.banner.success.close"
         />
         <BannerExample
-            caption="Warning"
+            caption="gallery.warning"
             kind=MessageKind::Warning
-            text="Warning banner text"
-            close_label="Close warning banner"
+            text="gallery.banner.warning"
+            close_label="gallery.banner.warning.close"
         />
         <BannerExample
-            caption="Info"
+            caption="gallery.info"
             kind=MessageKind::Info
-            text="Info banner text"
-            close_label="Close info banner"
+            text="gallery.banner.info"
+            close_label="gallery.banner.info.close"
         />
         <BannerExample
-            caption="Hidden by the caller"
-            text="Hidden banner text"
-            close_label="Close hidden banner"
+            caption="gallery.hidden"
+            text="gallery.banner.hidden"
+            close_label="gallery.banner.hidden.close"
             hidden=true
         />
-        <h2>"Toast"</h2>
+        <h2>{t("gallery.toast")}</h2>
         <ToastExample/>
-        <h2>"Page header"</h2>
+        <h2>{t("gallery.page-header")}</h2>
         <PageHeaderExamples/>
-        <h2>"Tabs"</h2>
+        <h2>{t("gallery.tabs")}</h2>
         <TabsExample
-            caption="With counts"
-            name="Supplier records"
-            tabs=&[("Open", Some(3)), ("Overdue", Some(12)), ("Closed", Some(0))]
+            caption="gallery.with-counts"
+            name="gallery.supplier-records"
+            tabs=&[("gallery.open", Some(3)), ("gallery.overdue", Some(12)), ("gallery.closed", Some(0))]
         />
         <TabsExample
-            caption="Without counts"
-            name="Supplier views"
-            tabs=&[("Details", None), ("Contacts", None), ("History", None)]
+            caption="gallery.without-counts"
+            name="gallery.supplier-views"
+            tabs=&[("gallery.details", None), ("gallery.contacts", None), ("gallery.history", None)]
         />
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <Tabs
-                name="Old views"
-                tabs=vec![Tab::new("Old details")]
+                name=t("gallery.old-views")
+                tabs=vec![Tab::new(t("gallery.old-details"))]
                 selected=0
                 on_select=|_| {}
                 hidden=true
             />
         </figure>
-        <h2>"Empty state"</h2>
+        <h2>{t("gallery.empty-state")}</h2>
         <EmptyStateExamples/>
     }
 }
@@ -257,46 +287,47 @@ pub fn Gallery() -> impl IntoView {
 fn PageHeaderExamples() -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>"Description and actions"</figcaption>
+            <figcaption>{t("gallery.description-and-actions")}</figcaption>
             <PageHeader
-                title="Suppliers"
-                description=Some("Everyone you buy services from".to_string())
+                title=t("gallery.suppliers")
+                description=Some(t("gallery.suppliers.description"))
             >
-                <Button label="Export" on_press=|()| {}/>
-                <Button label="Add supplier" on_press=|()| {}/>
+                <Button label=t("gallery.export") on_press=|()| {}/>
+                <Button label=t("gallery.add-supplier") on_press=|()| {}/>
             </PageHeader>
         </figure>
         <figure class="example">
-            <figcaption>"Description only"</figcaption>
+            <figcaption>{t("gallery.description-only")}</figcaption>
             <PageHeader
-                title="Contracts"
-                description=Some("What was agreed with each supplier".to_string())
+                title=t("gallery.contracts")
+                description=Some(t("gallery.contracts.description"))
             />
         </figure>
         <figure class="example">
-            <figcaption>"One action only"</figcaption>
-            <PageHeader title="Reviews">
-                <Button label="Start review" on_press=|()| {}/>
+            <figcaption>{t("gallery.one-action")}</figcaption>
+            <PageHeader title=t("gallery.reviews")>
+                <Button label=t("gallery.start-review") on_press=|()| {}/>
             </PageHeader>
         </figure>
         <figure class="example">
-            <figcaption>"Title only"</figcaption>
-            <PageHeader title="Exits"/>
+            <figcaption>{t("gallery.title-only")}</figcaption>
+            <PageHeader title=t("gallery.exits")/>
         </figure>
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <PageHeader
-                title="Old suppliers"
-                description=Some("Suppliers of earlier years".to_string())
+                title=t("gallery.old-suppliers")
+                description=Some(t("gallery.old-suppliers.description"))
                 hidden=true
             >
-                <Button label="Restore supplier" on_press=|()| {}/>
+                <Button label=t("gallery.restore-supplier") on_press=|()| {}/>
             </PageHeader>
         </figure>
     }
 }
 
-/// A row of tabs, each with or without a count, and what its caller was last told.
+/// A row of tabs, each with or without a count, and what its caller was last told. The texts are
+/// keys of the language files.
 #[component]
 fn TabsExample(
     caption: &'static str,
@@ -306,19 +337,20 @@ fn TabsExample(
     let selected = RwSignal::new(0_usize);
     let row = tabs
         .iter()
-        .map(|&(label, count)| Tab::new(label).count(count))
+        .map(|&(label, count)| Tab::new(t(label)).count(count))
         .collect::<Vec<_>>();
+    let chosen = move || tabs.get(selected.get()).map(|(label, _)| t(label));
 
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <Tabs
-                name=name
+                name=t(name)
                 tabs=row
                 selected=selected
                 on_select=move |place| selected.set(place)
             />
-            <p>"Selected: " {move || tabs.get(selected.get()).map(|(label, _)| *label)}</p>
+            <p>{move || t_with("gallery.selected", &[("tab", &chosen().unwrap_or_default())])}</p>
         </figure>
     }
 }
@@ -328,36 +360,37 @@ fn TabsExample(
 fn EmptyStateExamples() -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>"With an action"</figcaption>
+            <figcaption>{t("gallery.with-action")}</figcaption>
             <EmptyState
                 icon=Icon::Package
-                title="No suppliers yet"
-                text="Add the first one to start."
+                title=t("gallery.no-suppliers")
+                text=t("gallery.no-suppliers.text")
             >
-                <Button label="Add first supplier" on_press=|()| {}/>
+                <Button label=t("gallery.add-first-supplier") on_press=|()| {}/>
             </EmptyState>
         </figure>
         <figure class="example">
-            <figcaption>"Without an action"</figcaption>
+            <figcaption>{t("gallery.without-action")}</figcaption>
             <EmptyState
                 icon=Icon::FileText
-                title="No contracts yet"
-                text="Contracts appear here."
+                title=t("gallery.no-contracts")
+                text=t("gallery.no-contracts.text")
             />
         </figure>
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <EmptyState
                 icon=Icon::Package
-                title="No old suppliers"
-                text="Suppliers of earlier years appear here."
+                title=t("gallery.no-old-suppliers")
+                text=t("gallery.no-old-suppliers.text")
                 hidden=true
             />
         </figure>
     }
 }
 
-/// One state of the navigation link, on the surface of the navigation.
+/// One state of the navigation link, on the surface of the navigation. `caption` and `label` are
+/// keys of the language files.
 #[component]
 fn NavLinkExample(
     caption: &'static str,
@@ -369,19 +402,20 @@ fn NavLinkExample(
 ) -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <div class="nav-ground">
-                <NavLink href=href label=label icon=icon current=current hidden=hidden/>
+                <NavLink href=href label=t(label) icon=icon current=current hidden=hidden/>
             </div>
         </figure>
     }
 }
 
-/// One state of the button, with how often it was activated.
+/// One state of the button, with how often it was activated. `caption` and `label` are keys of
+/// the language files.
 #[component]
 fn ButtonExample(
     caption: &'static str,
-    #[prop(into)] label: TextProp,
+    label: &'static str,
     #[prop(optional)] loading: bool,
     #[prop(optional)] disabled: bool,
     #[prop(optional)] hidden: bool,
@@ -390,15 +424,19 @@ fn ButtonExample(
 
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <Button
-                label=label
+                label=t(label)
                 on_press=move |()| activations.update(|count| *count += 1)
                 loading=loading
                 disabled=disabled
                 hidden=hidden
             />
-            <p>"Activations: " {activations}</p>
+            <p>
+                {move || {
+                    t_with("gallery.activations", &[("count", &activations.get().to_string())])
+                }}
+            </p>
         </figure>
     }
 }
@@ -412,15 +450,15 @@ fn NormalDialogExample() -> impl IntoView {
 
     view! {
         <figure class="example">
-            <figcaption>"Normal"</figcaption>
-            <Button label="Open normal dialog" on_press=move |()| open.set(true)/>
-            <p>"Confirmed: " {confirmations}</p>
+            <figcaption>{t("gallery.normal")}</figcaption>
+            <Button label=t("gallery.delete-supplier.open") on_press=move |()| open.set(true)/>
+            <Confirmed count=confirmations/>
             <Dialog
                 open=open
-                title="Delete the supplier?"
-                text="Its contacts are deleted too. This cannot be undone."
-                confirm_label="Delete supplier"
-                cancel_label="Keep supplier"
+                title=t("gallery.delete-supplier.title")
+                text=t("gallery.delete-supplier.text")
+                confirm_label=t("gallery.delete-supplier.confirm")
+                cancel_label=t("gallery.delete-supplier.cancel")
                 on_confirm=move |()| {
                     confirmations.update(|count| *count += 1);
                     open.set(false);
@@ -428,12 +466,20 @@ fn NormalDialogExample() -> impl IntoView {
                 on_cancel=move |()| open.set(false)
             >
                 <TextField
-                    label="Reason"
+                    label=t("gallery.reason")
                     value=reason
                     on_input=move |text: String| reason.set(text)
                 />
             </Dialog>
         </figure>
+    }
+}
+
+/// How often an example dialog was confirmed.
+#[component]
+fn Confirmed(count: RwSignal<u32>) -> impl IntoView {
+    view! {
+        <p>{move || t_with("gallery.confirmed", &[("count", &count.get().to_string())])}</p>
     }
 }
 
@@ -445,16 +491,17 @@ enum Answer {
     Closes,
     /// Starts work that does not end.
     Waits,
-    /// Fails at once, with this text.
+    /// Fails at once, with the text of this key.
     Fails(&'static str),
 }
 
-/// One state of the dialog without form content, with how often it was confirmed.
+/// One state of the dialog without form content, with how often it was confirmed. The texts are
+/// keys of the language files.
 #[component]
 fn DialogExample(
     caption: &'static str,
     opener: &'static str,
-    title: &'static str,
+    heading: &'static str,
     text: &'static str,
     confirm_label: &'static str,
     #[prop(optional)] answer: Answer,
@@ -466,27 +513,27 @@ fn DialogExample(
 
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <Button
-                label=opener
+                label=t(opener)
                 on_press=move |()| {
                     error.set(None);
                     open.set(true);
                 }
             />
-            <p>"Confirmed: " {confirmations}</p>
+            <Confirmed count=confirmations/>
             <Dialog
                 open=open
-                title=title
-                text=text
-                confirm_label=confirm_label
-                cancel_label="Cancel"
+                title=t(heading)
+                text=t(text)
+                confirm_label=t(confirm_label)
+                cancel_label=t("gallery.cancel")
                 on_confirm=move |()| {
                     confirmations.update(|count| *count += 1);
                     match answer {
                         Answer::Closes => open.set(false),
                         Answer::Waits => loading.set(true),
-                        Answer::Fails(message) => error.set(Some(message.to_string())),
+                        Answer::Fails(message) => error.set(Some(t(message))),
                     }
                 }
                 on_cancel=move |()| open.set(false)
@@ -497,12 +544,13 @@ fn DialogExample(
     }
 }
 
-/// One state of the card. Without a state text it shows its content.
+/// One state of the card. Without a state text it shows its content. The texts are keys of the
+/// language files.
 #[component]
 fn CardExample(
     caption: &'static str,
-    title: &'static str,
-    #[prop(optional)] content: &'static str,
+    heading: &'static str,
+    #[prop(optional)] content: Option<&'static str>,
     #[prop(optional)] loading: Option<&'static str>,
     #[prop(optional)] error: Option<&'static str>,
     #[prop(optional)] empty: Option<&'static str>,
@@ -510,21 +558,21 @@ fn CardExample(
 ) -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <Card
-                title=title
-                loading=loading.map(String::from)
-                error=error.map(String::from)
-                empty=empty.map(String::from)
+                title=t(heading)
+                loading=loading.map(t)
+                error=error.map(t)
+                empty=empty.map(t)
                 hidden=hidden
             >
-                <p>{content}</p>
+                <p>{content.map(t)}</p>
             </Card>
         </figure>
     }
 }
 
-/// One kind or state of the badge.
+/// One kind or state of the badge. `caption` and `text` are keys of the language files.
 #[component]
 fn BadgeExample(
     caption: &'static str,
@@ -534,53 +582,57 @@ fn BadgeExample(
 ) -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
-            <Badge text=text kind=kind hidden=hidden/>
+            <figcaption>{t(caption)}</figcaption>
+            <Badge text=t(text) kind=kind hidden=hidden/>
         </figure>
     }
 }
 
 /// A cell that holds only text.
-fn cell(text: &'static str) -> ViewFn {
-    ViewFn::from(move || text)
+fn cell(text: String) -> ViewFn {
+    ViewFn::from(move || text.clone())
+}
+
+fn risk_columns() -> Vec<TextProp> {
+    vec![t("gallery.risk").into(), t("gallery.status").into()]
 }
 
 /// Two risks, each with its status as a badge.
 fn risk_rows() -> Vec<Vec<ViewFn>> {
     [
-        ("Loss of the main supplier", "Treated", BadgeKind::Good),
-        ("Late security patches", "Open", BadgeKind::Warning),
+        ("gallery.risk.supplier", "gallery.treated", BadgeKind::Good),
+        ("gallery.risk.patches", "gallery.open", BadgeKind::Warning),
     ]
     .into_iter()
     .map(|(risk, status, kind)| {
         vec![
-            cell(risk),
-            ViewFn::from(move || view! { <Badge text=status kind=kind/> }),
+            cell(t(risk)),
+            ViewFn::from(move || view! { <Badge text=t(status) kind=kind/> }),
         ]
     })
     .collect()
 }
 
-/// One state of the table.
+/// One state of the table. The texts are keys of the language files.
 #[component]
 fn TableExample(
     caption: &'static str,
     name: &'static str,
     #[prop(optional)] rows: Vec<Vec<ViewFn>>,
-    #[prop(default = "No risks")] empty_text: &'static str,
+    #[prop(default = "gallery.no-risks")] empty_text: &'static str,
     #[prop(optional)] loading: Option<&'static str>,
     #[prop(optional)] error: Option<&'static str>,
 ) -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <Table
-                name=name
-                columns=vec!["Risk".into(), "Status".into()]
+                name=t(name)
+                columns=risk_columns()
                 rows=rows
-                empty_text=empty_text
-                loading=loading.map(String::from)
-                error=error.map(String::from)
+                empty_text=t(empty_text)
+                loading=loading.map(t)
+                error=error.map(t)
             />
         </figure>
     }
@@ -590,36 +642,36 @@ fn TableExample(
 #[component]
 fn WideTableExample() -> impl IntoView {
     let columns = [
-        "Reference of the entry",
-        "Person who is responsible",
-        "Department or team",
-        "Date of the last review",
-        "Date of the next review",
-        "Likelihood before treatment",
-        "Impact before treatment",
-        "Likelihood after treatment",
-        "Impact after treatment",
+        "gallery.wide.reference",
+        "gallery.wide.person",
+        "gallery.wide.department",
+        "gallery.wide.last-review",
+        "gallery.wide.next-review",
+        "gallery.wide.likelihood-before",
+        "gallery.wide.impact-before",
+        "gallery.wide.likelihood-after",
+        "gallery.wide.impact-after",
     ];
-    let row = [
-        "R-014",
-        "Sam Okoro",
-        "Operations",
-        "2026-03-02",
-        "2027-03-02",
-        "Possible",
-        "Severe",
-        "Unlikely",
-        "Moderate",
+    let row = vec![
+        cell(t("gallery.wide.entry")),
+        cell(t("gallery.wide.owner")),
+        cell(t("gallery.wide.operations")),
+        cell("2026-03-02".into()),
+        cell("2027-03-02".into()),
+        cell(t("gallery.wide.possible")),
+        cell(t("gallery.wide.severe")),
+        cell(t("gallery.wide.unlikely")),
+        cell(t("gallery.wide.moderate")),
     ];
 
     view! {
         <figure class="example">
-            <figcaption>"Wider than the page"</figcaption>
+            <figcaption>{t("gallery.wide")}</figcaption>
             <Table
-                name="Risk register"
-                columns=columns.into_iter().map(TextProp::from).collect()
-                rows=vec![row.into_iter().map(cell).collect()]
-                empty_text="No entries"
+                name=t("gallery.register")
+                columns=columns.into_iter().map(|key| t(key).into()).collect()
+                rows=vec![row]
+                empty_text=t("gallery.register.empty")
             />
         </figure>
     }
@@ -630,12 +682,12 @@ fn WideTableExample() -> impl IntoView {
 fn HiddenTableExample() -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <Table
-                name="Retired codes"
-                columns=vec!["Former code".into(), "Retired on".into()]
-                rows=vec![vec![cell("X-900"), cell("2019-04-01")]]
-                empty_text="Nothing was retired"
+                name=t("gallery.retired")
+                columns=vec![t("gallery.retired.code").into(), t("gallery.retired.date").into()]
+                rows=vec![vec![cell(t("gallery.retired.entry")), cell("2019-04-01".into())]]
+                empty_text=t("gallery.retired.empty")
                 hidden=true
             />
         </figure>
@@ -645,49 +697,49 @@ fn HiddenTableExample() -> impl IntoView {
 /// A field that shows what its caller got.
 #[component]
 fn SampleTextFieldExample() -> impl IntoView {
-    let value = RwSignal::new("Initial text".to_string());
+    let value = RwSignal::new(t("gallery.initial-text"));
     let received = RwSignal::new(String::new());
 
     view! {
         <figure class="example">
-            <figcaption>"Value"</figcaption>
+            <figcaption>{t("gallery.value")}</figcaption>
             <TextField
-                label="Field sample"
+                label=t("gallery.field-sample")
                 value=value
                 on_input=move |text: String| {
                     received.set(text.clone());
                     value.set(text);
                 }
             />
-            <p>"Received: " {received}</p>
+            <p>{move || t_with("gallery.received", &[("text", &received.get())])}</p>
         </figure>
     }
 }
 
-/// One state of the text field.
+/// One state of the text field. The texts are keys of the language files.
 #[component]
 fn TextFieldExample(
     caption: &'static str,
     label: &'static str,
-    #[prop(optional)] text: &'static str,
-    #[prop(optional)] placeholder: &'static str,
+    #[prop(optional)] text: Option<&'static str>,
+    #[prop(optional)] hint: Option<&'static str>,
     #[prop(optional)] message: Option<&'static str>,
     #[prop(optional)] loading: bool,
     #[prop(optional)] readonly: bool,
     #[prop(optional)] disabled: bool,
     #[prop(optional)] hidden: bool,
 ) -> impl IntoView {
-    let value = RwSignal::new(text.to_string());
+    let value = RwSignal::new(text.map(t).unwrap_or_default());
 
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <TextField
-                label=label
+                label=t(label)
                 value=value
                 on_input=move |text: String| value.set(text)
-                placeholder=placeholder
-                message=message.map(String::from)
+                placeholder=hint.map(t).unwrap_or_default()
+                message=message.map(t)
                 loading=loading
                 readonly=readonly
                 disabled=disabled
@@ -697,7 +749,8 @@ fn TextFieldExample(
     }
 }
 
-/// One state of the searchable select, with its choice and how often it told of one.
+/// One state of the searchable select, with its choice and how often it told of one. The texts,
+/// the options and the choice are keys of the language files.
 #[component]
 fn SelectExample(
     caption: &'static str,
@@ -711,23 +764,23 @@ fn SelectExample(
     #[prop(optional)] disabled: bool,
     #[prop(optional)] hidden: bool,
 ) -> impl IntoView {
-    let value = RwSignal::new(choice.map(String::from));
+    let value = RwSignal::new(choice.map(t));
     let picks = RwSignal::new(0_u32);
 
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <SearchableSelect
-                label=label
-                options=owned(options)
+                label=t(label)
+                options=texts(options)
                 value=value
                 on_pick=move |option: String| {
                     picks.update(|count| *count += 1);
                     value.set(Some(option));
                 }
-                empty_text=empty_text
-                loading=loading.map(String::from)
-                error=error.map(String::from)
+                empty_text=t(empty_text)
+                loading=loading.map(t)
+                error=error.map(t)
                 readonly=readonly
                 disabled=disabled
                 hidden=hidden
@@ -746,27 +799,31 @@ fn DialogSelectExample() -> impl IntoView {
 
     view! {
         <figure class="example">
-            <figcaption>"Inside a dialog"</figcaption>
-            <Button label="Open dialog with a select" on_press=move |()| open.set(true)/>
+            <figcaption>{t("gallery.in-dialog")}</figcaption>
+            <Button label=t("gallery.assign.open") on_press=move |()| open.set(true)/>
             <Choice value=value picks=picks/>
             <Dialog
                 open=open
-                title="Assign an owner?"
-                text="The new owner is told of it."
-                confirm_label="Assign owner"
-                cancel_label="Cancel"
+                title=t("gallery.assign.title")
+                text=t("gallery.assign.text")
+                confirm_label=t("gallery.assign.confirm")
+                cancel_label=t("gallery.cancel")
                 on_confirm=move |()| open.set(false)
                 on_cancel=move |()| open.set(false)
             >
                 <SearchableSelect
-                    label="New owner"
-                    options=owned(&["Ana Duarte", "Banu Kaya", "Joana Prins"])
+                    label=t("gallery.new-owner")
+                    options=texts(&[
+                        "gallery.person.ana",
+                        "gallery.person.banu",
+                        "gallery.person.joana",
+                    ])
                     value=value
                     on_pick=move |option: String| {
                         picks.update(|count| *count += 1);
                         value.set(Some(option));
                     }
-                    empty_text="No new owner matches"
+                    empty_text=t("gallery.new-owner.none")
                 />
             </Dialog>
         </figure>
@@ -776,17 +833,21 @@ fn DialogSelectExample() -> impl IntoView {
 /// What the caller of an example select has been told.
 #[component]
 fn Choice(value: RwSignal<Option<String>>, picks: RwSignal<u32>) -> impl IntoView {
+    let choice = move || value.get().unwrap_or_else(|| t("gallery.no-choice"));
+
     view! {
-        <p>"Choice: " {move || value.get().unwrap_or_else(|| "none".to_string())}</p>
-        <p>"Picks: " {picks}</p>
+        <p>{move || t_with("gallery.choice", &[("choice", &choice())])}</p>
+        <p>{move || t_with("gallery.picks", &[("count", &picks.get().to_string())])}</p>
     }
 }
 
-fn owned(options: &[&str]) -> Vec<String> {
-    options.iter().map(|option| option.to_string()).collect()
+/// The texts of these keys.
+fn texts(keys: &[&str]) -> Vec<String> {
+    keys.iter().map(|key| t(key)).collect()
 }
 
-/// One kind or state of the banner. Its caller hides it when it is closed.
+/// One kind or state of the banner. Its caller hides it when it is closed. The texts are keys of
+/// the language files.
 #[component]
 fn BannerExample(
     caption: &'static str,
@@ -799,11 +860,11 @@ fn BannerExample(
 
     view! {
         <figure class="example">
-            <figcaption>{caption}</figcaption>
+            <figcaption>{t(caption)}</figcaption>
             <Banner
-                text=text
+                text=t(text)
                 kind=kind
-                close_label=close_label
+                close_label=t(close_label)
                 on_close=move |()| closed.set(true)
                 hidden=closed
             />
@@ -816,13 +877,13 @@ fn BannerExample(
 fn HiddenDialogExample() -> impl IntoView {
     view! {
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <Dialog
                 open=false
-                title="Unopened dialog"
-                text="Unopened dialog text"
-                confirm_label="Confirm unopened"
-                cancel_label="Cancel unopened"
+                title=t("gallery.unopened.title")
+                text=t("gallery.unopened.text")
+                confirm_label=t("gallery.unopened.confirm")
+                cancel_label=t("gallery.unopened.cancel")
                 on_confirm=|()| {}
                 on_cancel=|()| {}
             />
@@ -838,14 +899,14 @@ fn ToastExample() -> impl IntoView {
 
     view! {
         <figure class="example">
-            <figcaption>"Error"</figcaption>
-            <Button label="Show error toast" on_press=move |()| error.set(true)/>
+            <figcaption>{t("gallery.error")}</figcaption>
+            <Button label=t("gallery.toast.error.show") on_press=move |()| error.set(true)/>
         </figure>
         <figure class="example">
-            <figcaption>"Shown on request"</figcaption>
-            <Button label="Show info toast" on_press=move |()| info.set(true)/>
+            <figcaption>{t("gallery.on-request")}</figcaption>
+            <Button label=t("gallery.toast.info.show") on_press=move |()| info.set(true)/>
             <Button
-                label="Remove toasts"
+                label=t("gallery.toast.remove")
                 on_press=move |()| {
                     error.set(false);
                     info.set(false);
@@ -854,26 +915,26 @@ fn ToastExample() -> impl IntoView {
             <ToastStack>
                 <Show when=move || error.get()>
                     <Toast
-                        text="Error toast text"
+                        text=t("gallery.toast.error")
                         kind=MessageKind::Error
-                        close_label="Close error toast"
+                        close_label=t("gallery.toast.error.close")
                         on_close=move |()| error.set(false)
                     />
                 </Show>
                 <Show when=move || info.get()>
                     <Toast
-                        text="Info toast text"
-                        close_label="Close info toast"
+                        text=t("gallery.toast.info")
+                        close_label=t("gallery.toast.info.close")
                         on_close=move |()| info.set(false)
                     />
                 </Show>
             </ToastStack>
         </figure>
         <figure class="example">
-            <figcaption>"Hidden by the caller"</figcaption>
+            <figcaption>{t("gallery.hidden")}</figcaption>
             <Toast
-                text="Hidden toast text"
-                close_label="Close hidden toast"
+                text=t("gallery.toast.hidden")
+                close_label=t("gallery.toast.hidden.close")
                 on_close=|()| {}
                 hidden=true
             />

@@ -2,6 +2,8 @@
 //! Without arguments it is the entry point of the image.
 
 mod config;
+#[cfg(test)]
+mod language_files;
 mod logging;
 mod proxy;
 #[cfg(test)]
@@ -13,6 +15,8 @@ mod second_component;
 mod settings_docs;
 #[cfg(test)]
 mod theme_doc;
+#[cfg(test)]
+mod visible_text;
 mod web;
 
 use std::{
@@ -105,7 +109,17 @@ async fn main() {
         Ok(level) => logging::init(level),
         Err(message) => refuse(&message),
     }
-    if let Err(error) = serve(listen.as_str(), identity_provider, database).await {
+    let default_language = match config::default_language_from_environment() {
+        Ok(language) => language,
+        Err(message) => refuse(&message),
+    };
+    let served = serve(
+        listen.as_str(),
+        identity_provider,
+        database,
+        default_language,
+    );
+    if let Err(error) = served.await {
         tracing::error!("{error:#}");
         process::exit(1);
     }
@@ -139,6 +153,7 @@ async fn serve(
     listen: &str,
     identity_provider: Authority,
     database: Database,
+    default_language: Option<&str>,
 ) -> anyhow::Result<()> {
     let check = Arc::new(Check::new(database, identity_provider.clone()));
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
@@ -152,7 +167,7 @@ async fn serve(
                 .route("/ready", get(ready::answer))
                 .with_state(check),
         )
-        .merge(web::router())
+        .merge(web::router(default_language))
         .layer(middleware::from_fn(logging::requests));
     let listener = TcpListener::bind(listen)
         .await
@@ -183,6 +198,7 @@ fn start() -> String {
         .arg(settings.port.to_string())
         .arg(server)
         .arg(settings.log_level.to_string())
+        .arg(settings.default_language)
         .env_clear()
         .envs(
             std::env::vars_os()

@@ -1,0 +1,70 @@
+# Languages
+
+Every visible text of the web client is in two language files, with the same keys:
+
+- `crates/client/locales/en.json`: English
+- `crates/client/locales/nl.json`: Dutch
+
+A text is a whole sentence, never glued together from parts, with a `{name}` placeholder where a
+name or a number goes. A placeholder is the same in both languages. Text that people type is shown
+as written and is never translated. A server message that the client shows is a key and values,
+not a sentence.
+
+In the client, `t("nav.tasks")` gives the text of a key, and
+`t_with("page.title", &[("page", &page)])` fills its placeholders. A text of
+`crates/client/index.html` is written there as `{{key}}`, which the server fills in.
+
+## Which language a page is in
+
+1. The person's choice, stored on the device: the `localStorage` key `dusk.language`, whose value
+   is the language code as plain text, `en` or `nl`. No screen sets it yet.
+2. Else the configured default: the variable `DUSK_DEFAULT_LANGUAGE`, `en` or `nl`, read when the
+   server starts. The image [requires it](configuration.md). A server
+   [started with arguments](image.md#the-server-without-a-container) may go without.
+3. Else English.
+
+A stored choice for a language without a file gives English. Until the client has started, and
+when it cannot start, the page shows its loading message in the configured default, else English.
+
+To run the server with Dutch as its default:
+
+```sh
+DUSK_DEFAULT_LANGUAGE=nl target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
+```
+
+## A missing text
+
+A key that one file lacks fails the tests. It does not fail the build: a key that the Dutch file
+lacks shows the English text, and an error line names the key, in the browser console or, for a
+text of `index.html`, in the server's log.
+
+## Checks
+
+The two files hold the same keys, and each key the same placeholders in both:
+
+```sh
+cargo test --package dusk language_files
+```
+
+The client writes no visible text outside the language files:
+
+```sh
+cargo test --package dusk visible_text
+```
+
+It reads the client's `.rs`, `.html`, `.css` and `.svg` files and names the file of each text it
+finds. In Rust code, outside tests, it accepts a string that cannot reach the page as words: a key,
+an address, a template for an element's id, the path of an SVG shape, what is compared or matched,
+and the value of an attribute or the argument of a function that is not shown, such as `class` or
+`matches`. Any other name that the browser reads, and that is never shown, goes into the list
+`NOT_TEXT` in `crates/dusk/src/visible_text.rs`. Between the tags of `view!` it accepts no words and no string, and in a shown
+attribute, such as `title`, no string: write `{t("…")}` or `t("…")` there.
+
+## Build as the image does
+
+The [`Dockerfile`](../Dockerfile) builds the server, with the client and both files in it, with
+this command. It runs without Docker, with what [the build](build.md) needs:
+
+```sh
+cargo build --release --offline --locked --package dusk
+```

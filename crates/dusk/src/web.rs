@@ -1,5 +1,7 @@
 //! The web client: one shell for every page address, and the files the shell loads.
 
+use std::collections::BTreeMap;
+
 use axum::{
     http::{header, StatusCode},
     response::{IntoResponse, Response},
@@ -12,6 +14,11 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
      object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const HTML: &str = "text/html; charset=utf-8";
+
+/// The shell, with `{{key}}` where a text of the language files belongs.
+const SHELL: &str = include_str!("../../client/index.html");
+const ENGLISH: &str = include_str!("../../client/locales/en.json");
+const DUTCH: &str = include_str!("../../client/locales/nl.json");
 
 macro_rules! font_files {
     ($($name:literal),+ $(,)?) => {
@@ -36,8 +43,11 @@ const FONTS: [(&str, &[u8]); 13] = font_files![
     "rationale-400-latin.woff2",
 ];
 
-/// The shell for every address, except under `/api` and `/assets`.
-pub fn router() -> Router {
+/// The shell for every address, except under `/api` and `/assets`. `default_language` is the
+/// configured default, `en` or `nl`.
+pub fn router(default_language: Option<&str>) -> Router {
+    // Built once, and kept as long as the server runs.
+    let shell: &'static str = shell(default_language).leak();
     let with_fonts = FONTS
         .into_iter()
         .fold(Router::new(), |router, (name, body)| {
@@ -102,9 +112,39 @@ pub fn router() -> Router {
         .route("/api", any(not_found))
         .route("/api/", any(not_found))
         .route("/api/{*path}", any(not_found))
-        .fallback(get(|| async {
-            file(HTML, include_bytes!("../../client/index.html"))
-        }))
+        .fallback(get(move || async move { file(HTML, shell.as_bytes()) }))
+}
+
+/// The shell in the default language, which the client reads from it. Its texts show until the
+/// client has started, and when it cannot start.
+fn shell(default_language: Option<&str>) -> String {
+    let language = default_language.unwrap_or("en");
+    let parse = |file| serde_json::from_str::<BTreeMap<String, String>>(file).unwrap_or_default();
+    let english = parse(ENGLISH);
+    let dutch = (language == "nl").then(|| parse(DUTCH));
+
+    let mut parts = SHELL.split("{{");
+    let mut page = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let (key, rest) = part.split_once("}}").unwrap_or((part, ""));
+        let own = dutch.as_ref().and_then(|texts| texts.get(key));
+        if dutch.is_some() && own.is_none() {
+            tracing::error!("no Dutch text for {key}, the English one is shown");
+        }
+        let text = own.or_else(|| english.get(key)).map_or(key, String::as_str);
+        page.push_str(&escape(text));
+        page.push_str(rest);
+    }
+    page.replace("@LANGUAGE@", language)
+        .replace("@DEFAULT_LANGUAGE@", default_language.unwrap_or_default())
+}
+
+/// Text as it stands between the tags or in an attribute of HTML.
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn file(content_type: &'static str, body: &'static [u8]) -> Response {
