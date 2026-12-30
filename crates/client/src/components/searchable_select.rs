@@ -272,6 +272,8 @@ fn select_view(
                         <ul
                             class="select-popup"
                             role="listbox"
+                            // A list that scrolls would otherwise be a Tab stop, which closes it on the way.
+                            tabindex="-1"
                             id=part("list")
                             aria-labelledby=part("label")
                             // The field keeps the focus, so that the click can follow.
@@ -287,6 +289,7 @@ fn select_view(
                         <p
                             class="select-popup state"
                             role="status"
+                            tabindex="-1"
                             on:mousedown=|event: MouseEvent| event.prevent_default()
                         >
                             {state.map_or_else(
@@ -626,6 +629,7 @@ mod tests {
             let list = tag(&html, "ul");
             assert_eq!(attribute(input, "aria-expanded"), Some("true"));
             assert_eq!(attribute(list, "role"), Some("listbox"));
+            assert_eq!(attribute(list, "tabindex"), Some("-1"));
             assert_eq!(attribute(input, "aria-controls"), attribute(list, "id"));
             assert_eq!(
                 attribute(list, "aria-labelledby"),
