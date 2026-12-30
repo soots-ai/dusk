@@ -1,7 +1,7 @@
 # The Dusk image
 
 One image runs the Dusk server, PostgreSQL 17 and the Rauthy identity provider. Only the Dusk
-server is reachable from outside, over plain HTTP on port 8080; it forwards `/auth/v1/` to Rauthy.
+server is reachable from outside, over plain HTTP; it forwards `/auth/v1/` to Rauthy.
 Put a proxy in front of it for HTTPS. The container runs as an ordinary user and needs no network
 access.
 
@@ -17,13 +17,15 @@ docker build -t dusk:dev .
 ## Run
 
 ```sh
-docker run -d --name dusk -p 8080:8080 -v dusk-postgres:/var/lib/postgresql/data -v dusk-rauthy:/var/lib/rauthy dusk:dev
+docker run -d --name dusk -p 8080:8080 -v dusk-data:/var/lib/dusk \
+  -e DUSK_PUBLIC_URL=https://dusk.example.org -e DUSK_PORT=8080 -e DUSK_DATA_DIR=/var/lib/dusk \
+  -e DUSK_DATABASE=bundled -e DUSK_DEFAULT_LANGUAGE=en dusk:dev
 ```
 
-The database is in the volume `dusk-postgres`; the identity provider's store, keys and secrets are
-in `dusk-rauthy`. On its first start the identity provider writes the password of `admin@localhost`
-to the container log, once. It names itself `http://localhost:8080/auth/v1/`, as set in
-`image/rauthy.toml`.
+Every variable is described in [Configuration](configuration.md). The database and the identity
+provider's store, keys and secrets are in the volume `dusk-data`. On its first start the identity
+provider writes the password of `admin@localhost` to the container log, once. It names itself after
+`DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`.
 
 ## Check
 
@@ -71,7 +73,9 @@ The data also survives replacing the container: `docker stop dusk`, `docker rm d
 ## Without a network
 
 ```sh
-docker run -d --name dusk-offline --network none -v dusk-offline-postgres:/var/lib/postgresql/data -v dusk-offline-rauthy:/var/lib/rauthy dusk:dev
+docker run -d --name dusk-offline --network none -v dusk-offline-data:/var/lib/dusk \
+  -e DUSK_PUBLIC_URL=https://dusk.example.org -e DUSK_PORT=8080 -e DUSK_DATA_DIR=/var/lib/dusk \
+  -e DUSK_DATABASE=bundled -e DUSK_DEFAULT_LANGUAGE=en dusk:dev
 ```
 
 Check both addresses from inside the container, on port 8080 (each answer starts with
@@ -89,5 +93,7 @@ docker exec dusk-offline bash -c 'for path in / /auth/v1/.well-known/openid-conf
 target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
 
-It needs no environment variables. `--identity-provider` is where an identity provider listens for
-plain HTTP.
+With these two arguments it serves only and reads no environment variables. `--identity-provider`
+is where an identity provider listens for plain HTTP. Without arguments it is the entry point of the
+image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy too,
+both of which must be on the `PATH`.
