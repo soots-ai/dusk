@@ -1,0 +1,99 @@
+# Theme and mockup
+
+The values of `crates/client/theme.css` come from the approved mockup of the product. The table
+pairs each theme value with its counterpart there: a custom property, or the declaration that sets
+it. Change a value in both files: a test fails when the theme differs from the table
+(`cargo test --package dusk listed_for_the_mockup`).
+
+## Pairs
+
+| Theme value | Mockup | Light | Dark |
+|---|---|---|---|
+| `--color-surface` | `--bg` | `#f6f2f8` | `#0b0810` |
+| `--color-nav-surface` | `--bg`, behind `.side` | `#f6f2f8` | `#0b0810` |
+| `--color-card` | `--card` | `#ffffff` | `#15101d` |
+| `--color-text` | `--fg` | `#1a0a2e` | `#ffffff` |
+| `--color-muted` | `--mfg` | `#5d5470` | `#aaa2b8` |
+| `--color-border` | `--bd` | `#e4dcec` | `#332a40` |
+| `--color-nav-text` | `--tfg-3b2f52` | `#3b2f52` | `#ece6f5` |
+| `--color-nav-text-strong` | `--accent` | `#190f2e` | `#f1ebf7` |
+| `--color-nav-highlight` | `--violet-tint` | `#efe9f5` | `#201829` |
+| `--color-nav-hover` | `--tbg-ece5f2` | `#ece5f2` | `#201829` |
+| `--color-ring` | `--ring` | `#5d5470` | `#f1ebf7` |
+| `--color-success` | `--ok` | `#1f7a3a` | `#4ade80` |
+| `--color-warning` | `--wa` | `#b45309` | `#fbbf24` |
+| `--color-attention` | `--wa` | `#b45309` | `#fbbf24` |
+| `--color-info` | `--in` | `#1d4ed8` | `#93c5fd` |
+| `--color-action` | `--pri` | `#190f2e` | `#c51b61` |
+| `--color-action-text` | `--onpri` | `#ffffff` | `#ffffff` |
+| `--color-badge-neutral` | `--muted` | `#f1ecf5` | `#201829` |
+| `--color-badge-neutral-text` | `--fg` | `#1a0a2e` | `#ffffff` |
+| `--color-badge-good` | `--okb` | `#dcfce7` | `#11351f` |
+| `--color-badge-good-text` | `--ok` | `#1f7a3a` | `#4ade80` |
+| `--color-badge-warning` | `--wab` | `#fef9c3` | `#3d2c0a` |
+| `--color-badge-warning-text` | `--wa` | `#b45309` | `#fbbf24` |
+| `--color-badge-bad` | `--bab` | `#fee2e2` | `#45131c` |
+| `--color-badge-bad-text` | `--ba` | `#c62828` | `#f87171` |
+| `--color-banner-success` | `--tbg-f0fdf4` | `#f0fdf4` | `#163b22` |
+| `--color-banner-success-border` | `--tbd-bbf7d0` | `#bbf7d0` | `#2a6f42` |
+| `--color-banner-warning` | `--tbg-fefce8` | `#fefce8` | `#3b3816` |
+| `--color-banner-warning-border` | `--tbd-fde68a` | `#fde68a` | `#6f612a` |
+| `--color-banner-info` | `--tbg-eff6ff` | `#eff6ff` | `#16273b` |
+| `--color-banner-info-border` | `--tbd-bfdbfe` | `#bfdbfe` | `#2a496f` |
+| `--color-toast` | `--pri`, behind `.toast` | `#190f2e` | `#c51b61` |
+| `--color-toast-text` | `--onpri`, in `.toast` | `#ffffff` | `#ffffff` |
+| `--color-shadow` | shadow of `.toast` and `.modal` | `rgb(0 0 0 / 0.2)` | `rgb(0 0 0 / 0.2)` |
+| `--color-scrim` | `.scrim` background | `rgb(9 9 11 / 0.28)` | `rgb(9 9 11 / 0.28)` |
+| `--font-family` | `body` font-family | `Inter, system-ui, -apple-system, sans-serif` | `Inter, system-ui, -apple-system, sans-serif` |
+| `--font-family-mono` | `code` font-family | `"Geist Mono", ui-monospace, monospace` | `"Geist Mono", ui-monospace, monospace` |
+| `--font-family-brand` | `.wm` font-family | `Rationale, Inter, system-ui, sans-serif` | `Rationale, Inter, system-ui, sans-serif` |
+| `--line-height` | `body` line-height | `1.5` | `1.5` |
+| `--line-height-heading` | `.ph h1` line-height | `1.2` | `1.2` |
+| `--letter-spacing-heading` | `.ph h1` letter-spacing | `-0.015em` | `-0.015em` |
+| `--letter-spacing-brand` | `.wm` letter-spacing | `0.08em` | `0.08em` |
+| `--font-size-xs` | `.badge` font-size | `12px` | `12px` |
+| `--font-size-sm` | `.ni` font-size, the entry text | `13px` | `13px` |
+| `--font-size-md` | `body` font-size | `14px` | `14px` |
+| `--font-size-lg` | `.ch h3` font-size | `16px` | `16px` |
+| `--font-size-xl` | `.wm` font-size | `20px` | `20px` |
+| `--font-size-xxl` | `.ph h1` font-size, the heading text | `24px` | `24px` |
+| `--width-side` | `.app` first column, the sidebar width | `220px` | `220px` |
+| `--height-bar` | `.bar` height, the top bar height | `52px` | `52px` |
+| `--radius-md` | `.ni` border-radius, the entry radius | `6px` | `6px` |
+| `--space-entry` | `.ni` padding, above and below | `6px` | `6px` |
+| `--space-sm` | `.ni` padding, at the sides | `8px` | `8px` |
+| `--space-page-top` | `.content` padding, above | `22px` | `22px` |
+| `--space-xl` | `.content` padding, at the sides | `24px` | `24px` |
+| `--space-page-bottom` | `.content` padding, below | `40px` | `40px` |
+| `--space-hair` | `.badge` padding, above and below | `1px` | `1px` |
+| `--space-md` | `.cb` padding, above | `12px` | `12px` |
+| `--space-lg` | `.cb` padding, at the sides | `16px` | `16px` |
+| `--space-heading` | `th` padding, above and below | `9px` | `9px` |
+| `--space-cell` | `td` padding, above and below | `10px` | `10px` |
+| `--space-card-top` | `.ch` padding, above | `14px` | `14px` |
+| `--space-field` | `.field` gap | `6px` | `6px` |
+| `--space-input` | `input.in` padding, above and below | `7px` | `7px` |
+| `--space-toast` | `.toast` bottom | `20px` | `20px` |
+| `--space-dialog` | `.dh` padding, at the sides | `18px` | `18px` |
+| `--space-title` | `.dh p` margin-top | `2px` | `2px` |
+| `--radius-lg` | `.card` border-radius | `14px` | `14px` |
+| `--radius-full` | `.badge` border-radius | `999px` | `999px` |
+| `--radius-cell-badge` | `td .badge` border-radius | `12px` | `12px` |
+| `--radius-input` | `--r` | `8px` | `8px` |
+| `--radius-banner` | `.alert` border-radius | `10px` | `10px` |
+| `--width-focus` | `:focus-visible` outline width | `2px` | `2px` |
+| `--width-border` | border width of `.side` and `.bar` | `1px` | `1px` |
+| `--width-dialog` | `.modal` width | `620px` | `620px` |
+| `--shadow-current` | `.ni.on` box-shadow | `inset 3px 0 0 var(--color-nav-text-strong)` | `inset 3px 0 0 var(--color-nav-text-strong)` |
+| `--shadow-toast` | `.toast` box-shadow | `0 6px 20px var(--color-shadow)` | `0 6px 20px var(--color-shadow)` |
+| `--shadow-dialog` | `.modal` box-shadow | `0 20px 50px var(--color-shadow)` | `0 20px 50px var(--color-shadow)` |
+
+## Without a counterpart
+
+The mockup has no error message in a box and no searchable select, and nothing sets these widths:
+
+- `--color-banner-error`
+- `--color-banner-error-border`
+- `--width-message-text`
+- `--height-list`
+- `--shadow-list`

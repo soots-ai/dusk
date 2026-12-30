@@ -11,6 +11,8 @@ mod ready;
 mod second_component;
 #[cfg(test)]
 mod settings_docs;
+#[cfg(test)]
+mod theme_doc;
 mod web;
 
 use std::{
