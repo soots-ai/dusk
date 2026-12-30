@@ -6,6 +6,7 @@ mod logging;
 mod proxy;
 #[cfg(test)]
 mod raw_colour;
+mod ready;
 #[cfg(test)]
 mod second_component;
 #[cfg(test)]
@@ -14,16 +15,23 @@ mod web;
 
 use std::{
     fs,
+    io::Write,
     os::unix::{fs::DirBuilderExt, process::CommandExt},
     path::{self, PathBuf},
     process,
+    sync::Arc,
 };
 
 use anyhow::Context;
-use axum::{middleware, routing::any, Router};
-use clap::Parser;
+use axum::{
+    middleware,
+    routing::{any, get},
+    Router,
+};
+use clap::{Parser, Subcommand};
 use config::Settings;
 use hyper::http::uri::Authority;
+use ready::{Check, Database};
 use tokio::net::TcpListener;
 
 /// Runs PostgreSQL, the identity provider and the server, and stops them together.
@@ -33,18 +41,35 @@ const IDENTITY_PROVIDER_CONFIG: &str = include_str!("../../../image/rauthy.toml"
 /// All that the start script, PostgreSQL, Rauthy and the server get from the environment. Rauthy
 /// would take its own variables over rauthy.toml, and none of them needs a password.
 const PASSED_ON: [&str; 3] = ["PATH", "HOME", "LANG"];
+/// Where image/start.sh tells the server that the identity provider listens.
+const BUNDLED_IDENTITY_PROVIDER: &str = "127.0.0.1:8081";
 
 /// The Dusk server. Without arguments it takes its settings from environment variables and also
 /// runs PostgreSQL and the identity provider.
 #[derive(Parser)]
 #[command(name = "dusk", version)]
 struct Args {
+    #[command(subcommand)]
+    command: Option<Command>,
     /// Where to serve HTTP.
-    #[arg(long, value_name = "address:port", requires = "identity_provider")]
-    listen: Option<String>,
+    #[arg(long, global = true, value_name = "address:port")]
+    #[arg(value_parser = address_and_port, requires = "identity_provider")]
+    listen: Option<Authority>,
     /// Where the identity provider listens for HTTP.
-    #[arg(long, value_name = "address:port", value_parser = address_and_port, requires = "listen")]
+    #[arg(long, global = true, value_name = "address:port")]
+    #[arg(value_parser = address_and_port, requires = "listen")]
     identity_provider: Option<Authority>,
+    /// The database, as postgres://user:password@host:port/name. Left out, it is the PostgreSQL
+    /// of the image.
+    #[arg(long, global = true, value_name = "url", requires = "listen")]
+    database: Option<String>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Say whether the server, the database and the identity provider answer. Exits 0 only when
+    /// all do. Give it the settings of the server.
+    Ready,
 }
 
 fn address_and_port(value: &str) -> Result<Authority, String> {
@@ -58,8 +83,19 @@ fn address_and_port(value: &str) -> Result<Authority, String> {
 #[tokio::main]
 async fn main() {
     let args = Args::parse();
+    let database = match args.database.as_deref() {
+        None => Database::bundled(),
+        // The message does not repeat the value: it can hold a password.
+        Some(url) => Database::from_url(url).unwrap_or_else(|| {
+            refuse("--database must be an address such as postgres://user:password@host:5432/name")
+        }),
+    };
     // Each of the two arguments requires the other.
-    let (Some(listen), Some(identity_provider)) = (args.listen, args.identity_provider) else {
+    let served = args.listen.zip(args.identity_provider);
+    if let Some(Command::Ready) = args.command {
+        ready(served, database).await;
+    }
+    let Some((listen, identity_provider)) = served else {
         // It returns only when the start did not happen.
         refuse(&start());
     };
@@ -67,7 +103,7 @@ async fn main() {
         Ok(level) => logging::init(level),
         Err(message) => refuse(&message),
     }
-    if let Err(error) = serve(&listen, identity_provider).await {
+    if let Err(error) = serve(listen.as_str(), identity_provider, database).await {
         tracing::error!("{error:#}");
         process::exit(1);
     }
@@ -79,13 +115,41 @@ fn refuse(message: &str) -> ! {
     process::exit(1);
 }
 
-async fn serve(listen: &str, identity_provider: Authority) -> anyhow::Result<()> {
+/// Prints whether all parts answer, and ends. `served` is where the server and the identity
+/// provider listen, when the arguments say so; otherwise they are those of the image.
+async fn ready(served: Option<(Authority, Authority)>, database: Database) -> ! {
+    let (server, identity_provider) = served.unwrap_or_else(|| {
+        let port = config::port_from_environment().unwrap_or_else(|message| refuse(&message));
+        let server = address_and_port(&format!("127.0.0.1:{port}"));
+        (
+            server.unwrap_or_else(|message| refuse(&message)),
+            Authority::from_static(BUNDLED_IDENTITY_PROVIDER),
+        )
+    });
+    let check = Check::new(database, identity_provider);
+    let (line, all) = ready::command(&server, &check).await;
+    // The exit code still tells when nothing reads the line.
+    let _ = std::io::stdout().write_all(line.as_bytes());
+    process::exit(if all { 0 } else { 1 });
+}
+
+async fn serve(
+    listen: &str,
+    identity_provider: Authority,
+    database: Database,
+) -> anyhow::Result<()> {
+    let check = Arc::new(Check::new(database, identity_provider.clone()));
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
     let app = Router::new()
         .route("/auth/v1", any(proxy::forward))
         .route("/auth/v1/", any(proxy::forward))
         .route("/auth/v1/{*path}", any(proxy::forward))
         .with_state(identity_provider)
+        .merge(
+            Router::new()
+                .route("/ready", get(ready::answer))
+                .with_state(check),
+        )
         .merge(web::router())
         .layer(middleware::from_fn(logging::requests));
     let listener = TcpListener::bind(listen)

@@ -118,9 +118,13 @@ dusk_pid=$!
 
 # A signal sent just after a service started can be lost, so it is repeated until all have exited.
 stop_all() {
-  while [ -n "$(jobs -rp)" ]; do
+  while [ -n "$(jobs -rp; jobs -sp)" ]; do
     kill -TERM "$dusk_pid" "$rauthy_pid" 2>/dev/null || true
     kill -INT "$postgres_pid" 2>/dev/null || true # PostgreSQL's fast shutdown
+    # A paused process acts on those only once it runs again. PostgreSQL's own processes are
+    # resumed too: the shutdown waits for each of them.
+    kill -CONT "$dusk_pid" "$rauthy_pid" "$postgres_pid" \
+      $(cat "/proc/$postgres_pid/task/$postgres_pid/children" 2>/dev/null) 2>/dev/null || true
     sleep 0.2
   done
 }
@@ -131,7 +135,10 @@ exec 2>/dev/null
 
 # One of the three ending ends the container, so a restart policy can act.
 # Not `wait -n`: it can miss a service that exited before the call.
-while [ "$(jobs -rp | wc -l)" -eq 3 ]; do
+# A paused service (kill -STOP) has not ended: it counts, and /ready says that it does not answer.
+# Both lists come from one substitution, so they show one moment: with two, a pause or a resume in
+# between would count a service twice or not at all.
+while [ "$(echo $(jobs -rp; jobs -sp) | wc -w)" -eq 3 ]; do
   sleep 1
 done
 echo "a service stopped, stopping the others" >&3
