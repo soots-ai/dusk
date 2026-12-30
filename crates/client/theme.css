@@ -20,6 +20,7 @@
   --color-action-text: #ffffff;
   --color-card: #ffffff;
   --color-border: #e4dcec;
+  --color-border-dashed: #d4d4d8;
   --color-muted: #5d5470;
   --color-badge-neutral: #f1ecf5;
   --color-badge-neutral-text: #1a0a2e;
@@ -107,6 +108,19 @@
   /* The list of a searchable select: how high it grows before it scrolls, and its shadow. */
   --height-list: min(240px, 40vh);
   --shadow-list: 0 8px 24px var(--color-shadow);
+  /* A page header: below it, and between its title and description. */
+  --space-header: 18px;
+  --space-description: 4px;
+  /* Tabs: between two, below the row, the line under the selected one, and a count. */
+  --space-tab-gap: 18px;
+  --space-tabs-bottom: 14px;
+  --width-tab-mark: 2px;
+  --space-count: 6px;
+  --radius-count: 99px;
+  /* An empty state: its box and its icon. */
+  --space-empty: 28px;
+  --radius-empty: 12px;
+  --size-empty-icon: 24px;
 }
 
 /* The dark set. The client marks the root element when it applies. */
@@ -129,6 +143,7 @@
   --color-action-text: #ffffff;
   --color-card: #15101d;
   --color-border: #332a40;
+  --color-border-dashed: #4a3f5a;
   --color-muted: #aaa2b8;
   --color-badge-neutral: #201829;
   --color-badge-neutral-text: #ffffff;

@@ -303,6 +303,87 @@ is normally the control that opened the dialog.
 | Disabled | No | A dialog that cannot be used is not opened |
 | Read only | No | A dialog holds no value of its own. A field in it has its own state |
 
+## Page header
+
+`components::page_header::PageHeader`, the title of a page with its description and actions,
+styled by `.page-header` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `title` | The visible title, a heading |
+| `description` | Optional. What the page is about, below the title |
+| content | Optional. The actions, at the right: usually [buttons](#button) |
+| `hidden` | Optional. Not rendered at all |
+
+The title has the role `heading`, as it is a native `h1` element. The header takes no keyboard
+focus; its actions do.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A header is its title, which the caller always gives it |
+| Loading | No | The page below the header reports its own loading |
+| Error | No | A header holds no value that can be wrong. The page reports a failed action |
+| Disabled | No | A header does nothing that could be unavailable. An action has its own state |
+| Read only | No | A header holds no value that could be changed |
+
+## Tabs
+
+`components::tabs::Tabs`, a row of names with one of them selected, styled by `.tabs` in
+`crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `name` | The accessible name of the row |
+| `tabs` | The tabs, in their order, each a `Tab` |
+| `selected` | The place of the selected tab, from 0. The caller keeps it |
+| `on_select` | Runs when the person chooses a tab, with its place. The caller then shows what belongs to it |
+| `hidden` | Optional. Not rendered at all |
+
+A `Tab` is made with `Tab::new(label)`: the label is the visible text and the accessible name.
+`.count(number)` is optional and shows a number after the label. The accessible name is then the
+label and the number.
+
+The role of the row is `tablist` and that of each tab `tab`. The selected one has
+`aria-selected="true"`. The content below the row is the caller's.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | Go to the selected tab, and from it out of the row |
+| Arrow Right, Arrow Left | Select the next or previous tab and move the focus to it, round from the last to the first |
+| Home, End | Select the first or last tab and move the focus to it |
+| Enter, Space | Choose the tab that has the focus |
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | The caller always gives it tabs. With none to offer, hide it. A count of 0 is shown |
+| Loading | No | What the tab leads to reports its own loading. A count not yet known is left out |
+| Error | No | Tabs hold no value that can be wrong |
+| Disabled | No | A tab that cannot be opened is left out |
+| Read only | No | Choosing a tab only changes what is on screen |
+
+## Empty state
+
+`components::empty_state::EmptyState`, what a place says when there is nothing in it yet, styled
+by `.empty-state` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `icon` | An `Icon` from `crates/client/src/icons.rs`, drawn above the title and hidden from assistive software |
+| `title` | What there is none of |
+| `text` | What that means or what to do |
+| content | Optional. The action, below the text: usually a [button](#button) |
+| `hidden` | Optional. Not rendered at all |
+
+The title and the text are plain paragraphs. It takes no keyboard focus; its action does.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | It is the empty state itself: the icon, the title and the text |
+| Loading | No | While content is on its way, what holds it says so instead |
+| Error | No | Content that could not be had is not empty: a [banner](#banner) says what failed |
+| Disabled | No | It does nothing that could be unavailable. Its action has its own state |
+| Read only | No | It holds no value that could be changed. Where nothing can be added, leave the action out |
+
 ## One implementation of each component
 
 The test `no_component_is_built_outside_the_library`, in `crates/dusk/src/second_component.rs`,
@@ -337,8 +418,8 @@ To add a later component:
 ## The gallery
 
 The gallery, at `/gallery`, shows every component in every state that applies, how often each
-example button was activated and each example dialog confirmed, and what each example select was
-used to choose. It is for development: it is only
+example button was activated and each example dialog confirmed, what each example select was
+used to choose, and which example tab is selected. It is for development: it is only
 built with the Cargo feature `gallery`, which is off by default. Never release a build that has it.
 
 With what [the build](build.md) needs, run from the root of the repository:

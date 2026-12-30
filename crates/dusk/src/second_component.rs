@@ -97,6 +97,26 @@ const COMPONENTS: &[Component] = &[
         elements: &[],
         text: &[r#"class="toast""#, r#"class="toasts""#],
     },
+    Component {
+        module: "page_header",
+        elements: &[],
+        text: &[r#"class="page-header""#],
+    },
+    Component {
+        module: "tabs",
+        elements: &[],
+        text: &[
+            r#"role="tablist""#,
+            r#"role="tab""#,
+            r#"class="tabs""#,
+            r#"class="tab""#,
+        ],
+    },
+    Component {
+        module: "empty_state",
+        elements: &[],
+        text: &[r#"class="empty-state""#],
+    },
 ];
 
 /// Client files that can hold markup.
