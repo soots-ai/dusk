@@ -53,6 +53,7 @@ pub fn Gallery() -> impl IntoView {
             confirm_label="Remove contact"
             answer=Answer::Fails("The contact could not be removed")
         />
+        <HiddenDialogExample/>
         <h2>"Navigation link"</h2>
         <NavLinkExample caption="Normal" href="/tasks" label="Open tasks"/>
         <NavLinkExample caption="Current page" href="/gallery" label="This gallery" current=true/>
@@ -668,6 +669,25 @@ fn BannerExample(
     }
 }
 
+/// A dialog that its caller does not open: nothing of it is on the page.
+#[component]
+fn HiddenDialogExample() -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>"Hidden by the caller"</figcaption>
+            <Dialog
+                open=false
+                title="Unopened dialog"
+                text="Unopened dialog text"
+                confirm_label="Confirm unopened"
+                cancel_label="Cancel unopened"
+                on_confirm=|()| {}
+                on_cancel=|()| {}
+            />
+        </figure>
+    }
+}
+
 /// The toasts that the buttons make appear and remove, and one that stays hidden.
 #[component]
 fn ToastExample() -> impl IntoView {
@@ -676,8 +696,11 @@ fn ToastExample() -> impl IntoView {
 
     view! {
         <figure class="example">
-            <figcaption>"Shown on request"</figcaption>
+            <figcaption>"Error"</figcaption>
             <Button label="Show error toast" on_press=move |()| error.set(true)/>
+        </figure>
+        <figure class="example">
+            <figcaption>"Shown on request"</figcaption>
             <Button label="Show info toast" on_press=move |()| info.set(true)/>
             <Button
                 label="Remove toasts"
@@ -702,13 +725,16 @@ fn ToastExample() -> impl IntoView {
                         on_close=move |()| info.set(false)
                     />
                 </Show>
-                <Toast
-                    text="Hidden toast text"
-                    close_label="Close hidden toast"
-                    on_close=|()| {}
-                    hidden=true
-                />
             </ToastStack>
+        </figure>
+        <figure class="example">
+            <figcaption>"Hidden by the caller"</figcaption>
+            <Toast
+                text="Hidden toast text"
+                close_label="Close hidden toast"
+                on_close=|()| {}
+                hidden=true
+            />
         </figure>
     }
 }
