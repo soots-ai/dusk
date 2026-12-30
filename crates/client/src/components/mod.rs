@@ -9,6 +9,8 @@ pub mod banner;
 pub mod button;
 #[cfg(any(feature = "gallery", test))]
 pub mod card;
+#[cfg(any(feature = "gallery", test))]
+pub mod dialog;
 pub mod nav_link;
 #[cfg(any(feature = "gallery", test))]
 pub mod table;

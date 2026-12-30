@@ -72,6 +72,16 @@ const COMPONENTS: &[Component] = &[
         text: &[r#"role="alert""#, r#"role="status""#, r#"class="banner""#],
     },
     Component {
+        module: "dialog",
+        elements: &["dialog"],
+        text: &[
+            r#"role="dialog""#,
+            r#"role="alertdialog""#,
+            "aria-modal",
+            r#"class="dialog""#,
+        ],
+    },
+    Component {
         module: "toast",
         elements: &[],
         text: &[r#"class="toast""#, r#"class="toasts""#],
