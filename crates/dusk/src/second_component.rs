@@ -67,6 +67,17 @@ const COMPONENTS: &[Component] = &[
         ],
     },
     Component {
+        module: "searchable_select",
+        elements: &["select", "option", "optgroup", "datalist"],
+        text: &[
+            r#"role="combobox""#,
+            r#"role="listbox""#,
+            r#"role="option""#,
+            r#"class="select-popup""#,
+            r#"class="select-option""#,
+        ],
+    },
+    Component {
         module: "banner",
         elements: &[],
         text: &[r#"role="alert""#, r#"role="status""#, r#"class="banner""#],

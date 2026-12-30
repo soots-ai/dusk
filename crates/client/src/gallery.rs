@@ -11,6 +11,7 @@ use crate::{
         card::Card,
         dialog::Dialog,
         nav_link::NavLink,
+        searchable_select::SearchableSelect,
         table::Table,
         text_field::TextField,
         toast::{Toast, ToastStack},
@@ -52,6 +53,7 @@ pub fn Gallery() -> impl IntoView {
             confirm_label="Remove contact"
             answer=Answer::Fails("The contact could not be removed")
         />
+        <HiddenDialogExample/>
         <h2>"Navigation link"</h2>
         <NavLinkExample caption="Normal" href="/tasks" label="Open tasks"/>
         <NavLinkExample caption="Current page" href="/gallery" label="This gallery" current=true/>
@@ -127,6 +129,57 @@ pub fn Gallery() -> impl IntoView {
         <TextFieldExample caption="Read only" label="Field read only" text="Fixed text" readonly=true/>
         <TextFieldExample caption="Disabled" label="Field disabled" text="Old text" disabled=true/>
         <TextFieldExample caption="Hidden by the caller" label="Field hidden" hidden=true/>
+        <h2>"Searchable select"</h2>
+        <SelectExample
+            caption="Normal"
+            label="Owner"
+            options=&["Ana Duarte", "Banu Kaya", "Joana Prins", "Émile Roy", "Sam Okoro"]
+            empty_text="No person matches"
+        />
+        <SelectExample
+            caption="Empty"
+            label="Deputy"
+            options=&[]
+            empty_text="No person to choose yet"
+        />
+        <SelectExample
+            caption="Loading"
+            label="Reviewer"
+            options=&[]
+            empty_text="No reviewer matches"
+            loading="Loading the people"
+        />
+        <SelectExample
+            caption="Error"
+            label="Approver"
+            options=&[]
+            empty_text="No approver matches"
+            error="The people could not be loaded"
+        />
+        <SelectExample
+            caption="Read only"
+            label="Author"
+            options=&["Ana Duarte", "Banu Kaya"]
+            choice="Banu Kaya"
+            empty_text="No author matches"
+            readonly=true
+        />
+        <SelectExample
+            caption="Disabled"
+            label="Former owner"
+            options=&["Ana Duarte", "Sam Okoro"]
+            choice="Sam Okoro"
+            empty_text="No former owner matches"
+            disabled=true
+        />
+        <SelectExample
+            caption="Hidden by the caller"
+            label="Auditor"
+            options=&["Joana Prins"]
+            empty_text="No auditor matches"
+            hidden=true
+        />
+        <DialogSelectExample/>
         <h2>"Banner"</h2>
         <BannerExample
             caption="Error"
@@ -502,6 +555,95 @@ fn TextFieldExample(
     }
 }
 
+/// One state of the searchable select, with its choice and how often it told of one.
+#[component]
+fn SelectExample(
+    caption: &'static str,
+    label: &'static str,
+    options: &'static [&'static str],
+    empty_text: &'static str,
+    #[prop(optional)] choice: Option<&'static str>,
+    #[prop(optional)] loading: Option<&'static str>,
+    #[prop(optional)] error: Option<&'static str>,
+    #[prop(optional)] readonly: bool,
+    #[prop(optional)] disabled: bool,
+    #[prop(optional)] hidden: bool,
+) -> impl IntoView {
+    let value = RwSignal::new(choice.map(String::from));
+    let picks = RwSignal::new(0_u32);
+
+    view! {
+        <figure class="example">
+            <figcaption>{caption}</figcaption>
+            <SearchableSelect
+                label=label
+                options=owned(options)
+                value=value
+                on_pick=move |option: String| {
+                    picks.update(|count| *count += 1);
+                    value.set(Some(option));
+                }
+                empty_text=empty_text
+                loading=loading.map(String::from)
+                error=error.map(String::from)
+                readonly=readonly
+                disabled=disabled
+                hidden=hidden
+            />
+            <Choice value=value picks=picks/>
+        </figure>
+    }
+}
+
+/// The searchable select inside a dialog, which the list must not be cut off by.
+#[component]
+fn DialogSelectExample() -> impl IntoView {
+    let open = RwSignal::new(false);
+    let value = RwSignal::new(None::<String>);
+    let picks = RwSignal::new(0_u32);
+
+    view! {
+        <figure class="example">
+            <figcaption>"Inside a dialog"</figcaption>
+            <Button label="Open dialog with a select" on_press=move |()| open.set(true)/>
+            <Choice value=value picks=picks/>
+            <Dialog
+                open=open
+                title="Assign an owner?"
+                text="The new owner is told of it."
+                confirm_label="Assign owner"
+                cancel_label="Cancel"
+                on_confirm=move |()| open.set(false)
+                on_cancel=move |()| open.set(false)
+            >
+                <SearchableSelect
+                    label="New owner"
+                    options=owned(&["Ana Duarte", "Banu Kaya", "Joana Prins"])
+                    value=value
+                    on_pick=move |option: String| {
+                        picks.update(|count| *count += 1);
+                        value.set(Some(option));
+                    }
+                    empty_text="No new owner matches"
+                />
+            </Dialog>
+        </figure>
+    }
+}
+
+/// What the caller of an example select has been told.
+#[component]
+fn Choice(value: RwSignal<Option<String>>, picks: RwSignal<u32>) -> impl IntoView {
+    view! {
+        <p>"Choice: " {move || value.get().unwrap_or_else(|| "none".to_string())}</p>
+        <p>"Picks: " {picks}</p>
+    }
+}
+
+fn owned(options: &[&str]) -> Vec<String> {
+    options.iter().map(|option| option.to_string()).collect()
+}
+
 /// One kind or state of the banner. Its caller hides it when it is closed.
 #[component]
 fn BannerExample(
@@ -527,6 +669,25 @@ fn BannerExample(
     }
 }
 
+/// A dialog that its caller does not open: nothing of it is on the page.
+#[component]
+fn HiddenDialogExample() -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>"Hidden by the caller"</figcaption>
+            <Dialog
+                open=false
+                title="Unopened dialog"
+                text="Unopened dialog text"
+                confirm_label="Confirm unopened"
+                cancel_label="Cancel unopened"
+                on_confirm=|()| {}
+                on_cancel=|()| {}
+            />
+        </figure>
+    }
+}
+
 /// The toasts that the buttons make appear and remove, and one that stays hidden.
 #[component]
 fn ToastExample() -> impl IntoView {
@@ -535,8 +696,11 @@ fn ToastExample() -> impl IntoView {
 
     view! {
         <figure class="example">
-            <figcaption>"Shown on request"</figcaption>
+            <figcaption>"Error"</figcaption>
             <Button label="Show error toast" on_press=move |()| error.set(true)/>
+        </figure>
+        <figure class="example">
+            <figcaption>"Shown on request"</figcaption>
             <Button label="Show info toast" on_press=move |()| info.set(true)/>
             <Button
                 label="Remove toasts"
@@ -561,13 +725,16 @@ fn ToastExample() -> impl IntoView {
                         on_close=move |()| info.set(false)
                     />
                 </Show>
-                <Toast
-                    text="Hidden toast text"
-                    close_label="Close hidden toast"
-                    on_close=|()| {}
-                    hidden=true
-                />
             </ToastStack>
+        </figure>
+        <figure class="example">
+            <figcaption>"Hidden by the caller"</figcaption>
+            <Toast
+                text="Hidden toast text"
+                close_label="Close hidden toast"
+                on_close=|()| {}
+                hidden=true
+            />
         </figure>
     }
 }
