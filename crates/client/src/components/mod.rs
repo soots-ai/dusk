@@ -13,6 +13,8 @@ pub mod card;
 pub mod dialog;
 pub mod nav_link;
 #[cfg(any(feature = "gallery", test))]
+pub mod searchable_select;
+#[cfg(any(feature = "gallery", test))]
 pub mod table;
 #[cfg(any(feature = "gallery", test))]
 pub mod text_field;

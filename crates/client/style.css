@@ -284,6 +284,59 @@ h2 {
   color: var(--color-badge-bad-text);
 }
 
+/* The searchable select component. Its field is that of the text field. The list lies above the
+   page at the field, so that a dialog around it does not cut it off. */
+.select {
+  /* Each list finds its own field. */
+  anchor-scope: --select-field;
+}
+
+.select .field-input {
+  anchor-name: --select-field;
+}
+
+.select-popup {
+  position: fixed;
+  position-anchor: --select-field;
+  position-try-fallbacks: flip-block;
+  top: anchor(bottom);
+  left: anchor(left);
+  z-index: 2;
+  width: anchor-size(width);
+  max-height: var(--height-list);
+  overflow-y: auto;
+  margin: var(--space-hair) 0;
+  padding: var(--space-field);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  list-style: none;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-card);
+  box-shadow: var(--shadow-list);
+}
+
+/* What the list says in place of its options. */
+.select-popup.state {
+  padding: var(--space-input) var(--space-cell);
+  color: var(--color-muted);
+}
+
+.select-option {
+  padding: var(--space-input) var(--space-cell);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.select-option:hover {
+  background: var(--color-badge-neutral);
+}
+
+.select-option[aria-selected="true"] {
+  color: var(--color-action-text);
+  background: var(--color-action);
+}
+
 /* The banner and toast components. */
 .banner,
 .toast {
