@@ -35,6 +35,7 @@ gallery.
 | `on_press` | Runs once for each click, Enter or Space |
 | `loading` | Optional. Busy with what was asked |
 | `disabled` | Optional. Cannot be used now |
+| `submit` | Optional. Submits the form it stands in, which then does what was asked |
 | `hidden` | Optional. Not rendered at all |
 
 The role is `button`, as it is a native `button` element.
@@ -218,6 +219,51 @@ it or the caller removes it. It is reached with Tab where the stack stands in th
 | Disabled | No | A message cannot be unavailable, and it can always be closed |
 | Read only | No | A toast holds no value that could be changed |
 
+## Dialog
+
+`components::dialog::Dialog`, a modal dialog with a confirmation form, styled by `.dialog` in
+`crates/client/style.css`. It is built from the [button](#button); form content is usually a
+[text field](#text-field).
+
+| Input | Meaning |
+|---|---|
+| `open` | Whether it is on screen |
+| `title` | The visible title, which is also the accessible name |
+| `text` | What the person is asked to confirm. It is also the accessible description |
+| `confirm_label` | The text of the confirm button, which is also its accessible name |
+| `cancel_label` | The text of the cancel button, which is also its accessible name |
+| `on_confirm` | Runs once for each confirmation. The caller does the work and closes the dialog |
+| `on_cancel` | Runs on Escape and on the cancel button. The caller closes the dialog |
+| content | Optional. Form content between the text and the buttons |
+| `loading` | Optional. The caller is working on a confirmation |
+| `error` | Optional. What went wrong with the confirmation |
+
+The caller hides the dialog by setting `open` to `false`: it is then not rendered at all.
+
+The role is `dialog`, as it is a native `dialog` element, shown as modal. The page behind is
+dimmed and cannot be reached or scrolled. A click on it does not close the dialog.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first |
+| Escape | Cancels, also while loading |
+| Enter in a field | Confirms |
+| Enter or Space on a button | Cancels or confirms |
+
+An Enter that is held down counts once: its repeats neither confirm nor cancel. In a textarea
+they still add lines.
+
+Opening moves the focus to the first control. Closing gives it back to what had it before, which
+is normally the control that opened the dialog.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No form content: the title, the text and the two buttons |
+| Loading | Yes | The confirm button is busy, as a [button](#button) is, and confirming does nothing. Cancel and Escape still close the dialog; closing does not stop the caller's work. The caller sets `loading` in `on_confirm` |
+| Error | Yes | The error text above the buttons, as an alert. The dialog can be confirmed again |
+| Disabled | No | A dialog that cannot be used is not opened |
+| Read only | No | A dialog holds no value of its own. A field in it has its own state |
+
 ## One implementation of each component
 
 The test `no_component_is_built_outside_the_library`, in `crates/dusk/src/second_component.rs`,
@@ -251,9 +297,9 @@ To add a later component:
 
 ## The gallery
 
-The gallery, at `/gallery`, shows every component in every state that applies, and how often each
-example button was activated. It is for development: it is only built with the Cargo feature
-`gallery`, which is off by default. Never release a build that has it.
+The gallery, at `/gallery`, shows every component in every state that applies, how often each
+example button was activated and each example dialog confirmed. It is for development: it is only
+built with the Cargo feature `gallery`, which is off by default. Never release a build that has it.
 
 With what [the build](build.md) needs, run from the root of the repository:
 

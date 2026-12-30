@@ -13,6 +13,9 @@ pub fn Button(
     #[prop(into, optional)]
     loading: Signal<bool>,
     #[prop(into, optional)] disabled: Signal<bool>,
+    /// Submits the form it stands in, which then does what was asked.
+    #[prop(optional)]
+    submit: bool,
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
@@ -22,7 +25,7 @@ pub fn Button(
         (!hidden.get()).then(|| {
             view! {
                 <button
-                    type="button"
+                    type=if submit { "submit" } else { "button" }
                     class="button"
                     disabled=move || disabled.get()
                     aria-disabled=move || loading.get().then_some("true")
