@@ -13,3 +13,4 @@ node_modules/
 /task.md
 /logs/
 /.tool-browser/
+/vendor/
