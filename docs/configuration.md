@@ -18,6 +18,9 @@ setup page. An empty value counts as not set.
 | `DUSK_SMTP_MODE` | no | `starttls` | How to connect to the mail server: `starttls`, `tls` or `none`. |
 | `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. |
 
+No other variable changes a setting: PostgreSQL, the identity provider and the server get only
+`PATH`, `HOME` and `LANG` from the environment.
+
 ## A start that cannot succeed
 
 When a required variable is missing or a value is not allowed, the start prints one line that names

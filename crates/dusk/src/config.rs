@@ -116,7 +116,7 @@ impl PublicUrl {
         }
         Some(Self {
             host: host.to_string(),
-            port: url.port_or_known_default()?,
+            port: url.port_or_known_default().filter(|port| *port != 0)?,
         })
     }
 

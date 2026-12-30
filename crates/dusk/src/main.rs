@@ -27,6 +27,9 @@ use tokio::net::TcpListener;
 const START_SCRIPT: &str = include_str!("../../../image/start.sh");
 /// The identity provider's configuration, without the public address.
 const IDENTITY_PROVIDER_CONFIG: &str = include_str!("../../../image/rauthy.toml");
+/// All that the start script, PostgreSQL, Rauthy and the server get from the environment. Rauthy
+/// would take its own variables over rauthy.toml, and none of them needs a password.
+const PASSED_ON: [&str; 3] = ["PATH", "HOME", "LANG"];
 
 /// The Dusk server. Without arguments it takes its settings from environment variables and also
 /// runs PostgreSQL and the identity provider.
@@ -92,6 +95,11 @@ fn start() -> String {
         .arg(data)
         .arg(settings.port.to_string())
         .arg(server)
+        .env_clear()
+        .envs(
+            std::env::vars_os()
+                .filter(|(name, _)| name.to_str().is_some_and(|name| PASSED_ON.contains(&name))),
+        )
         .exec();
     format!("cannot run bash: {error}")
 }

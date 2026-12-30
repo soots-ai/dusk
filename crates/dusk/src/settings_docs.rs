@@ -5,6 +5,7 @@ use std::{cell::RefCell, collections::BTreeSet, env, fs, path::Path};
 use crate::config::Settings;
 
 const DOCUMENT: &str = include_str!("../../../docs/configuration.md");
+const START_SCRIPT: &str = include_str!("../../../image/start.sh");
 
 /// The first column of the table.
 fn documented() -> BTreeSet<String> {
@@ -76,15 +77,44 @@ fn scan(folder: &Path, named: &mut BTreeSet<String>, unnamed: &mut Vec<String>) 
     }
 }
 
+/// Adds the variables that the start script takes from the environment: each `$name` that it does
+/// not set itself, and each name without a small letter, which is never one of its own.
+fn scan_script(script: &str, named: &mut BTreeSet<String>) {
+    for (at, _) in script.match_indices('$') {
+        let rest = &script[at + 1..];
+        let rest = rest.strip_prefix('{').unwrap_or(rest);
+        let name: String = rest
+            .trim_start_matches(['#', '!'])
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        // Not `$1`, `$!` or `$(command)`.
+        if !name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') {
+            continue;
+        }
+        let set_here = script.lines().any(|line| {
+            line.trim_start()
+                .strip_prefix(name.as_str())
+                .is_some_and(|rest| rest.starts_with('='))
+        });
+        if !set_here || !name.chars().any(|c| c.is_ascii_lowercase()) {
+            named.insert(name);
+        }
+    }
+}
+
 #[test]
 fn configuration_document_lists_the_variables_the_code_reads() {
     let package = env::var("CARGO_MANIFEST_DIR").expect("cargo names the package folder");
     let (mut read, mut unnamed) = (read_as_settings(), Vec::new());
     scan(&Path::new(&package).join("src"), &mut read, &mut unnamed);
-    // The one read without a name is the one that hands the settings their values.
+    scan_script(START_SCRIPT, &mut read);
+    // The reads without a name: config.rs hands the settings their values, and main.rs passes
+    // PATH, HOME and LANG on to the programs it starts.
+    unnamed.sort();
     assert_eq!(
         unnamed,
-        ["config.rs"],
+        ["config.rs", "main.rs"],
         "read a setting in config.rs, under its name"
     );
 
