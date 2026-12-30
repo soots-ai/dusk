@@ -122,6 +122,13 @@ fn OpenDialog(
         if event.is_composing() {
             return;
         }
+        let in_textarea =
+            focused().is_some_and(|element| element.matches("textarea").unwrap_or(false));
+        // Keeps the browser from submitting the form or pressing a button.
+        if held_enter(&event.key(), event.repeat(), in_textarea) {
+            event.prevent_default();
+            return;
+        }
         let controls = controls(&dialog);
         let at = focused().and_then(|focused| {
             controls
@@ -208,6 +215,12 @@ fn confirm(loading: Signal<bool>, on_confirm: Callback<()>) {
     if !loading.get_untracked() {
         on_confirm.run(());
     }
+}
+
+/// Whether a key is the repeat of an Enter that is held down. It must do nothing: the press that
+/// opened the dialog would otherwise confirm it. In a textarea it still adds lines.
+fn held_enter(key: &str, repeat: bool, in_textarea: bool) -> bool {
+    key == "Enter" && repeat && !in_textarea
 }
 
 /// What a key press leaves to do.
@@ -458,6 +471,23 @@ mod tests {
         assert_eq!(press("Escape", false, None), (Left::Nothing, 1));
         for key in ["Enter", " ", "a"] {
             assert_eq!(press(key, false, Some(1)), (Left::ToBrowser, 0), "{key}");
+        }
+    }
+
+    #[test]
+    fn dialog_ignores_a_held_enter_except_in_a_textarea() {
+        assert!(held_enter("Enter", true, false));
+        for (key, repeat, in_textarea) in [
+            ("Enter", false, false),
+            ("Enter", false, true),
+            ("Enter", true, true),
+            ("Tab", true, false),
+            ("Escape", true, false),
+        ] {
+            assert!(
+                !held_enter(key, repeat, in_textarea),
+                "{key} repeat {repeat} textarea {in_textarea}"
+            );
         }
     }
 

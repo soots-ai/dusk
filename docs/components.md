@@ -250,6 +250,9 @@ dimmed and cannot be reached or scrolled. A click on it does not close the dialo
 | Enter in a field | Confirms |
 | Enter or Space on a button | Cancels or confirms |
 
+An Enter that is held down counts once: its repeats neither confirm nor cancel. In a textarea
+they still add lines.
+
 Opening moves the focus to the first control. Closing gives it back to what had it before, which
 is normally the control that opened the dialog.
 
