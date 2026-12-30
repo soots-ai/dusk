@@ -53,3 +53,7 @@ main {
 h1 {
   font-size: 24px;
 }
+
+.start {
+  padding: 24px;
+}

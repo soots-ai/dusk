@@ -13,6 +13,10 @@ struct PageShown(StoredValue<bool>);
 fn main() {
     console_error_panic_hook::set_once();
     leptos::mount::mount_to_body(App);
+    // The shell says what to do if this message stays: the client has started, so it goes.
+    if let Some(message) = document().get_element_by_id("start") {
+        message.remove();
+    }
 }
 
 #[component]
