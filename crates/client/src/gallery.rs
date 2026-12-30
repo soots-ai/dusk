@@ -3,7 +3,10 @@
 
 use leptos::{prelude::*, text_prop::TextProp};
 
-use crate::{components::button::Button, Page};
+use crate::{
+    components::{button::Button, nav_link::NavLink},
+    Page,
+};
 
 #[component]
 pub fn Gallery() -> impl IntoView {
@@ -14,6 +17,34 @@ pub fn Gallery() -> impl IntoView {
         <ButtonExample caption="Loading" label="Send" loading=true/>
         <ButtonExample caption="Disabled" label="Delete" disabled=true/>
         <ButtonExample caption="Hidden by the caller" label="Archive" hidden=true/>
+        <h2>"Navigation link"</h2>
+        <NavLinkExample caption="Normal" href="/tasks" label="Open tasks"/>
+        <NavLinkExample caption="Current page" href="/gallery" label="This gallery" current=true/>
+        <NavLinkExample
+            caption="Hidden by the caller"
+            href="/reports"
+            label="Old reports"
+            hidden=true
+        />
+    }
+}
+
+/// One state of the navigation link, on the surface of the navigation.
+#[component]
+fn NavLinkExample(
+    caption: &'static str,
+    href: &'static str,
+    label: &'static str,
+    #[prop(optional)] current: bool,
+    #[prop(optional)] hidden: bool,
+) -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>{caption}</figcaption>
+            <div class="nav-ground">
+                <NavLink href=href label=label current=current hidden=hidden/>
+            </div>
+        </figure>
     }
 }
 
