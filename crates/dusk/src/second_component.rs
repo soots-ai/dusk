@@ -33,6 +33,30 @@ const COMPONENTS: &[Component] = &[
         // `</A>` closes the router's own link.
         text: &["</A>", r#"role="link""#, r#"class="nav-link""#],
     },
+    Component {
+        module: "card",
+        elements: &["section"],
+        text: &[
+            r#"class="card""#,
+            r#"class="card-title""#,
+            r#"class="card-body""#,
+        ],
+    },
+    Component {
+        module: "badge",
+        elements: &[],
+        text: &[r#"role="note""#, r#"class="badge""#],
+    },
+    Component {
+        module: "table",
+        elements: &["table", "thead", "tbody", "tr", "th", "td"],
+        text: &[
+            r#"role="table""#,
+            r#"role="columnheader""#,
+            r#"class="table""#,
+            r#"class="table-scroll""#,
+        ],
+    },
 ];
 
 /// Client files that can hold markup.

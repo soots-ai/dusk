@@ -69,6 +69,82 @@ The role is `link`, as it is a native `a` element. Enter follows it.
 | Disabled | No | A link that cannot be followed is hidden |
 | Read only | No | A link has no value to read |
 
+## Card
+
+`components::card::Card`, a container with a title, styled by `.card` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `title` | The visible title, which is also the accessible name |
+| content | What stands between the tags |
+| `loading` | Optional. A text while the content is on its way |
+| `error` | Optional. A text when the content could not be had |
+| `empty` | Optional. A text when there is nothing to show |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `region`, as it is a `section` element with a name.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Loading | Yes | The title and the loading text, with `aria-busy="true"` |
+| Error | Yes | The title and the error text |
+| Empty | Yes | The title and the empty text |
+| Disabled | No | A card does nothing that could be unavailable. A control inside it has its own state |
+| Read only | No | A card holds no value that could be changed |
+
+When more than one of `loading`, `error` and `empty` has a text, the first in this order is shown.
+The card itself takes no keyboard focus.
+
+## Badge
+
+`components::badge::Badge`, a short status, styled by `.badge` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `text` | The visible text, which is also the accessible name. It says the status |
+| `kind` | Optional. `BadgeKind::Neutral` (the default), `Good`, `Warning` or `Bad`: the colours |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `note`. It is not a live region: a screen announces a change of status where needed.
+It takes no keyboard focus, as it does nothing.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A badge is its text, which the caller always gives it. With no status, hide it |
+| Loading | No | What holds the badge says that it is loading |
+| Error | No | A badge holds no value that can be wrong. A bad status is the kind `Bad` |
+| Disabled | No | A badge does nothing that could be unavailable |
+| Read only | No | A badge has no value that could be changed |
+
+## Table
+
+`components::table::Table`, column headings and rows, styled by `.table` and `.table-scroll` in
+`crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `name` | The accessible name |
+| `columns` | The column headings |
+| `rows` | The cells of each row, one for each column. A cell can hold another component |
+| `empty_text` | Shown when there are no rows |
+| `loading` | Optional. A text while the rows are on their way |
+| `error` | Optional. A text when the rows could not be had |
+| `hidden` | Optional. Not rendered at all |
+
+The role is `table`, and each heading is a `columnheader`. A table wider than its space scrolls
+within itself. The element that scrolls has the table's name and takes the focus with Tab; the
+arrow keys then scroll it.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | No rows: the headings and the empty text |
+| Loading | Yes | The headings and the loading text, with `aria-busy="true"` |
+| Error | Yes | The headings and the error text |
+| Disabled | No | A plain table does nothing that could be unavailable. A control in a cell has its own state |
+| Read only | No | A plain table only shows values: none can be changed in it |
+
+Loading goes before the error, and the error before the empty text.
+
 ## One implementation of each component
 
 The test `no_component_is_built_outside_the_library`, in `crates/dusk/src/second_component.rs`,
