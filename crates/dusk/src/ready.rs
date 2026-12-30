@@ -22,30 +22,30 @@ const SERVER_LIMIT: Duration = Duration::from_secs(5);
 const BUNDLED_SOCKET_FOLDER: &str = "/var/run/postgresql";
 const BUNDLED_SOCKET: &str = "/var/run/postgresql/.s.PGSQL.5432";
 
-pub struct Database {
-    options: PgConnectOptions,
-    /// A refused sign in counts as an answer.
-    refusal_answers: bool,
-}
+/// Where the database is: at a given address, or nowhere given, which is the PostgreSQL of the
+/// image.
+pub struct Database(Option<PgConnectOptions>);
 
 impl Database {
-    /// The PostgreSQL of the image, reached the way image/start.sh sets it up.
     pub fn bundled() -> Self {
+        Self(None)
+    }
+
+    /// How to reach the database now, and whether a refused sign in counts as an answer.
+    fn target(&self) -> (PgConnectOptions, bool) {
+        if let Some(options) = &self.0 {
+            return (options.clone(), false);
+        }
         let options = PgConnectOptions::new_without_pgpass()
             .username("postgres")
             .database("postgres");
+        // Looked at on every check: the server can start before PostgreSQL has made its socket.
         if Path::new(BUNDLED_SOCKET).exists() {
-            Self {
-                options: options.socket(BUNDLED_SOCKET_FOLDER),
-                refusal_answers: false,
-            }
+            (options.socket(BUNDLED_SOCKET_FOLDER), false)
         } else {
-            // Without a folder for the socket it listens on loopback, where no role has a
-            // password: it can only refuse.
-            Self {
-                options: options.host("127.0.0.1").port(5432),
-                refusal_answers: true,
-            }
+            // Without a folder for the socket, image/start.sh has it listen on loopback, where
+            // no role has a password: it can only refuse.
+            (options.host("127.0.0.1").port(5432), true)
         }
     }
 
@@ -54,14 +54,12 @@ impl Database {
         if !["postgres", "postgresql"].contains(&scheme) {
             return None;
         }
-        Some(Self {
-            options: PgConnectOptions::from_str(url).ok()?,
-            refusal_answers: false,
-        })
+        Some(Self(Some(PgConnectOptions::from_str(url).ok()?)))
     }
 
     async fn answers(&self) -> bool {
-        match self.options.connect().await {
+        let (options, refusal_answers) = self.target();
+        match options.connect().await {
             Ok(mut connection) => {
                 let answered = connection.ping().await.is_ok();
                 // The answer is in; how the goodbye goes does not change it.
@@ -70,7 +68,7 @@ impl Database {
             }
             // SQLSTATE class 28: the sign in was refused.
             Err(sqlx::Error::Database(error)) => {
-                self.refusal_answers && error.code().is_some_and(|code| code.starts_with("28"))
+                refusal_answers && error.code().is_some_and(|code| code.starts_with("28"))
             }
             Err(_) => false,
         }
@@ -112,17 +110,26 @@ impl Check {
 
     /// Requests that wait at the same time share one check, so that many of them do not use up
     /// the database's connections. No request gets a result from before it arrived.
-    async fn not_ready_shared(&self) -> Vec<&'static str> {
+    ///
+    /// The check runs in a task of its own, so it ends and is shared also when the client that
+    /// started it disconnects. So no request waits longer than one check takes.
+    async fn not_ready_shared(self: Arc<Self>) -> Vec<&'static str> {
         let arrived = Instant::now();
-        let mut last = self.last.lock().await;
-        if let Some((ended, not_ready)) = &*last {
-            if *ended > arrived {
-                return not_ready.clone();
+        let shared = tokio::spawn(async move {
+            let mut last = self.last.lock().await;
+            if let Some((ended, not_ready)) = &*last {
+                if *ended > arrived {
+                    return not_ready.clone();
+                }
             }
-        }
-        let not_ready = self.not_ready().await;
-        *last = Some((Instant::now(), not_ready.clone()));
-        not_ready
+            let not_ready = self.not_ready().await;
+            *last = Some((Instant::now(), not_ready.clone()));
+            not_ready
+        });
+        // The task fails only if a check panics: then neither part is known to answer.
+        shared
+            .await
+            .unwrap_or_else(|_| vec!["database", "identity provider"])
     }
 }
 
