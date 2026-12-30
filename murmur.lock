@@ -139,3 +139,10 @@ artifacts:
     file: tool-github-0.18.0.mur.zip
     asset_id: 899888058
     attestation_asset_id: 899888057
+- name: murmur/tool-tavily
+  resolved_version: 0.12.0
+  sha256:
+    any: 918936c8f9987bbf08e18a81030f47f90283ec668fb2e8165b09c50ce8923515
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
