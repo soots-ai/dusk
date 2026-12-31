@@ -2,7 +2,8 @@
 
 use std::{
     fs,
-    net::TcpListener,
+    io::{self, BufRead, BufReader, Write},
+    net::{TcpListener, TcpStream},
     os::unix::fs::PermissionsExt,
     path::Path,
     process::{Child, Command, Stdio},
@@ -65,9 +66,8 @@ fn process_of(folder: &Path, name: &str) -> String {
     .to_string()
 }
 
-fn image_ends_when_a_part_ends(ending: &str, other: &str) {
-    let folder = tempfile::tempdir().unwrap();
-    let folder = folder.path();
+/// Starts the image, with parts that only run.
+fn start_image(folder: &Path) -> Image {
     program(folder, "initdb", "mkdir -p \"$2\"");
     program(folder, "postgres", &runs(folder, "postgres"));
     let secrets = "generate-secrets) printf \"secret_raft = 'a'\\nsecret_api = 'abcdefgh'\\n\" ;;";
@@ -85,7 +85,7 @@ fn image_ends_when_a_part_ends(ending: &str, other: &str) {
         .unwrap()
         .port();
     let path = std::env::var("PATH").unwrap();
-    let mut image = Image(
+    Image(
         Command::new(env!("CARGO_BIN_EXE_dusk"))
             .env("PATH", format!("{}:{path}", folder.display()))
             .env("DUSK_PUBLIC_URL", "https://dusk.example.org")
@@ -96,7 +96,13 @@ fn image_ends_when_a_part_ends(ending: &str, other: &str) {
             .env_remove("DUSK_LOG_LEVEL")
             .spawn()
             .unwrap(),
-    );
+    )
+}
+
+fn image_ends_when_a_part_ends(ending: &str, other: &str) {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let mut image = start_image(folder);
     let (ending, other) = (process_of(folder, ending), process_of(folder, other));
     // All three run for longer than the start script takes to look at them again.
     thread::sleep(Duration::from_secs(3));
@@ -116,4 +122,43 @@ fn image_ends_when_the_identity_provider_ends() {
 #[test]
 fn image_ends_when_the_database_ends() {
     image_ends_when_a_part_ends("postgres", "rauthy");
+}
+
+/// Sends one mail to the mail drop of the image, and says whether it was accepted.
+fn mail_is_accepted() -> io::Result<bool> {
+    let stream = TcpStream::connect("127.0.0.1:8025")?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let mut stream = BufReader::new(stream);
+    let mut reply = String::new();
+    stream.read_line(&mut reply)?;
+    for (line, expected) in [
+        ("HELO localhost", "250"),
+        ("MAIL FROM:<dusk@example.org>", "250"),
+        ("RCPT TO:<first@example.org>", "250"),
+        ("DATA", "354"),
+        ("Subject: hello\r\n\r\nmarker4711\r\n.", "250"),
+        ("QUIT", "221"),
+    ] {
+        stream
+            .get_mut()
+            .write_all(format!("{line}\r\n").as_bytes())?;
+        reply.clear();
+        stream.read_line(&mut reply)?;
+        if !reply.starts_with(expected) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+#[test]
+fn image_takes_the_mail_of_the_identity_provider() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let _image = start_image(folder);
+    process_of(folder, "rauthy");
+    // The port is fixed, so another test's image can answer first and end halfway: try again.
+    until("a mail to be accepted", || {
+        mail_is_accepted().ok().filter(|accepted| *accepted)
+    });
 }

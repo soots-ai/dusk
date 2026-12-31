@@ -61,7 +61,28 @@ For example, in the image the recovery key is in `/var/lib/dusk/identity/keys/du
 
 Without SMTP settings the identity provider's mail goes to a mail drop inside the image, on
 `127.0.0.1:8025`, which discards it. Nothing is sent. The
-[SMTP settings](configuration.md) are not used yet.
+[SMTP settings](configuration.md) are not used yet. While
+[`dusk invite`](#invite-the-first-administrator) runs, the drop also hands it a copy of each mail.
+
+## Invite the first administrator
+
+`dusk invite` is the only way the first administrator is created. Run it on the host, with the
+person's email address, while the container runs:
+
+```sh
+docker exec dusk dusk invite first@example.org
+```
+
+It prints a one time link to set up the account, and when the link expires. Give the link to that
+person. No mail is sent. The link is printed only there and is in no log.
+
+- The invitation lasts 3 days.
+- The command then waits for the person, at most 30 minutes, and ends with a non zero status. The
+  invitation stays pending after that, and also when you stop the command with Ctrl-C. A shorter
+  wait can be set with [`DUSK_INVITE_WAIT_SECONDS`](configuration.md).
+- Run it again for the same address to get a new link, which lasts 3 days again. The old link no
+  longer works. This is refused once the person has set up the account.
+- While an invitation is pending, every other address is refused.
 
 ## Logs
 

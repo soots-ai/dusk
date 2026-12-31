@@ -3,6 +3,7 @@
 use std::{
     ffi::{OsStr, OsString},
     path::PathBuf,
+    time::Duration,
 };
 
 use tracing::level_filters::LevelFilter;
@@ -106,6 +107,20 @@ pub fn log_level_from_environment() -> Result<LevelFilter, String> {
 pub fn port_from_environment() -> Result<u16, String> {
     let value = environment("DUSK_PORT").and_then(|value| value.into_string().ok());
     port("DUSK_PORT", &value.unwrap_or_default())
+}
+
+/// How long `dusk invite` waits for the person: 30 minutes, or the shorter time that is set.
+pub fn invite_wait_from_environment() -> Result<Duration, String> {
+    const MOST: u64 = 30 * 60;
+    let value = std::env::var_os("DUSK_INVITE_WAIT_SECONDS").filter(|value| !value.is_empty());
+    let seconds = match value {
+        None => Some(MOST),
+        Some(value) => value.to_str().and_then(|value| value.parse().ok()),
+    };
+    seconds
+        .filter(|seconds| (1..=MOST).contains(seconds))
+        .map(Duration::from_secs)
+        .ok_or_else(|| "DUSK_INVITE_WAIT_SECONDS must be a number from 1 to 1800".into())
 }
 
 /// Where the image keeps its data, when the environment says so. The password of its database

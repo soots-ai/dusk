@@ -28,6 +28,8 @@ force_mfa = true
 
 [lifetimes]
 session_renew_mfa = true
+# In seconds: the link that sets up a new account lives 3 days, as long as an invitation.
+magic_link_pwd_first = 259200
 
 [mfa]
 admin_force_mfa = true

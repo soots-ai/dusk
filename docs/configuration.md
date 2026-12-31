@@ -18,6 +18,7 @@ setup page. An empty value counts as not set.
 | `DUSK_SMTP_MODE` | no | `starttls` | How to connect to the mail server: `starttls`, `tls` or `none`. |
 | `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. See [Languages](languages.md). |
 | `DUSK_LOG_LEVEL` | no | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`. See [Logs](#logs). |
+| `DUSK_INVITE_WAIT_SECONDS` | no | `1800` | How long [`dusk invite`](image.md#invite-the-first-administrator) waits for the person, in seconds, from 1 to 1800. The default is 30 minutes. Only that command reads it. |
 
 The server brings the bundled database up to date at every start: see [Migrations](migrations.md).
 

@@ -3,7 +3,7 @@
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
-    process::{Child, Command},
+    process::{Child, Command, Stdio},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -94,4 +94,51 @@ fn query_and_body_reach_the_identity_provider_unchanged() {
     assert_eq!(body, "hello");
     assert!(answer.starts_with("HTTP/1.1 201"), "{answer}");
     assert!(answer.ends_with("from-stub"), "{answer}");
+}
+
+#[test]
+fn log_never_shows_the_token_of_a_set_up_link() {
+    let (provider, received) = stub_provider();
+    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    let listen = free.local_addr().unwrap();
+    drop(free);
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_dusk"))
+            .args(["--listen", &listen.to_string()])
+            .args(["--identity-provider", &provider.to_string()])
+            .env("DUSK_LOG_LEVEL", "trace")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+
+    let mut client = connect(listen);
+    client.set_read_timeout(Some(WAIT)).unwrap();
+    client
+        .write_all(
+            b"GET /auth/v1/users/person1/reset/marker4711?next=marker4712 HTTP/1.1\r\n\
+              Host: localhost\r\nConnection: close\r\n\r\n",
+        )
+        .unwrap();
+    let mut answer = String::new();
+    client.read_to_string(&mut answer).unwrap();
+    // The link itself still works: only the log leaves the token out.
+    let (first, _) = received.recv_timeout(WAIT).unwrap();
+    assert!(
+        first.contains("/reset/marker4711?next=marker4712"),
+        "{first}"
+    );
+
+    // The line is written before the answer is sent, so it is there once the server ended.
+    server.0.kill().unwrap();
+    let mut log = String::new();
+    let (mut out, mut err) = (server.0.stdout.take(), server.0.stderr.take());
+    out.as_mut().unwrap().read_to_string(&mut log).unwrap();
+    err.as_mut().unwrap().read_to_string(&mut log).unwrap();
+    assert!(
+        log.contains("GET /auth/v1/users/person1/reset/***"),
+        "{log}"
+    );
+    assert!(!log.contains("marker471"), "{log}");
 }

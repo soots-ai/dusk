@@ -37,10 +37,7 @@ pub async fn run(identity: PathBuf, identity_provider: Authority) {
     if !pending.exists() {
         return;
     }
-    let provider = Provider {
-        client: Client::builder(TokioExecutor::new()).build_http(),
-        authority: identity_provider,
-    };
+    let provider = Provider::new(identity_provider);
     while !provider.healthy().await {
         sleep(PAUSE).await;
     }
@@ -113,7 +110,7 @@ async fn remove_default_administrator(
 }
 
 /// The value of an `Authorization` header with the key in `file`.
-fn key(file: &Path) -> Result<HeaderValue, String> {
+pub fn key(file: &Path) -> Result<HeaderValue, String> {
     let key = fs::read_to_string(file).map_err(|error| format!("read a key: {error}"))?;
     let mut value = HeaderValue::try_from(format!("API-Key {}", key.trim()))
         .map_err(|_| "read a key: not a key")?;
@@ -131,25 +128,33 @@ fn remove(file: &Path) -> Result<(), String> {
 }
 
 /// The identity provider, asked directly.
-struct Provider {
+pub struct Provider {
     client: Client<hyper_util::client::legacy::connect::HttpConnector, Body>,
     authority: Authority,
 }
 
 impl Provider {
-    async fn healthy(&self) -> bool {
+    pub fn new(authority: Authority) -> Self {
+        Self {
+            client: Client::builder(TokioExecutor::new()).build_http(),
+            authority,
+        }
+    }
+
+    pub async fn healthy(&self) -> bool {
         let answer = self.send(Method::GET, "/auth/v1/health", None, "").await;
         answer.is_some_and(|(status, _)| status == StatusCode::OK)
     }
 
     /// The status and body of the answer, or nothing when no answer came in time.
-    async fn send(
+    pub async fn send(
         &self,
         method: Method,
         path: &str,
         key: Option<&HeaderValue>,
-        json: &'static str,
+        json: impl Into<String>,
     ) -> Option<(StatusCode, Vec<u8>)> {
+        let json = json.into();
         let mut request = Request::builder()
             .method(method)
             .uri(format!("http://{}{path}", self.authority));

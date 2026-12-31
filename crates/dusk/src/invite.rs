@@ -1,0 +1,417 @@
+//! `dusk invite`: invites the first administrator from the host's console. It prints a one time
+//! link to set up the account and waits. The identity provider mails that link, so the command
+//! takes a copy of the mail from the server's mail drop for as long as it runs. No mail is sent.
+//! Nothing is logged: the link and the key are secrets. See docs/image.md.
+
+use std::{
+    fs,
+    future::Future,
+    io::{self, Write},
+    path::Path,
+    time::Duration,
+};
+
+use axum::http::{uri::Authority, HeaderValue, Method, StatusCode};
+use serde_json::{json, Value};
+use sqlx::{Connection, PgConnection};
+use time::{macros::format_description, OffsetDateTime, UtcOffset};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::TcpStream,
+    time::{sleep, timeout},
+};
+
+use crate::{
+    config,
+    identity_setup::{self, Provider},
+    mail_drop,
+    ready::Database,
+};
+
+/// How long the database and the mail drop have to answer.
+const LIMIT: Duration = Duration::from_secs(10);
+/// How long another `dusk invite` may hold up this one while it makes its invitation.
+const TURN_LIMIT: Duration = Duration::from_secs(60);
+/// How long the identity provider has to mail the link.
+const MAIL_LIMIT: Duration = Duration::from_secs(30);
+/// The database lock that lets one `dusk invite` at a time look at and change the invitations.
+const LOCK: i64 = 0x6475_736b_696e_7674;
+
+/// A connection to the server's mail drop that gets a copy of every mail.
+struct Catcher(BufReader<TcpStream>);
+
+/// The identity provider and the day to day key.
+struct Accounts {
+    provider: Provider,
+    key: HeaderValue,
+}
+
+struct Invitation {
+    link: String,
+    expires: OffsetDateTime,
+}
+
+/// Invites `email` and waits for the person. Returns why it ended.
+pub async fn run(email: &str, database: Database, identity_provider: Authority) -> String {
+    let Some(email) = address(email) else {
+        return "that is not an email address".into();
+    };
+    let wait = match config::invite_wait_from_environment() {
+        Ok(wait) => wait,
+        Err(message) => return message,
+    };
+    let (invitation, mut catcher) = match invite(&email, database, identity_provider).await {
+        Ok(invited) => invited,
+        Err(message) => return message,
+    };
+
+    let expires = written(invitation.expires);
+    let link = &invitation.link;
+    let minutes_or_seconds = match wait.as_secs() {
+        60 => "1 minute".to_string(),
+        seconds if seconds % 60 == 0 => format!("{} minutes", seconds / 60),
+        seconds => format!("{seconds} seconds"),
+    };
+    let mut output = io::stdout();
+    // The exit code still tells when nothing reads the lines.
+    let _ = writeln!(
+        output,
+        "Invitation for {email}. This link works once:\n\n{link}\n\n\
+         It expires on {expires}.\n\
+         Waiting up to {minutes_or_seconds} for the person to finish."
+    );
+    let _ = output.flush();
+
+    // Further mail is read and discarded. The connection closes only when the server ends.
+    let mut discard = tokio::io::sink();
+    let ended = tokio::select! {
+        () = sleep(wait) => "the person did not finish in time",
+        _ = tokio::io::copy(&mut catcher.0, &mut discard) => "Dusk stopped while waiting",
+    };
+    format!(
+        "{ended}. The invitation stays pending until {expires}. \
+         Run dusk invite {email} again for a new link."
+    )
+}
+
+/// Makes the invitation, or renews it, with a new link. Leaves nothing behind when it fails.
+async fn invite(
+    email: &str,
+    database: Database,
+    identity_provider: Authority,
+) -> Result<(Invitation, Catcher), String> {
+    let data = config::data_dir_from_environment()
+        .ok_or("DUSK_DATA_DIR is required, but it is not set or empty")?;
+    let identity = data.join("identity");
+    let language = config::default_language_from_environment()?.unwrap_or("en");
+    let (mut catcher, accounts) = reach(&identity, identity_provider).await?;
+
+    let mut connection = within(LIMIT, database.connect()).await?;
+    let invitation = record(&mut connection, &accounts, &mut catcher, email, language).await?;
+    // The invitation is in; how the goodbye goes does not change that.
+    let _ = timeout(LIMIT, connection.close()).await;
+    Ok((invitation, catcher))
+}
+
+/// Checks that the deployment in the `identity` folder runs and that its identity provider
+/// answers, before anything is changed.
+async fn reach(
+    identity: &Path,
+    identity_provider: Authority,
+) -> Result<(Catcher, Accounts), String> {
+    let key_file = identity.join("keys/dusk");
+    let (Ok(line), Ok(key)) = (
+        fs::read_to_string(&key_file),
+        identity_setup::key(&key_file),
+    ) else {
+        return Err(
+            "Dusk is not running: there is no deployment in DUSK_DATA_DIR \
+                    whose key can be read"
+                .into(),
+        );
+    };
+    if identity.join(identity_setup::PENDING).exists() {
+        return Err("Dusk is not ready: the identity provider is not set up yet".into());
+    }
+    let catcher = timeout(LIMIT, Catcher::open(line.trim()))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .ok_or("Dusk is not running, or does not answer")?;
+    let provider = Provider::new(identity_provider);
+    if !provider.healthy().await {
+        return Err("the identity provider does not answer".into());
+    }
+    Ok((catcher, Accounts { provider, key }))
+}
+
+/// Records the invitation of `email` and makes its account, both or neither.
+async fn record(
+    connection: &mut PgConnection,
+    accounts: &Accounts,
+    catcher: &mut Catcher,
+    email: &str,
+    language: &str,
+) -> Result<Invitation, String> {
+    // Dropped without a commit, it is rolled back.
+    let mut transaction = within(LIMIT, connection.begin()).await?;
+    let lock = sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(LOCK);
+    within(TURN_LIMIT, lock.execute(&mut *transaction)).await?;
+
+    let expire = sqlx::query(
+        "UPDATE invitation SET status = 'expired' \
+         WHERE status = 'pending' AND expires_at <= clock_timestamp()",
+    );
+    within(LIMIT, expire.execute(&mut *transaction)).await?;
+    let others = sqlx::query_as::<_, (String, OffsetDateTime)>(
+        "SELECT email, expires_at FROM invitation WHERE status = 'pending' AND email <> $1",
+    )
+    .bind(email);
+    if let Some((other, expires)) = within(LIMIT, others.fetch_optional(&mut *transaction)).await? {
+        return Err(format!(
+            "another invitation is pending: {other}, until {}. Only that address can be \
+             invited again until then.",
+            written(expires)
+        ));
+    }
+
+    accounts.remove_unused(email).await?;
+    let user = accounts.create(email, language).await?;
+    let invitation = async {
+        let link = timeout(MAIL_LIMIT, catcher.link(&user))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .ok_or("the identity provider did not make a link in time")?;
+        let renew = sqlx::query_scalar::<_, OffsetDateTime>(
+            "UPDATE invitation SET expires_at = clock_timestamp() + interval '3 days' \
+             WHERE status = 'pending' AND email = $1 RETURNING expires_at",
+        )
+        .bind(email);
+        let expires = match within(LIMIT, renew.fetch_optional(&mut *transaction)).await? {
+            Some(expires) => expires,
+            None => {
+                let new = sqlx::query_scalar::<_, OffsetDateTime>(
+                    "WITH new AS (\
+                         INSERT INTO invitation \
+                             (email, becomes_first_administrator, status, expires_at) \
+                         VALUES ($1, true, 'pending', clock_timestamp() + interval '3 days') \
+                         RETURNING id, expires_at\
+                     ), person AS (\
+                         INSERT INTO pending_person (invitation_id) SELECT id FROM new\
+                     ) \
+                     SELECT expires_at FROM new",
+                )
+                .bind(email);
+                within(LIMIT, new.fetch_one(&mut *transaction)).await?
+            }
+        };
+        within(LIMIT, transaction.commit()).await?;
+        Ok(Invitation { link, expires })
+    }
+    .await;
+    if invitation.is_err() {
+        // The failure is what gets reported; a left over account is replaced the next time.
+        let _ = accounts.delete(&user).await;
+    }
+    invitation
+}
+
+impl Accounts {
+    /// Removes the account of `email` when the person has not set it up, so that the link it got
+    /// stops working.
+    async fn remove_unused(&self, email: &str) -> Result<(), String> {
+        let path = format!("/auth/v1/users/email/{}", path_segment(email));
+        let (status, user) = self.send(Method::GET, &path, "").await?;
+        match status {
+            StatusCode::NOT_FOUND => Ok(()),
+            StatusCode::OK => {
+                let user: Value = serde_json::from_slice(&user).unwrap_or_default();
+                if user["account_type"] != "new" {
+                    return Err(format!("{email} has already set up an account"));
+                }
+                self.delete(&user_id(&user)?).await
+            }
+            _ => Err(refused("look up the account", status)),
+        }
+    }
+
+    /// Makes an account, for which the identity provider mails a link. Returns its ID.
+    async fn create(&self, email: &str, language: &str) -> Result<String, String> {
+        let user = json!({ "email": email, "language": language, "roles": [] });
+        let (status, user) = self
+            .send(Method::POST, "/auth/v1/users", user.to_string())
+            .await?;
+        match status {
+            StatusCode::OK => user_id(&serde_json::from_slice(&user).unwrap_or_default()),
+            StatusCode::BAD_REQUEST => {
+                Err("the identity provider does not accept that email address".into())
+            }
+            _ => Err(refused("make the account", status)),
+        }
+    }
+
+    async fn delete(&self, id: &str) -> Result<(), String> {
+        let path = format!("/auth/v1/users/{id}");
+        let (status, _) = self.send(Method::DELETE, &path, "").await?;
+        if !status.is_success() {
+            return Err(refused("remove the account", status));
+        }
+        Ok(())
+    }
+
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        json: impl Into<String>,
+    ) -> Result<(StatusCode, Vec<u8>), String> {
+        self.provider
+            .send(method, path, Some(&self.key), json)
+            .await
+            .ok_or_else(|| "the identity provider does not answer".into())
+    }
+}
+
+fn refused(what: &str, status: StatusCode) -> String {
+    format!("the identity provider did not {what}: status {status}")
+}
+
+fn user_id(user: &Value) -> Result<String, String> {
+    user["id"]
+        .as_str()
+        .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric()))
+        .map(str::to_string)
+        .ok_or_else(|| "the identity provider gave no user ID".into())
+}
+
+impl Catcher {
+    async fn open(key: &str) -> io::Result<Self> {
+        let mut stream = BufReader::new(TcpStream::connect(mail_drop::ADDRESS).await?);
+        let mut reply = String::new();
+        // The greeting.
+        stream.read_line(&mut reply).await?;
+        let catch = format!("{} {key}\r\n", mail_drop::CATCH);
+        stream.write_all(catch.as_bytes()).await?;
+        reply.clear();
+        stream.read_line(&mut reply).await?;
+        if !reply.starts_with("250") {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Ok(Self(stream))
+    }
+
+    /// The link to set up the account `user`, from the mail that has it. Other mail is skipped.
+    async fn link(&mut self, user: &str) -> io::Result<String> {
+        let mut mail = Vec::new();
+        loop {
+            let start = mail.len();
+            if self.0.read_until(b'\n', &mut mail).await? == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            if matches!(&mail[start..], b".\r\n" | b".\n") {
+                if let Some(link) = link_in(&text_of(&mail[..start]), user) {
+                    return Ok(link);
+                }
+                mail.clear();
+            }
+        }
+    }
+}
+
+/// The text of a mail: without the dots that SMTP adds, and out of quoted-printable.
+fn text_of(mail: &[u8]) -> String {
+    let mut text = Vec::with_capacity(mail.len());
+    for line in mail.split_inclusive(|byte| *byte == b'\n') {
+        let line = line.strip_prefix(b".").unwrap_or(line).trim_ascii_end();
+        // A `=` at the end joins the line to the next.
+        let (mut rest, joined) = match line.strip_suffix(b"=") {
+            Some(line) => (line, true),
+            None => (line, false),
+        };
+        while let Some((&byte, after)) = rest.split_first() {
+            let hex = after
+                .get(..2)
+                .filter(|hex| byte == b'=' && hex.iter().all(u8::is_ascii_hexdigit))
+                .and_then(|hex| std::str::from_utf8(hex).ok())
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+            match hex {
+                Some(decoded) => {
+                    text.push(decoded);
+                    rest = &after[2..];
+                }
+                None => {
+                    text.push(byte);
+                    rest = after;
+                }
+            }
+        }
+        if !joined {
+            text.push(b'\n');
+        }
+    }
+    String::from_utf8_lossy(&text).into_owned()
+}
+
+/// The web address in `text` that sets up the account `user`.
+fn link_in(text: &str, user: &str) -> Option<String> {
+    let at = text.find(&format!("/auth/v1/users/{user}/reset/"))?;
+    let start = text[..at].rfind("https://")?;
+    let ends = |c: char| c.is_whitespace() || "\"<>".contains(c);
+    let end = text[at..].find(ends).map_or(text.len(), |end| at + end);
+    Some(text[start..end].to_string())
+}
+
+/// The address in lower case, as the identity provider keeps it, when it is an email address.
+fn address(given: &str) -> Option<String> {
+    let (local, domain) = given.split_once('@')?;
+    let local_character = |c: char| c.is_alphanumeric() || "!#$%&'*+-/=?^_`{|}~".contains(c);
+    let part = |part: &str| !part.is_empty() && part.chars().all(local_character);
+    let label =
+        |label: &str| !label.is_empty() && label.chars().all(|c| c.is_alphanumeric() || c == '-');
+    // The lengths that a mail server takes.
+    (local.len() <= 64
+        && given.len() <= 254
+        && local.split('.').all(part)
+        && domain.split('.').all(label))
+    .then(|| given.to_lowercase())
+}
+
+/// `text` as one part of a path.
+fn path_segment(text: &str) -> String {
+    text.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || b"-._~@".contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}
+
+fn written(moment: OffsetDateTime) -> String {
+    let format = format_description!("[year]-[month]-[day] at [hour]:[minute] UTC");
+    moment
+        .to_offset(UtcOffset::UTC)
+        .format(format)
+        .unwrap_or_else(|_| moment.to_string())
+}
+
+/// The result of a request to the database, when it comes in time.
+async fn within<T>(
+    limit: Duration,
+    request: impl Future<Output = Result<T, sqlx::Error>>,
+) -> Result<T, String> {
+    match timeout(limit, request).await {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(error)) => Err(match error.as_database_error().and_then(|e| e.code()) {
+            // The database's own message is left out: it can quote a value.
+            Some(code) => {
+                format!("the database could not be used (SQLSTATE {code}): check with dusk ready")
+            }
+            None => "the database does not answer: check with dusk ready".into(),
+        }),
+        Err(_) => Err("the database does not answer: check with dusk ready".into()),
+    }
+}
