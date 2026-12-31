@@ -6,6 +6,7 @@
 mod authorization;
 mod config;
 mod identity_setup;
+mod invite;
 #[cfg(test)]
 mod language_files;
 mod logging;
@@ -86,6 +87,12 @@ enum Command {
     /// Say whether the server, the database and the identity provider answer. Exits 0 only when
     /// all do. Give it the settings of the server.
     Ready,
+    /// Invite the first administrator: print a one time link to set up the account, and wait for
+    /// the person. No mail is sent. Run it on the host of a running deployment.
+    Invite {
+        /// The email address of the person.
+        email: String,
+    },
 }
 
 fn address_and_port(value: &str) -> Result<Authority, String> {
@@ -108,8 +115,21 @@ async fn main() {
     };
     // Each of the two arguments requires the other.
     let served = args.listen.zip(args.identity_provider);
-    if let Some(Command::Ready) = args.command {
-        ready(served, database).await;
+    match args.command {
+        Some(Command::Ready) => ready(served, database).await,
+        Some(Command::Invite { email }) => {
+            let identity_provider = served.map_or_else(
+                || Authority::from_static(BUNDLED_IDENTITY_PROVIDER),
+                |(_, identity_provider)| identity_provider,
+            );
+            // It returns only when the invitation was not made or the person did not finish.
+            eprintln!(
+                "dusk: {}",
+                invite::run(&email, database, identity_provider).await
+            );
+            process::exit(1);
+        }
+        None => {}
     }
     let Some((listen, identity_provider)) = served else {
         // It returns only when the start did not happen.
@@ -176,7 +196,7 @@ async fn serve(
     ));
     if let Some(folder) = bundled_identity {
         // Before the web server: the identity provider waits for the mail drop.
-        tokio::spawn(mail_drop::run());
+        tokio::spawn(mail_drop::run(folder.clone()));
         tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
     }
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
