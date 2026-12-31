@@ -742,9 +742,9 @@ textarea.field-input {
   overflow: auto;
 }
 
-/* Between two things in a body. */
-.dialog-body > * + *,
-.side-panel-body > * + * {
+/* Between two things in a body. A dialog in it keeps its own margins, which centre it. */
+.dialog-body > :not(dialog) ~ :not(dialog),
+.side-panel-body > :not(dialog) ~ :not(dialog) {
   margin-top: var(--space-md);
 }
 
