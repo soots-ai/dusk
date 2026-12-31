@@ -80,6 +80,10 @@ impl Scrolling {
         if event.default_prevented() || event.ctrl_key() || event.alt_key() || event.meta_key() {
             return;
         }
+        // Shift with any other key than Space extends the selection, which the browser does.
+        if event.shift_key() && event.key() != " " {
+            return;
+        }
         let (Some(area), Some(side)) = (self.area.get_untracked(), self.side.get_untracked())
         else {
             return;
