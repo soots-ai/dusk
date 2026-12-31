@@ -209,10 +209,16 @@ impl Parts {
     }
 }
 
-/// Whether the target of an event is this element or something in it.
-fn within(element: Option<&Node>, target: Option<EventTarget>) -> bool {
+/// Closes the list when what an event is about is not in the menu.
+fn close_outside(model: Model, root: NodeRef<html::Div>, target: Option<EventTarget>) {
+    // The focus leaves a menu that is taken from the page after its signals are gone.
+    let Some(root) = root.try_get_untracked() else {
+        return;
+    };
     let target = target.and_then(|target| target.dyn_into::<Node>().ok());
-    element.is_some_and(|element| element.contains(target.as_ref()))
+    if !root.is_some_and(|root| root.contains(target.as_ref())) {
+        model.close();
+    }
 }
 
 /// The mark, the label and the second line, in the button and in an entry alike.
@@ -259,10 +265,7 @@ fn menu_view(
         });
         // Also where the focus stays, as on the dimmed page behind a dialog.
         let outside = window_event_listener(ev::pointerdown, move |event| {
-            let root = root.get_untracked();
-            if !within(root.as_deref().map(AsRef::as_ref), event.target()) {
-                model.close();
-            }
+            close_outside(model, root, event.target());
         });
         on_cleanup(move || outside.remove());
     }
@@ -325,10 +328,7 @@ fn menu_view(
                     }
                 }
                 on:focusout=move |event: FocusEvent| {
-                    let root = root.get_untracked();
-                    if !within(root.as_deref().map(AsRef::as_ref), event.related_target()) {
-                        model.close();
-                    }
+                    close_outside(model, root, event.related_target());
                 }
             >
                 <button
@@ -547,6 +547,21 @@ mod tests {
             assert_eq!(model.key("Enter", false, None), Step::Ignored);
             assert!(!model.open.get_untracked());
         });
+    }
+
+    #[test]
+    fn menu_taken_from_the_page_ignores_the_focus_that_leaves_it() {
+        let owner = Owner::new();
+        let (model, root) = owner.with(|| {
+            let model = Model {
+                count: 1,
+                on_choose: Callback::new(|_| {}),
+                open: RwSignal::new(true),
+            };
+            (model, NodeRef::<html::Div>::new())
+        });
+        owner.cleanup();
+        close_outside(model, root, None);
     }
 
     #[test]
