@@ -46,6 +46,7 @@
   /* Dims the page behind a dialog or a side panel. */
   --color-scrim: rgb(9 9 11 / 0.28);
   --color-panel-shadow: rgb(0 0 0 / 0.12);
+  --color-menu-shadow: rgb(0 0 0 / 0.18);
 
   /* The round mark with a person's initials. */
   --color-avatar: #e4e4e7;
@@ -144,6 +145,12 @@
   /* The height of a progress bar, and the size of a person's mark. */
   --height-progress: 8px;
   --size-avatar: 26px;
+  /* A drop down menu: the corners of its list, between two entries, the lines of its button
+     and the shadow of the list. */
+  --radius-menu: 12px;
+  --space-menu-gap: 2px;
+  --line-height-tight: 1.3;
+  --shadow-menu: 0 8px 24px var(--color-menu-shadow);
 }
 
 /* The dark set. The client marks the root element when it applies. */

@@ -107,6 +107,11 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--color-avatar-text` | `--tfg-3f3f46`, in `.av` | `#3f3f46` | `#ece6f5` |
 | `--height-progress` | `.prog` height | `8px` | `8px` |
 | `--size-avatar` | `.av` width and height | `26px` | `26px` |
+| `--color-menu-shadow` | shadow of `.swmenu` | `rgb(0 0 0 / 0.18)` | `rgb(0 0 0 / 0.18)` |
+| `--shadow-menu` | `.swmenu` box-shadow | `0 8px 24px var(--color-menu-shadow)` | `0 8px 24px var(--color-menu-shadow)` |
+| `--radius-menu` | `.swmenu` border-radius | `12px` | `12px` |
+| `--space-menu-gap` | `.swmenu` gap | `2px` | `2px` |
+| `--line-height-tight` | `.swwho` line-height | `1.3` | `1.3` |
 
 ## Without a counterpart
 

@@ -161,6 +161,22 @@ const COMPONENTS: &[Component] = &[
         elements: &[],
         text: &[r#"class="person""#, r#"class="person-mark""#],
     },
+    Component {
+        module: "menu",
+        elements: &["menu"],
+        text: &[
+            r#"role="menu""#,
+            r#"role="menubar""#,
+            r#"role="menuitem""#,
+            r#"role="menuitemcheckbox""#,
+            r#"role="menuitemradio""#,
+            r#"aria-haspopup="menu""#,
+            r#"class="menu""#,
+            r#"class="menu-button""#,
+            r#"class="menu-list""#,
+            r#"class="menu-entry""#,
+        ],
+    },
 ];
 
 /// Client files that can hold markup.

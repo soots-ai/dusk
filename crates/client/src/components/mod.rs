@@ -19,6 +19,8 @@ pub mod dialog;
 pub mod empty_state;
 #[cfg(any(feature = "gallery", test))]
 pub mod file_field;
+#[cfg(any(feature = "gallery", test))]
+pub mod menu;
 pub mod nav_link;
 #[cfg(any(feature = "gallery", test))]
 pub mod page_header;
