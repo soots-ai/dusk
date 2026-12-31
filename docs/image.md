@@ -134,8 +134,11 @@ docker exec dusk-offline bash -c 'for path in / /auth/v1/.well-known/openid-conf
 target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
 
-With these two arguments it serves only, and it reads two environment variables, both optional:
-[`DUSK_LOG_LEVEL`](configuration.md#logs) and [`DUSK_DEFAULT_LANGUAGE`](languages.md).
+With these two arguments it serves only, and it reads three environment variables, all optional:
+[`DUSK_LOG_LEVEL`](configuration.md#logs), [`DUSK_DEFAULT_LANGUAGE`](languages.md) and
+`DUSK_DATA_DIR`. The server and `dusk ready` look in `DUSK_DATA_DIR` for the file
+`postgres-password` when `--database` is left out and PostgreSQL listens on `127.0.0.1`: see
+[Sign in with psql](migrations.md#sign-in-with-psql).
 `--identity-provider` is where an identity provider listens for plain HTTP. `/ready` also checks a
 database: `--database` takes its address, such as
 `postgres://user:password@127.0.0.1:5432/dusk`, and left out it is the PostgreSQL of the image.
