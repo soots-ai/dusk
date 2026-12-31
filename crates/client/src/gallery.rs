@@ -22,7 +22,7 @@ use crate::{
         searchable_select::SearchableSelect,
         select::Select,
         side_panel::{Back, SidePanel},
-        table::Table,
+        table::{Search, Table, Value},
         tabs::{Tab, Tabs},
         text_area::TextArea,
         text_field::TextField,
@@ -146,6 +146,7 @@ pub fn Gallery() -> impl IntoView {
         />
         <WideTableExample/>
         <HiddenTableExample/>
+        <SupplierListExamples/>
         <h2>{t("gallery.text-field")}</h2>
         <SampleTextFieldExample/>
         <TextFieldExample
@@ -1121,6 +1122,117 @@ fn HiddenTableExample() -> impl IntoView {
                 rows=vec![vec![cell(t("gallery.retired.entry")), cell("2019-04-01".into())]]
                 empty_text=t("gallery.retired.empty")
                 hidden=true
+            />
+        </figure>
+    }
+}
+
+/// The suppliers of the example list: the name, how many systems, the status and its kind.
+const SUPPLIERS: [(&str, u32, &str, BadgeKind); 5] = [
+    (
+        "gallery.list.delta",
+        10,
+        "gallery.list.approved",
+        BadgeKind::Good,
+    ),
+    (
+        "gallery.list.beta",
+        2,
+        "gallery.list.approved",
+        BadgeKind::Good,
+    ),
+    (
+        "gallery.list.cedar",
+        10,
+        "gallery.list.hosting-review",
+        BadgeKind::Warning,
+    ),
+    (
+        "gallery.list.acme",
+        9,
+        "gallery.list.on-trial",
+        BadgeKind::Neutral,
+    ),
+    (
+        "gallery.list.beta-capital",
+        100,
+        "gallery.list.on-trial",
+        BadgeKind::Neutral,
+    ),
+];
+
+/// The table that sorts and searches: with rows, without rows and hidden by its caller.
+#[component]
+fn SupplierListExamples() -> impl IntoView {
+    view! {
+        <SupplierListExample
+            caption="gallery.sorted-searched"
+            name="gallery.list"
+            search="gallery.list.search"
+            suppliers=&SUPPLIERS
+        />
+        <SupplierListExample
+            caption="gallery.searched-empty"
+            name="gallery.new-list"
+            search="gallery.new-list.search"
+            suppliers=&[]
+        />
+        <SupplierListExample
+            caption="gallery.hidden"
+            name="gallery.old-list"
+            search="gallery.old-list.search"
+            suppliers=&SUPPLIERS
+            hidden=true
+        />
+    }
+}
+
+/// One state of the table with sorting and searching. The texts are keys of the language files.
+#[component]
+fn SupplierListExample(
+    caption: &'static str,
+    name: &'static str,
+    search: &'static str,
+    suppliers: &'static [(&'static str, u32, &'static str, BadgeKind)],
+    #[prop(optional)] hidden: bool,
+) -> impl IntoView {
+    let rows: Vec<Vec<ViewFn>> = suppliers
+        .iter()
+        .map(|&(supplier, systems, status, kind)| {
+            vec![
+                cell(t(supplier)),
+                cell(systems.to_string()),
+                ViewFn::from(move || view! { <Badge text=t(status) kind=kind/> }),
+            ]
+        })
+        .collect();
+    let values: Vec<Vec<Value>> = suppliers
+        .iter()
+        .map(|&(supplier, systems, status, _)| {
+            vec![
+                Value::Text(t(supplier)),
+                Value::Number(systems.into()),
+                Value::Text(t(status)),
+            ]
+        })
+        .collect();
+
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <Table
+                name=t(name)
+                columns=vec![
+                    t("gallery.supplier").into(),
+                    t("gallery.systems").into(),
+                    t("gallery.status").into(),
+                ]
+                rows=rows
+                empty_text=t("gallery.no-suppliers")
+                sortable=vec![0, 1]
+                search=Search::new(t(search), t("gallery.search"), t("gallery.list.none"))
+                values=values
+                hidden=hidden
             />
         </figure>
     }

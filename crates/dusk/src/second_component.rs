@@ -55,6 +55,7 @@ const COMPONENTS: &[Component] = &[
             r#"role="columnheader""#,
             r#"class="table""#,
             r#"class="table-scroll""#,
+            r#"class="thsort""#,
         ],
     },
     Component {
