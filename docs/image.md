@@ -77,12 +77,16 @@ It prints a one time link to set up the account, and when the link expires. Give
 person. No mail is sent. The link is printed only there and is in no log.
 
 - The invitation lasts 3 days.
-- The command then waits for the person, at most 30 minutes, and ends with a non zero status. The
-  invitation stays pending after that, and also when you stop the command with Ctrl-C. A shorter
-  wait can be set with [`DUSK_INVITE_WAIT_SECONDS`](configuration.md).
+- The command then waits for the person. Once the person has made a passkey, it says so and ends
+  with status 0, within a few seconds. An account without a passkey does not count.
+- Without a passkey it waits at most 30 minutes, then ends with a non zero status. The invitation
+  stays pending after that, and also when you stop the command with Ctrl-C. A shorter wait can be
+  set with [`DUSK_INVITE_WAIT_SECONDS`](configuration.md).
 - Run it again for the same address to get a new link, which lasts 3 days again. The old link no
-  longer works. This is refused once the person has set up the account.
+  longer works.
 - While an invitation is pending, every other address is refused.
+- After the person finished, every address is refused, the same one included. This also holds when
+  the person finished after the command had ended.
 
 ## Logs
 

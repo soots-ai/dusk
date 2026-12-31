@@ -88,7 +88,8 @@ enum Command {
     /// all do. Give it the settings of the server.
     Ready,
     /// Invite the first administrator: print a one time link to set up the account, and wait for
-    /// the person. No mail is sent. Run it on the host of a running deployment.
+    /// the person. Exits 0 once the person has a passkey. No mail is sent. Run it on the host of
+    /// a running deployment.
     Invite {
         /// The email address of the person.
         email: String,
@@ -122,12 +123,17 @@ async fn main() {
                 || Authority::from_static(BUNDLED_IDENTITY_PROVIDER),
                 |(_, identity_provider)| identity_provider,
             );
-            // It returns only when the invitation was not made or the person did not finish.
-            eprintln!(
-                "dusk: {}",
-                invite::run(&email, database, identity_provider).await
-            );
-            process::exit(1);
+            match invite::run(&email, database, identity_provider).await {
+                Ok(finished) => {
+                    // The exit code still tells when nothing reads the line.
+                    let _ = std::io::stdout().write_all(format!("{finished}\n").as_bytes());
+                    process::exit(0);
+                }
+                Err(message) => {
+                    eprintln!("dusk: {message}");
+                    process::exit(1);
+                }
+            }
         }
         None => {}
     }
