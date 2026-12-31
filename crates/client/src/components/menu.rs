@@ -318,8 +318,12 @@ fn menu_view(
             <div
                 class="menu"
                 node_ref=root
-                // Leaves the focus where it is, so that the click can follow.
-                on:mousedown=|event: MouseEvent| event.prevent_default()
+                // While the list is open the focus stays where it is, so that the click can follow.
+                on:mousedown=move |event: MouseEvent| {
+                    if model.open.get_untracked() {
+                        event.prevent_default();
+                    }
+                }
                 on:focusout=move |event: FocusEvent| {
                     let root = root.get_untracked();
                     if !within(root.as_deref().map(AsRef::as_ref), event.related_target()) {

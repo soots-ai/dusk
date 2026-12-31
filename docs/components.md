@@ -428,10 +428,10 @@ below the button, or above it where there is no room below. Inside a [dialog](#d
 | Disabled | No | An action that cannot be used is left out, and a menu without any is hidden |
 | Read only | No | It holds no value that could be changed |
 
-The mockup opens its list above the button. It has no list that opens below, no focus on an entry
-of its own design, no button or entry without initials and a second line, and no list that
-scrolls: these are not compared. Its menu also has a heading, a mark on the current person and an
-arrow on the button. They are no actions, and the component has none of them.
+The mockup opens its list above the button. It has no list that opens below or scrolls, and no
+focus mark of its own: these are not compared. All its buttons and entries have initials and a
+second line. Its menu also has a heading, a mark on the current person and an arrow on the
+button. They are no actions, and the component has none of them.
 
 ## Banner
 
@@ -737,9 +737,8 @@ To add a later component:
 The gallery, at `/gallery`, shows every component in every state that applies, how often each
 example button was activated and each example dialog confirmed, what each example searchable
 select was used to choose, which entry each example menu last ran and how often, which example tab
-is selected, and for each example checkbox, select,
-text area, date field and file field the value its caller holds and how often it was told of
-one. It is for development: it is only
+is selected, and for each example checkbox, select, text area, date field and file field the value
+its caller holds and how often it was told of one. It is for development: it is only
 built with the Cargo feature `gallery`, which is off by default. Never release a build that has it.
 
 With what [the build](build.md) needs, run from the root of the repository:
