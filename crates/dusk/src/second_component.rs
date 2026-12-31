@@ -178,6 +178,15 @@ const COMPONENTS: &[Component] = &[
             r#"class="menu-entry""#,
         ],
     },
+    Component {
+        module: "page_help",
+        elements: &["aside"],
+        text: &[
+            r#"role="complementary""#,
+            r#"class="page-help""#,
+            r#"class="page-help-button""#,
+        ],
+    },
 ];
 
 /// Client files that can hold markup.

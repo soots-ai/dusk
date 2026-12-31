@@ -17,6 +17,7 @@ use crate::{
         menu::{Entry, Menu},
         nav_link::NavLink,
         page_header::PageHeader,
+        page_help::{PageHelp, Part},
         person::Person,
         progress_bar::ProgressBar,
         searchable_select::SearchableSelect,
@@ -301,6 +302,8 @@ pub fn Gallery() -> impl IntoView {
         <EmptyStateExamples/>
         <h2>{t("gallery.side-panel")}</h2>
         <SidePanelExamples/>
+        <h2>{t("gallery.page-help")}</h2>
+        <PageHelpExamples/>
         <h2>{t("gallery.progress-bar")}</h2>
         <ProgressBarExample caption="gallery.nothing-done" name="gallery.supplier-checks" value=0/>
         <ProgressBarExample caption="gallery.partly-done" name="gallery.contract-reviews" value=40/>
@@ -1613,6 +1616,56 @@ fn SupplierPanelExample() -> impl IntoView {
                     Shown::Owner => view! { <p>{t("gallery.service-owner.text")}</p> }.into_any(),
                 }}
             </SidePanel>
+        </figure>
+    }
+}
+
+/// The page help: with parts, without them and one that its caller hides. Each one that shows
+/// stands in an area of its own.
+#[component]
+fn PageHelpExamples() -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.with-parts")}</figcaption>
+            <div class="help-area">
+                <PageHelp
+                    name=t("gallery.help-suppliers")
+                    title=t("gallery.help-suppliers.title")
+                    intro=t("gallery.help-suppliers.intro")
+                    close_label=t("gallery.close-help")
+                    parts=vec![
+                        Part::new(
+                            t("gallery.help-suppliers.contracts"),
+                            t("gallery.help-suppliers.contracts.text"),
+                        ),
+                        Part::new(
+                            t("gallery.help-suppliers.checks"),
+                            t("gallery.help-suppliers.checks.text"),
+                        ),
+                    ]
+                />
+            </div>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.without-parts")}</figcaption>
+            <div class="help-area">
+                <PageHelp
+                    name=t("gallery.help-reports")
+                    title=t("gallery.help-reports.title")
+                    intro=t("gallery.help-reports.intro")
+                    close_label=t("gallery.close-help")
+                />
+            </div>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <PageHelp
+                name=t("gallery.old-help")
+                title=t("gallery.old-help.title")
+                intro=t("gallery.old-help.intro")
+                close_label=t("gallery.close-help")
+                hidden=true
+            />
         </figure>
     }
 }

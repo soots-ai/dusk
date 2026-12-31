@@ -47,6 +47,9 @@
   --color-scrim: rgb(9 9 11 / 0.28);
   --color-panel-shadow: rgb(0 0 0 / 0.12);
   --color-menu-shadow: rgb(0 0 0 / 0.18);
+  --color-help-shadow: rgb(0 0 0 / 0.08);
+  /* A link, and the page help button under the pointer or with the focus. */
+  --color-link: #c51b61;
 
   /* The round mark with a person's initials. */
   --color-avatar: #e4e4e7;
@@ -153,6 +156,14 @@
   --shadow-menu: 0 8px 24px var(--color-menu-shadow);
   /* A sortable heading: between its text and its mark. */
   --space-mark: 5px;
+  /* The page help: its button, the picture in it and how faint it rests, and the width and
+     shadow of its panel. The height is that of the areas in the gallery that hold one. */
+  --size-help: 32px;
+  --size-help-icon: 22px;
+  --opacity-help: 0.75;
+  --width-help: 360px;
+  --shadow-help: -8px 0 30px var(--color-help-shadow);
+  --height-help-area: 300px;
 }
 
 /* The dark set. The client marks the root element when it applies. */
@@ -199,4 +210,5 @@
   --color-shadow: rgb(0 0 0 / 0.2);
   --color-avatar: #332a40;
   --color-avatar-text: #ece6f5;
+  --color-link: #ff8fb8;
 }

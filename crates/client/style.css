@@ -877,8 +877,84 @@ textarea.field-input {
 /* A body that scrolls and has no control is a Tab stop: its mark stays inside it, where the
    edge of the dialog does not cut it off. */
 .side-panel-body:focus-visible,
+.page-help-body:focus-visible,
 .dialog-body:focus-visible {
   outline-offset: calc(-1 * var(--width-focus));
+}
+
+/* The page help component: a round button at the lower right of the element it stands in, and
+   the panel it opens at the right side of it. The head is that of the side panel. */
+.page-help-button {
+  position: absolute;
+  right: var(--space-lg);
+  bottom: var(--space-lg);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-help);
+  height: var(--size-help);
+  border: none;
+  font: inherit;
+  border-radius: var(--radius-full);
+  color: var(--color-muted);
+  background: var(--color-card);
+  opacity: var(--opacity-help);
+  cursor: pointer;
+}
+
+.page-help-button:hover,
+.page-help-button:focus-visible {
+  color: var(--color-link);
+  background: var(--color-nav-highlight);
+  opacity: 1;
+}
+
+.page-help-icon {
+  width: var(--size-help-icon);
+  height: var(--size-help-icon);
+}
+
+/* Below the lists, menus and toasts of the page beside it. */
+.page-help {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--width-help), 100%);
+  border-left: var(--width-border) solid var(--color-border);
+  font-size: var(--font-size-md);
+  font-weight: 400;
+  line-height: var(--line-height);
+  letter-spacing: normal;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-card);
+  box-shadow: var(--shadow-help);
+  overflow-wrap: anywhere;
+}
+
+.page-help-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-lg) var(--space-dialog);
+}
+
+.page-help-heading {
+  margin: var(--space-lg) 0 var(--space-title);
+  font-size: var(--font-size-sm);
+}
+
+.page-help-heading:first-child {
+  margin-top: 0;
+}
+
+.page-help-text {
+  color: var(--color-muted);
 }
 
 /* The page header component. */
@@ -1151,6 +1227,15 @@ textarea.field-input {
 .example > .banner,
 .example > .progress {
   align-self: stretch;
+}
+
+/* What a page help stands in, in the gallery. */
+.example > .help-area {
+  position: relative;
+  align-self: stretch;
+  min-height: var(--height-help-area);
+  /* Takes no room, so that the area measures what it says. */
+  outline: var(--width-border) dashed var(--color-border-dashed);
 }
 
 /* The navigation's surface in the gallery, behind the examples of its links. */
