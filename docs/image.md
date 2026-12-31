@@ -26,23 +26,42 @@ Every variable is described in [Configuration](configuration.md). The database a
 provider's store, keys and secrets are in the volume `dusk-data`. The identity provider names itself
 after `DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`.
 
-## The administrator of the identity provider
+## The identity provider's first start
 
-The first start creates the account `admin@localhost` with a random password. It is not in the log.
-Read it from the data volume:
+There is no default administrator: the first start removes the account `admin@localhost` that
+Rauthy creates, and no administrator password is written to a file or to the log. Until that is
+done, [`dusk ready`](#ready) does not say `ready`. A first start that did not finish begins again
+at the next start.
 
-```sh
-docker exec dusk cat /var/lib/dusk/identity/admin-password
-```
+From the first start on:
 
-Sign in at `<DUSK_PUBLIC_URL>/auth/v1/admin`, here `https://dusk.example.org/auth/v1/admin`, through
-[the proxy in front](configuration.md#the-proxy-in-front): the identity provider refuses a sign in
-from any other address. Before it opens the administrator page it asks you to register a passkey.
-Then change the password. The file keeps the first password only, so delete it afterwards:
+- every client asks for MFA, and MFA is checked again when a session is renewed;
+- passkeys require user verification;
+- one time codes by email are off;
+- no client has a password only flow;
+- nobody can register themselves;
+- no password can be saved: the password policy asks for at least 128 and at most 8 characters.
 
-```sh
-docker exec dusk rm /var/lib/dusk/identity/admin-password
-```
+### API keys
+
+The first start creates four API keys of the identity provider. A key file holds one line,
+`<name>$<value>`, and only its owner can read it. A request carries that line in the header
+`Authorization: API-Key <name>$<value>`. No key is in the log.
+
+| Key | For | Rights | File in the data folder |
+|---|---|---|---|
+| `dusk-install` | the first start only; it lives one day | users: read, create, delete | removed when the first start is done |
+| `dusk` | the day to day work of Dusk | users: read, create, update, delete; sessions: read, delete | `identity/keys/dusk` |
+| `dusk-password-policy` | updating the password policy | secrets: update, which is what the password policy takes | `identity/keys/dusk-password-policy` |
+| `dusk-recovery` | recovery, on the host | users: read, delete; sessions: delete | `identity/keys/dusk-recovery` |
+
+For example, in the image the recovery key is in `/var/lib/dusk/identity/keys/dusk-recovery`.
+
+### Mail
+
+Without SMTP settings the identity provider's mail goes to a mail drop inside the image, on
+`127.0.0.1:8025`, which discards it. Nothing is sent. The
+[SMTP settings](configuration.md) are not used yet.
 
 ## Logs
 
@@ -77,8 +96,9 @@ docker exec dusk dusk ready
 ```
 
 The database answers once all [migrations](migrations.md) are applied, which the server does at
-every start. It prints `ready` and exits with code 0. Otherwise it exits with code 1 and names only the parts that
-do not answer, for example `not ready: database, identity provider`. The same answer is at
+every start. The identity provider answers once its [first start](#the-identity-providers-first-start)
+is done. It prints `ready` and exits with code 0. Otherwise it exits with
+code 1 and names only the parts that do not answer, for example `not ready: database, identity provider`. The same answer is at
 `/ready`, without signing in: status 200 when ready and 503 when not.
 
 ```sh

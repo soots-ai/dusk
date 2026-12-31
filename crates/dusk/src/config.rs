@@ -8,8 +8,8 @@ use std::{
 use tracing::level_filters::LevelFilter;
 use url::{Host, Url};
 
-/// The ports the identity provider listens on, as set in image/rauthy.toml.
-const IDENTITY_PROVIDER_PORTS: [u16; 3] = [8081, 8100, 8200];
+/// The ports of the identity provider and of its mail drop, as set in image/rauthy.toml.
+const IDENTITY_PROVIDER_PORTS: [u16; 4] = [8025, 8081, 8100, 8200];
 
 /// The settings that a start uses. The others are only checked so far.
 pub struct Settings {
@@ -52,7 +52,8 @@ impl Settings {
         let port = port("DUSK_PORT", &required("DUSK_PORT")?)?;
         if IDENTITY_PROVIDER_PORTS.contains(&port) {
             return Err(
-                "DUSK_PORT must not be 8081, 8100 or 8200: the identity provider uses them".into(),
+                "DUSK_PORT must not be 8025, 8081, 8100 or 8200: the identity provider uses them"
+                    .into(),
             );
         }
 

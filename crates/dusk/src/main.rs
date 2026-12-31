@@ -5,9 +5,11 @@
 #[allow(dead_code)]
 mod authorization;
 mod config;
+mod identity_setup;
 #[cfg(test)]
 mod language_files;
 mod logging;
+mod mail_drop;
 mod migrations;
 mod proxy;
 #[cfg(test)]
@@ -73,6 +75,10 @@ struct Args {
     /// of the image.
     #[arg(long, global = true, value_name = "url", requires = "listen")]
     database: Option<String>,
+    /// The folder of the image's identity provider, given by image/start.sh: set it up at its
+    /// first start and take its mail.
+    #[arg(long, hide = true, value_name = "folder", requires = "listen")]
+    bundled_identity: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -122,6 +128,7 @@ async fn main() {
         identity_provider,
         database,
         default_language,
+        args.bundled_identity,
     );
     if let Err(error) = served.await {
         tracing::error!("{error:#}");
@@ -146,7 +153,8 @@ async fn ready(served: Option<(Authority, Authority)>, database: Database) -> ! 
             Authority::from_static(BUNDLED_IDENTITY_PROVIDER),
         )
     });
-    let check = Check::new(database, identity_provider);
+    let data = config::data_dir_from_environment();
+    let check = Check::new(database, identity_provider, data);
     let (line, all) = ready::command(&server, &check).await;
     // The exit code still tells when nothing reads the line.
     let _ = std::io::stdout().write_all(line.as_bytes());
@@ -158,8 +166,19 @@ async fn serve(
     identity_provider: Authority,
     database: Database,
     default_language: Option<&str>,
+    bundled_identity: Option<PathBuf>,
 ) -> anyhow::Result<()> {
-    let check = Arc::new(Check::new(database.clone(), identity_provider.clone()));
+    let data = config::data_dir_from_environment();
+    let check = Arc::new(Check::new(
+        database.clone(),
+        identity_provider.clone(),
+        data,
+    ));
+    if let Some(folder) = bundled_identity {
+        // Before the web server: the identity provider waits for the mail drop.
+        tokio::spawn(mail_drop::run());
+        tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
+    }
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
     let app = Router::new()
         .route("/auth/v1", any(proxy::forward))

@@ -2,7 +2,13 @@
 # forwards /auth/v1/ to it. Its keys and secrets are created at first start and are
 # not in this file. The server fills in the public web address at every start.
 
+[bootstrap]
+# Read at the first start only: the API keys that image/start.sh creates.
+bootstrap_dir = "bootstrap"
+
 [cluster]
+# In the identity folder. image/start.sh removes it when a first start did not finish.
+data_dir = "data"
 node_id = 1
 nodes = ["1 127.0.0.1:8100 127.0.0.1:8200"]
 listen_addr_api = "127.0.0.1"
@@ -12,7 +18,25 @@ listen_addr_raft = "127.0.0.1"
 hiqlite = true
 
 [email]
-rauthy_admin_email = "admin@localhost"
+# The server's mail drop on loopback, which discards every mail. It speaks no TLS.
+smtp_url = "127.0.0.1"
+smtp_port = 8025
+smtp_tls_mode = "danger-insecure"
+
+[ephemeral_clients]
+force_mfa = true
+
+[lifetimes]
+session_renew_mfa = true
+
+[mfa]
+admin_force_mfa = true
+
+[otp.email]
+enable = false
+
+[user_registration]
+enable = false
 
 [server]
 listen_address = "127.0.0.1"
@@ -28,3 +52,4 @@ metrics_enable = false
 rp_id = "@PUBLIC_HOST@"
 rp_origin = "https://@PUBLIC_HOST@:@PUBLIC_PORT@"
 rp_name = "Dusk"
+force_uv = true
