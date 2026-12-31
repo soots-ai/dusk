@@ -1,7 +1,14 @@
 //! The readiness check: whether the server, the database and the identity provider answer.
+//! The database answers once it has the migrations of this program.
 //! `/ready` and `dusk ready` name only the parts that do not, and nothing else of the deployment.
 
-use std::{path::Path, str::FromStr, sync::Arc, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    str::FromStr,
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     body::Body,
@@ -10,8 +17,10 @@ use axum::{
     response::IntoResponse,
 };
 use hyper_util::{client::legacy::Client, rt::TokioExecutor};
-use sqlx::{postgres::PgConnectOptions, ConnectOptions, Connection};
+use sqlx::{postgres::PgConnectOptions, ConnectOptions, Connection, PgConnection};
 use tokio::{sync::Mutex, time::Instant};
+
+use crate::migrations;
 
 /// How long the database and the identity provider each have to answer.
 const LIMIT: Duration = Duration::from_secs(3);
@@ -22,31 +31,51 @@ const SERVER_LIMIT: Duration = Duration::from_secs(5);
 const BUNDLED_SOCKET_FOLDER: &str = "/var/run/postgresql";
 const BUNDLED_SOCKET: &str = "/var/run/postgresql/.s.PGSQL.5432";
 
+/// The file in the data folder that image/start.sh writes the database's password to, when its
+/// PostgreSQL listens on loopback.
+const PASSWORD_FILE: &str = "postgres-password";
+
 /// Where the database is: at a given address, or nowhere given, which is the PostgreSQL of the
 /// image.
-pub struct Database(Option<PgConnectOptions>);
+#[derive(Clone)]
+pub enum Database {
+    Given(Box<PgConnectOptions>),
+    Bundled { password_file: Option<PathBuf> },
+}
 
 impl Database {
-    pub fn bundled() -> Self {
-        Self(None)
+    pub fn bundled(data_dir: Option<PathBuf>) -> Self {
+        Self::Bundled {
+            password_file: data_dir.map(|folder| folder.join(PASSWORD_FILE)),
+        }
     }
 
-    /// How to reach the database now, and whether a refused sign in counts as an answer.
-    fn target(&self) -> (PgConnectOptions, bool) {
-        if let Some(options) = &self.0 {
-            return (options.clone(), false);
-        }
+    /// How to reach the database now: at the given address, over the socket of the image, or,
+    /// when there is a password for it, over loopback.
+    fn target(&self) -> PgConnectOptions {
+        let password_file = match self {
+            Self::Given(options) => return PgConnectOptions::clone(options),
+            Self::Bundled { password_file } => password_file,
+        };
         let options = PgConnectOptions::new_without_pgpass()
             .username("postgres")
             .database("postgres");
-        // Looked at on every check: the server can start before PostgreSQL has made its socket.
-        if Path::new(BUNDLED_SOCKET).exists() {
-            (options.socket(BUNDLED_SOCKET_FOLDER), false)
-        } else {
-            // Without a folder for the socket, image/start.sh has it listen on loopback, where
-            // no role has a password: it can only refuse.
-            (options.host("127.0.0.1").port(5432), true)
+        // Looked at on every attempt: the server can start before PostgreSQL has made its socket.
+        let password = password_file
+            .as_ref()
+            .filter(|_| !Path::new(BUNDLED_SOCKET).exists())
+            .and_then(|file| fs::read_to_string(file).ok());
+        match password {
+            Some(password) => options
+                .host("127.0.0.1")
+                .port(5432)
+                .password(password.trim_end()),
+            None => options.socket(BUNDLED_SOCKET_FOLDER),
         }
+    }
+
+    pub async fn connect(&self) -> Result<PgConnection, sqlx::Error> {
+        self.target().connect().await
     }
 
     pub fn from_url(url: &str) -> Option<Self> {
@@ -54,24 +83,18 @@ impl Database {
         if !["postgres", "postgresql"].contains(&scheme) {
             return None;
         }
-        Some(Self(Some(PgConnectOptions::from_str(url).ok()?)))
+        let options = PgConnectOptions::from_str(url).ok()?;
+        Some(Self::Given(Box::new(options)))
     }
 
     async fn answers(&self) -> bool {
-        let (options, refusal_answers) = self.target();
-        match options.connect().await {
-            Ok(mut connection) => {
-                let answered = connection.ping().await.is_ok();
-                // The answer is in; how the goodbye goes does not change it.
-                let _ = connection.close().await;
-                answered
-            }
-            // SQLSTATE class 28: the sign in was refused.
-            Err(sqlx::Error::Database(error)) => {
-                refusal_answers && error.code().is_some_and(|code| code.starts_with("28"))
-            }
-            Err(_) => false,
-        }
+        let Ok(mut connection) = self.connect().await else {
+            return false;
+        };
+        let answered = migrations::all_applied(&mut connection).await;
+        // The answer is in; how the goodbye goes does not change it.
+        let _ = connection.close().await;
+        answered
     }
 }
 

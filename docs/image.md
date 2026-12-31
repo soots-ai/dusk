@@ -76,7 +76,8 @@ Whether the server, the database and the identity provider all answer:
 docker exec dusk dusk ready
 ```
 
-It prints `ready` and exits with code 0. Otherwise it exits with code 1 and names only the parts that
+The database answers once all [migrations](migrations.md) are applied, which the server does at
+every start. It prints `ready` and exits with code 0. Otherwise it exits with code 1 and names only the parts that
 do not answer, for example `not ready: database, identity provider`. The same answer is at
 `/ready`, without signing in: status 200 when ready and 503 when not.
 
@@ -133,11 +134,15 @@ docker exec dusk-offline bash -c 'for path in / /auth/v1/.well-known/openid-conf
 target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
 
-With these two arguments it serves only, and it reads two environment variables, both optional:
-[`DUSK_LOG_LEVEL`](configuration.md#logs) and [`DUSK_DEFAULT_LANGUAGE`](languages.md).
+With these two arguments it serves only, and it reads three environment variables, all optional:
+[`DUSK_LOG_LEVEL`](configuration.md#logs), [`DUSK_DEFAULT_LANGUAGE`](languages.md) and
+`DUSK_DATA_DIR`. The server and `dusk ready` look in `DUSK_DATA_DIR` for the file
+`postgres-password` when `--database` is left out and PostgreSQL listens on `127.0.0.1`: see
+[Sign in with psql](migrations.md#sign-in-with-psql).
 `--identity-provider` is where an identity provider listens for plain HTTP. `/ready` also checks a
 database: `--database` takes its address, such as
 `postgres://user:password@127.0.0.1:5432/dusk`, and left out it is the PostgreSQL of the image.
+The server applies its [migrations](migrations.md) to that database.
 `dusk ready` with the same arguments checks this server. Without arguments it is the entry point of
 the image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy
 too, both of which must be on the `PATH`.

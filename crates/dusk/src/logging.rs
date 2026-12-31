@@ -21,7 +21,9 @@ pub fn init(level: LevelFilter) {
     // The detailed lines of libraries can show what a request carries, so they stop at warnings.
     let filter = Targets::new()
         .with_default(level.min(LevelFilter::WARN))
-        .with_target("dusk", level);
+        .with_target("dusk", level)
+        // Its lines can quote a statement and its values.
+        .with_target("sqlx", LevelFilter::OFF);
     tracing_subscriber::registry()
         .with(tracing_subscriber::fmt::layer().event_format(Lines))
         .with(filter)
