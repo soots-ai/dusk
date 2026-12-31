@@ -4,6 +4,18 @@ use leptos::{prelude::*, text_prop::TextProp};
 
 use crate::icons::Icon;
 
+/// How a button looks. It says nothing about what it does.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum ButtonKind {
+    /// The main action of what it stands in.
+    #[default]
+    Filled,
+    /// An action beside the main one, or on its own.
+    Outlined,
+    /// What stands beside the content, such as cancel or close.
+    Quiet,
+}
+
 /// A button that runs `on_press` when it is clicked, or pressed with Enter or Space.
 #[component]
 pub fn Button(
@@ -24,9 +36,12 @@ pub fn Button(
     /// Only the picture is shown. The label is then the accessible name.
     #[prop(optional)]
     icon_only: bool,
-    /// The small button without a background, for what stands beside the content.
+    /// Filled when the caller gives none.
     #[prop(optional)]
-    quiet: bool,
+    kind: ButtonKind,
+    /// The lower button, for tight places.
+    #[prop(optional)]
+    small: bool,
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
@@ -39,7 +54,9 @@ pub fn Button(
                 <button
                     type=if submit { "submit" } else { "button" }
                     class="button"
-                    data-quiet=quiet.then_some("true")
+                    data-outlined=(kind == ButtonKind::Outlined).then_some("true")
+                    data-quiet=(kind == ButtonKind::Quiet).then_some("true")
+                    data-small=small.then_some("true")
                     aria-label=icon_only.then_some(move || name.get())
                     disabled=move || disabled.get()
                     aria-disabled=move || loading.get().then_some("true")
@@ -139,5 +156,49 @@ mod tests {
         let html = render(false, false, true);
         assert!(!html.contains("<button"), "{html}");
         assert!(!html.contains("Save"), "{html}");
+    }
+
+    /// The opening tag of a button of the given kind and size.
+    fn tag_of(kind: Option<ButtonKind>, small: bool) -> String {
+        let owner = Owner::new();
+        let html = owner.with(|| match kind {
+            Some(kind) => {
+                view! { <Button label="Save" on_press=|()| {} kind=kind small=small/> }.to_html()
+            }
+            None => view! { <Button label="Save" on_press=|()| {} small=small/> }.to_html(),
+        });
+        parts(&html).0.to_string()
+    }
+
+    /// Whether the opening tag has the attribute `name`.
+    fn marked(tag: &str, name: &str) -> bool {
+        tag.contains(&format!(r#" {name}="true""#))
+    }
+
+    #[test]
+    fn button_says_its_kind_and_is_filled_without_a_choice() {
+        // Filled is what has neither mark.
+        for (kind, outlined, quiet) in [
+            (None, false, false),
+            (Some(ButtonKind::Filled), false, false),
+            (Some(ButtonKind::Outlined), true, false),
+            (Some(ButtonKind::Quiet), false, true),
+        ] {
+            for small in [false, true] {
+                let tag = tag_of(kind, small);
+                assert_eq!(marked(&tag, "data-outlined"), outlined, "{tag}");
+                assert_eq!(marked(&tag, "data-quiet"), quiet, "{tag}");
+            }
+        }
+    }
+
+    #[test]
+    fn button_says_that_it_is_small_only_when_it_is() {
+        for kind in [ButtonKind::Filled, ButtonKind::Outlined, ButtonKind::Quiet] {
+            let small = tag_of(Some(kind), true);
+            assert!(marked(&small, "data-small"), "{small}");
+            let regular = tag_of(Some(kind), false);
+            assert!(!regular.contains("data-small"), "{regular}");
+        }
     }
 }

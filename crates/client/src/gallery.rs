@@ -7,7 +7,7 @@ use crate::{
     components::{
         badge::{Badge, BadgeKind},
         banner::{Banner, MessageKind},
-        button::Button,
+        button::{Button, ButtonKind},
         card::Card,
         checkbox::Checkbox,
         date_field::DateField,
@@ -43,6 +43,22 @@ pub fn Gallery() -> impl IntoView {
         <ButtonExample caption="gallery.loading" label="gallery.send" loading=true/>
         <ButtonExample caption="gallery.disabled" label="gallery.delete" disabled=true/>
         <ButtonExample caption="gallery.hidden" label="gallery.archive" hidden=true/>
+        <ButtonExample caption="gallery.filled" label="gallery.save"/>
+        <ButtonExample caption="gallery.outlined" label="gallery.save" kind=ButtonKind::Outlined/>
+        <ButtonExample caption="gallery.quiet" label="gallery.save" kind=ButtonKind::Quiet/>
+        <ButtonExample caption="gallery.filled-small" label="gallery.save" small=true/>
+        <ButtonExample
+            caption="gallery.outlined-small"
+            label="gallery.save"
+            kind=ButtonKind::Outlined
+            small=true
+        />
+        <ButtonExample
+            caption="gallery.quiet-small"
+            label="gallery.save"
+            kind=ButtonKind::Quiet
+            small=true
+        />
         <h2>{t("gallery.dialog")}</h2>
         <NormalDialogExample/>
         <DialogExample
@@ -852,6 +868,8 @@ fn NavLinkExample(
 fn ButtonExample(
     caption: &'static str,
     label: &'static str,
+    #[prop(optional)] kind: ButtonKind,
+    #[prop(optional)] small: bool,
     #[prop(optional)] loading: bool,
     #[prop(optional)] disabled: bool,
     #[prop(optional)] hidden: bool,
@@ -863,6 +881,8 @@ fn ButtonExample(
             <figcaption>{t(caption)}</figcaption>
             <Button
                 label=t(label)
+                kind=kind
+                small=small
                 on_press=move |()| activations.update(|count| *count += 1)
                 loading=loading
                 disabled=disabled
@@ -1546,7 +1566,11 @@ fn SupplierPanelExample() -> impl IntoView {
     });
     let footer = ViewFn::from(move || {
         view! {
-            <Button label=t("gallery.acme.archive") on_press=|()| {}/>
+            <Button
+                label=t("gallery.acme.archive")
+                on_press=|()| {}
+                kind=ButtonKind::Outlined
+            />
             <Button label=t("gallery.acme.done") on_press=move |()| open.set(false)/>
         }
     });

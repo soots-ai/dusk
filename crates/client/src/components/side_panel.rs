@@ -12,7 +12,10 @@ use leptos::{
 use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlDialogElement, HtmlElement, Node};
 
-use super::{button::Button, controls, focused, held_enter, tab_key, Left};
+use super::{
+    button::{Button, ButtonKind},
+    controls, focused, held_enter, tab_key, Left,
+};
 use crate::icons::Icon;
 
 /// What leads back to what the panel showed before.
@@ -267,7 +270,8 @@ fn OpenPanel(
                     on_press=on_close
                     icon=Icon::X
                     icon_only=true
-                    quiet=true
+                    kind=ButtonKind::Quiet
+                    small=true
                 />
             </div>
             {trail(back, on_back)}
@@ -298,7 +302,8 @@ fn trail(back: Signal<Option<Back>>, on_back: Option<Callback<()>>) -> impl Into
                             }
                         }
                         icon=Icon::ArrowLeft
-                        quiet=true
+                        kind=ButtonKind::Quiet
+                        small=true
                     />
                     {move || {
                         steps().map(|text| view! { <span class="side-panel-steps">{text}</span> })

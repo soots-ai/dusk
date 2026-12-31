@@ -130,18 +130,51 @@ h2 {
 .button {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-lg);
-  border: none;
-  border-radius: var(--radius-md);
+  justify-content: center;
+  gap: var(--space-field);
+  min-height: var(--height-button);
+  padding: 0 var(--space-button);
+  border: var(--width-border) solid var(--color-action);
+  border-radius: var(--radius-full);
   font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
   color: var(--color-action-text);
   background: var(--color-action);
   cursor: pointer;
 }
 
+.button:not([data-outlined], [data-quiet]):hover:not(:disabled) {
+  background: var(--color-action-hover);
+}
+
+.button[data-outlined],
+.button[data-quiet] {
+  color: var(--color-text);
+}
+
+.button[data-outlined] {
+  border-color: var(--color-border);
+  background: var(--color-card);
+}
+
+.button[data-outlined]:hover:not(:disabled) {
+  background: var(--color-badge-neutral);
+}
+
+/* The quiet button has no background, also under the pointer. */
+.button[data-quiet] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.button[data-small] {
+  min-height: var(--height-button-small);
+  padding: 0 var(--space-button-small);
+}
+
 .button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -355,10 +388,6 @@ th[aria-sort] .thsort {
   font: inherit;
   color: var(--color-text);
   background: var(--color-card);
-}
-
-.field-input::placeholder {
-  color: var(--color-muted);
 }
 
 .field-input:is([readonly], [aria-readonly="true"], [data-readonly], :disabled) {
@@ -628,18 +657,19 @@ textarea.field-input {
   background: var(--color-badge-bad);
 }
 
-/* A close button takes the colour of its message. */
+/* A long name on a close button wraps within its message. */
 .banner .button,
 .toast .button {
   max-width: 100%;
-  padding: var(--space-hair) var(--space-sm);
-  border: var(--width-border) solid currentColor;
-  color: inherit;
-  background: transparent;
 }
 
+/* The focus mark stands on the toast, so it takes the colour of the toast's text. */
 .toast .button:focus-visible {
-  outline-color: currentColor;
+  outline-color: var(--color-toast-text);
+}
+
+.toast[data-kind="error"] .button:focus-visible {
+  outline-color: var(--color-badge-bad-text);
 }
 
 /* The dialog component. */
@@ -678,8 +708,16 @@ textarea.field-input {
 }
 
 .dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-md);
   padding: var(--space-lg) var(--space-dialog) var(--space-md);
   border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.dialog-heading {
+  min-width: 0;
 }
 
 .dialog-title {
@@ -687,20 +725,27 @@ textarea.field-input {
   font-size: var(--font-size-lg);
   font-weight: 600;
   line-height: 1.3;
+  letter-spacing: var(--letter-spacing-title);
 }
 
 .dialog-text {
   margin-top: var(--space-title);
+  font-size: var(--font-size-sm);
   color: var(--color-muted);
 }
 
 .dialog-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
   min-height: 0;
   padding: var(--space-lg) var(--space-dialog);
   overflow: auto;
+}
+
+/* Between two things in a body. A dialog in it keeps its own margins, which centre it. */
+.dialog-body > :not(dialog) ~ :not(dialog),
+.side-panel-body > :not(dialog) ~ :not(dialog) {
+  margin-top: var(--space-md);
 }
 
 .dialog-body:not(:has(*)) {
@@ -723,27 +768,6 @@ textarea.field-input {
 /* The head already draws the line above the buttons when there is nothing between them. */
 .dialog-body:not(:has(*)) + .dialog-actions {
   border-top: none;
-}
-
-/* The cancel button is the quiet one beside the confirm button. */
-.dialog-actions .button[type="button"] {
-  color: var(--color-text);
-  background: transparent;
-}
-
-/* The small button without a background, and its picture. */
-.button[data-quiet] {
-  justify-content: center;
-  gap: var(--space-field);
-  height: var(--height-button-small);
-  padding: 0 var(--space-button-small);
-  border: var(--width-border) solid transparent;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--color-text);
-  background: transparent;
 }
 
 .button-icon {
@@ -833,10 +857,7 @@ textarea.field-input {
 /* A long name of what was there before wraps. */
 .side-panel-back > .button {
   min-width: 0;
-  height: auto;
-  min-height: var(--height-button-small);
   text-align: left;
-  white-space: normal;
 }
 
 .side-panel-steps {
@@ -849,7 +870,6 @@ textarea.field-input {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-md);
   min-height: 0;
   overflow: auto;
   padding: var(--space-lg) var(--space-dialog);
