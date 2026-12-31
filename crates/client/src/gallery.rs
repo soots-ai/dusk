@@ -14,6 +14,7 @@ use crate::{
         dialog::Dialog,
         empty_state::EmptyState,
         file_field::FileField,
+        menu::{Entry, Menu},
         nav_link::NavLink,
         page_header::PageHeader,
         person::Person,
@@ -326,6 +327,8 @@ pub fn Gallery() -> impl IntoView {
             initials="gallery.initials.pieter"
             hidden=true
         />
+        <h2>{t("gallery.menu")}</h2>
+        <MenuExamples/>
     }
 }
 
@@ -1551,6 +1554,116 @@ fn NoticePanelExample() -> impl IntoView {
             >
                 <p>{t("gallery.notice.text")}</p>
             </SidePanel>
+        </figure>
+    }
+}
+
+/// What the caller of an example menu keeps: the text of the entry that last ran, and how often
+/// one ran.
+#[derive(Clone, Copy)]
+struct Ran {
+    last: RwSignal<Option<&'static str>>,
+    runs: RwSignal<u32>,
+}
+
+impl Ran {
+    fn new() -> Self {
+        Self {
+            last: RwSignal::new(None),
+            runs: RwSignal::new(0),
+        }
+    }
+
+    /// Notes that the entry with this text ran.
+    fn note(self, entry: &'static str) {
+        self.last.set(Some(entry));
+        self.runs.update(|count| *count += 1);
+    }
+}
+
+#[component]
+fn Chosen(ran: Ran) -> impl IntoView {
+    let last = move || t(ran.last.get().unwrap_or("gallery.nothing-chosen"));
+
+    view! {
+        <p>{move || t_with("gallery.chosen", &[("choice", &last())])}</p>
+        <p>{move || t_with("gallery.runs", &[("count", &ran.runs.get().to_string())])}</p>
+    }
+}
+
+/// The drop down menu: of texts only, with people, in a side panel and one that its caller hides.
+#[component]
+fn MenuExamples() -> impl IntoView {
+    const FILE: [&str; 3] = ["gallery.rename", "gallery.duplicate", "gallery.archive"];
+    const PEOPLE: [(&str, &str, &str); 2] = [
+        (
+            "gallery.person.marit",
+            "gallery.role.marit",
+            "gallery.initials.marit",
+        ),
+        (
+            "gallery.person.hanna",
+            "gallery.role.hanna",
+            "gallery.initials.hanna",
+        ),
+    ];
+    const ORDER: [&str; 2] = ["gallery.print", "gallery.cancel-order"];
+    let file = Ran::new();
+    let person = Ran::new();
+    let order = Ran::new();
+    let open = RwSignal::new(false);
+
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.normal")}</figcaption>
+            <Menu
+                label=t("gallery.actions")
+                entries=FILE.map(|key| Entry::new(t(key))).to_vec()
+                on_choose=move |at: usize| file.note(FILE[at])
+            />
+            <Chosen ran=file/>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.with-person")}</figcaption>
+            <Menu
+                label=t("gallery.person.tessa")
+                second=t("gallery.role.tessa")
+                initials=t("gallery.initials.tessa")
+                entries=PEOPLE
+                    .map(|(name, role, initials)| {
+                        Entry::new(t(name)).second(t(role)).initials(t(initials))
+                    })
+                    .to_vec()
+                on_choose=move |at: usize| person.note(PEOPLE[at].0)
+            />
+            <Chosen ran=person/>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.in-side-panel")}</figcaption>
+            <Button label=t("gallery.order.open") on_press=move |()| open.set(true)/>
+            <SidePanel
+                open=open
+                title=t("gallery.order.title")
+                close_label=t("gallery.close-panel")
+                on_close=move |()| open.set(false)
+            >
+                <Menu
+                    label=t("gallery.order.actions")
+                    entries=ORDER.map(|key| Entry::new(t(key))).to_vec()
+                    on_choose=move |at: usize| order.note(ORDER[at])
+                />
+                <Button label=t("gallery.order.show") on_press=|()| {}/>
+                <Chosen ran=order/>
+            </SidePanel>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <Menu
+                label=t("gallery.old-actions")
+                entries=vec![Entry::new(t("gallery.rename"))]
+                on_choose=|_| {}
+                hidden=true
+            />
         </figure>
     }
 }

@@ -22,13 +22,20 @@ pub fn Person(
         (!hidden.get()).then(|| {
             view! {
                 <span class="person">
-                    <span class="person-mark" aria-hidden="true">
-                        {move || initials.get()}
-                    </span>
+                    {mark(initials)}
                     <span class="person-name">{move || name.get()}</span>
                 </span>
             }
         })
+    }
+}
+
+/// The round mark with a person's initials, also where a component writes the name itself.
+pub(super) fn mark(initials: TextProp) -> impl IntoView {
+    view! {
+        <span class="person-mark" aria-hidden="true">
+            {move || initials.get()}
+        </span>
     }
 }
 
