@@ -10,7 +10,11 @@ umask 077
 pgdata="$1/postgres"
 identity="$1/identity"
 secrets="$identity/secrets.env"
-admin_password="$identity/admin-password"
+# The API keys of the identity provider, one file each, and the copy it reads at its first start.
+keys="$identity/keys"
+bootstrap="$identity/bootstrap"
+# Exists until the first start of the identity provider is set up. The server removes it.
+first_start="$identity/first-start"
 port="$2"
 server="$3"
 log_level="$4"
@@ -77,15 +81,53 @@ if [ ! -f "$secrets" ]; then
   generated="$(rauthy generate-secrets 2>&5)"
   raft="$(sed -n "s/^secret_raft = '\(.*\)'$/\1/p" <<< "$generated")"
   api="$(sed -n "s/^secret_api = '\(.*\)'$/\1/p" <<< "$generated")"
-  # The password of admin@localhost. Given to the identity provider, it is never written to the log.
-  password="$(new_secret)"
-  if [ -z "$raft" ] || [ -z "$api" ] || [ -z "$password" ]; then
+  if [ -z "$raft" ] || [ -z "$api" ]; then
     echo "could not create the identity provider's secrets" >&2
     exit 1
   fi
-  printf '%s\n' "$password" > "$admin_password"
   printf '%s\n' "ENC_KEYS=$key" "ENC_KEY_ACTIVE=$key_id" "HQL_SECRET_RAFT=$raft" "HQL_SECRET_API=$api" > "$secrets.new"
   mv "$secrets.new" "$secrets"
+fi
+
+# Creates an API key: its file, as `<name>$<value>`, and its entry for the identity provider in
+# `entries`. Arguments: the name, the rights, and for a key that expires the time in seconds. The
+# values are in no argument of a program and no log.
+entries=()
+add_key() {
+  local value expires=
+  value="$(new_secret)$(new_secret)"
+  if [ -z "$value" ]; then
+    echo "could not create the identity provider's keys" >&2
+    exit 1
+  fi
+  printf '%s$%s\n' "$1" "$value" > "$keys/$1"
+  if [ -n "${3-}" ]; then
+    expires="\"exp\":$3,"
+  fi
+  entries+=("{\"name\":\"$1\",$expires\"secret\":{\"Plain\":\"$value\"},\"access\":[$2]}")
+}
+
+# The identity provider reads its keys once, when its database is empty. So a first start that did
+# not finish begins again: nobody could use that deployment yet, and the install key may have
+# expired since.
+if [ -f "$first_start" ] || [ ! -d "$identity/data" ]; then
+  : > "$first_start"
+  rm -rf "$identity/data" "$keys" "$bootstrap"
+  mkdir "$keys" "$bootstrap"
+  # The install key lives one day.
+  add_key dusk-install '{"group":"Users","access_rights":["read","create","delete"]}' "$(($(date +%s) + 86400))"
+  add_key dusk '{"group":"Users","access_rights":["read","create","update","delete"]},{"group":"Sessions","access_rights":["read","delete"]}'
+  add_key dusk-password-policy '{"group":"Secrets","access_rights":["update"]}'
+  add_key dusk-recovery '{"group":"Users","access_rights":["read","delete"]},{"group":"Sessions","access_rights":["delete"]}'
+  (IFS=,; printf '[%s]\n' "${entries[*]}") > "$bootstrap/api_keys.json"
+fi
+
+# The identity provider creates admin@localhost, and writes a password it makes itself to the log.
+# It gets this one, which is kept nowhere; the server removes the account.
+admin_password="$(new_secret)"
+if [ -z "$admin_password" ]; then
+  echo "could not create a password for the identity provider" >&2
+  exit 1
 fi
 
 postgres_level=warning
@@ -123,15 +165,19 @@ postgres_pid=$!
   # Its access log shows whole paths, and some hold a token. The server logs each request.
   LOG_LEVEL_ACCESS=off
   NO_COLOR=1
-  if [ -f "$admin_password" ]; then
-    BOOTSTRAP_ADMIN_PASSWORD_PLAIN="$(cat "$admin_password")"
-  fi
+  BOOTSTRAP_ADMIN_PASSWORD_PLAIN="$admin_password"
+  # It gives up on a mail server that is not there, so the server's mail drop comes first.
+  tries=0
+  until (exec 9<> /dev/tcp/127.0.0.1/8025) 2>/dev/null || [ "$tries" -ge 100 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
   exec rauthy serve -c rauthy.toml
 ) >&5 2>&1 &
 rauthy_pid=$!
 
 # Its log lines are on standard output already; only a panic or the like comes through standard error.
-DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 &
+DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
 dusk_pid=$!
 
 # A signal sent just after a service started can be lost, so it is repeated until all have exited.

@@ -1,5 +1,6 @@
 //! The readiness check: whether the server, the database and the identity provider answer.
-//! The database answers once it has the migrations of this program.
+//! The database answers once it has the migrations of this program, the identity provider once
+//! its first start is set up.
 //! `/ready` and `dusk ready` name only the parts that do not, and nothing else of the deployment.
 
 use std::{
@@ -20,7 +21,7 @@ use hyper_util::{client::legacy::Client, rt::TokioExecutor};
 use sqlx::{postgres::PgConnectOptions, ConnectOptions, Connection, PgConnection};
 use tokio::{sync::Mutex, time::Instant};
 
-use crate::migrations;
+use crate::{identity_setup, migrations};
 
 /// How long the database and the identity provider each have to answer.
 const LIMIT: Duration = Duration::from_secs(3);
@@ -102,15 +103,19 @@ impl Database {
 pub struct Check {
     database: Database,
     identity_provider: Authority,
+    /// The file that exists while the first start of the image's identity provider is not set up.
+    setup_pending: Option<PathBuf>,
     /// When the last check of the server ended, and what it found.
     last: Mutex<Option<(Instant, Vec<&'static str>)>>,
 }
 
 impl Check {
-    pub fn new(database: Database, identity_provider: Authority) -> Self {
+    /// `data` is the image's data folder, when there is one.
+    pub fn new(database: Database, identity_provider: Authority, data: Option<PathBuf>) -> Self {
         Self {
             database,
             identity_provider,
+            setup_pending: data.map(|data| data.join("identity").join(identity_setup::PENDING)),
             last: Mutex::new(None),
         }
     }
@@ -125,7 +130,11 @@ impl Check {
         if database != Ok(true) {
             not_ready.push("database");
         }
-        if identity_provider != Some(StatusCode::OK) {
+        let setup_pending = self
+            .setup_pending
+            .as_ref()
+            .is_some_and(|file| file.exists());
+        if identity_provider != Some(StatusCode::OK) || setup_pending {
             not_ready.push("identity provider");
         }
         not_ready
