@@ -117,6 +117,35 @@ const COMPONENTS: &[Component] = &[
         elements: &[],
         text: &[r#"class="empty-state""#],
     },
+    Component {
+        module: "checkbox",
+        elements: &[],
+        text: &[
+            r#"type="checkbox""#,
+            r#"role="checkbox""#,
+            r#"class="checkbox-input""#,
+        ],
+    },
+    Component {
+        module: "select",
+        elements: &["select", "option", "optgroup"],
+        text: &[],
+    },
+    Component {
+        module: "text_area",
+        elements: &["textarea"],
+        text: &[],
+    },
+    Component {
+        module: "date_field",
+        elements: &[],
+        text: &[r#"type="date""#],
+    },
+    Component {
+        module: "file_field",
+        elements: &[],
+        text: &[r#"type="file""#, r#"class="file-input""#],
+    },
 ];
 
 /// Client files that can hold markup.

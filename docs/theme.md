@@ -14,6 +14,7 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--color-card` | `--card` | `#ffffff` | `#15101d` |
 | `--color-text` | `--fg` | `#1a0a2e` | `#ffffff` |
 | `--color-muted` | `--mfg` | `#5d5470` | `#aaa2b8` |
+| `--color-control-border` | `--tbd-a1a1aa`, the `.ck2` border | `#a1a1aa` | `#4a3f5a` |
 | `--color-border` | `--bd` | `#e4dcec` | `#332a40` |
 | `--color-nav-text` | `--tfg-3b2f52` | `#3b2f52` | `#ece6f5` |
 | `--color-nav-text-strong` | `--accent` | `#190f2e` | `#f1ebf7` |
@@ -92,6 +93,10 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--shadow-current` | `.ni.on` box-shadow | `inset 3px 0 0 var(--color-nav-text-strong)` | `inset 3px 0 0 var(--color-nav-text-strong)` |
 | `--shadow-toast` | `.toast` box-shadow | `0 6px 20px var(--color-shadow)` | `0 6px 20px var(--color-shadow)` |
 | `--shadow-dialog` | `.modal` box-shadow | `0 20px 50px var(--color-shadow)` | `0 20px 50px var(--color-shadow)` |
+| `--size-checkbox` | `.ck2` width and height | `17px` | `17px` |
+| `--radius-checkbox` | `.ck2` border-radius | `5px` | `5px` |
+| `--size-tick` | `.ck2 svg.lucide` width and height | `12px` | `12px` |
+| `--height-text-area` | `textarea.in` min-height | `72px` | `72px` |
 
 ## Without a counterpart
 

@@ -22,6 +22,8 @@
   --color-border: #e4dcec;
   --color-border-dashed: #d4d4d8;
   --color-muted: #5d5470;
+  /* The border of a checkbox that is off. */
+  --color-control-border: #a1a1aa;
   --color-badge-neutral: #f1ecf5;
   --color-badge-neutral-text: #1a0a2e;
   --color-badge-good: #dcfce7;
@@ -121,6 +123,12 @@
   --space-empty: 28px;
   --radius-empty: 12px;
   --size-empty-icon: 24px;
+  /* A checkbox: its box and its tick. */
+  --size-checkbox: 17px;
+  --radius-checkbox: 5px;
+  --size-tick: 12px;
+  /* The least height of a text area. */
+  --height-text-area: 72px;
 }
 
 /* The dark set. The client marks the root element when it applies. */
@@ -145,6 +153,7 @@
   --color-border: #332a40;
   --color-border-dashed: #4a3f5a;
   --color-muted: #aaa2b8;
+  --color-control-border: #4a3f5a;
   --color-badge-neutral: #201829;
   --color-badge-neutral-text: #ffffff;
   --color-badge-good: #11351f;

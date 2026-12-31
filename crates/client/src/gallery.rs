@@ -9,13 +9,18 @@ use crate::{
         banner::{Banner, MessageKind},
         button::Button,
         card::Card,
+        checkbox::Checkbox,
+        date_field::DateField,
         dialog::Dialog,
         empty_state::EmptyState,
+        file_field::FileField,
         nav_link::NavLink,
         page_header::PageHeader,
         searchable_select::SearchableSelect,
+        select::Select,
         table::Table,
         tabs::{Tab, Tabs},
+        text_area::TextArea,
         text_field::TextField,
         toast::{Toast, ToastStack},
     },
@@ -221,6 +226,16 @@ pub fn Gallery() -> impl IntoView {
             hidden=true
         />
         <DialogSelectExample/>
+        <h2>{t("gallery.checkbox")}</h2>
+        <CheckboxExamples/>
+        <h2>{t("gallery.plain-select")}</h2>
+        <CountrySelectExamples/>
+        <h2>{t("gallery.text-area")}</h2>
+        <TextAreaExamples/>
+        <h2>{t("gallery.date-field")}</h2>
+        <DateFieldExamples/>
+        <h2>{t("gallery.file-field")}</h2>
+        <FileFieldExamples/>
         <h2>{t("gallery.banner")}</h2>
         <BannerExample
             caption="gallery.error"
@@ -279,6 +294,388 @@ pub fn Gallery() -> impl IntoView {
         </figure>
         <h2>{t("gallery.empty-state")}</h2>
         <EmptyStateExamples/>
+    }
+}
+
+/// The value the caller of an example control holds, and how often it was told of one.
+#[component]
+fn Reported(#[prop(into)] value: Signal<String>, reports: RwSignal<u32>) -> impl IntoView {
+    view! {
+        <p>{move || t_with("gallery.value-is", &[("text", &value.get())])}</p>
+        <p>{move || t_with("gallery.reports", &[("count", &reports.get().to_string())])}</p>
+    }
+}
+
+/// The checkbox in each of its states.
+#[component]
+fn CheckboxExamples() -> impl IntoView {
+    view! {
+        <CheckboxExample caption="gallery.normal" label="gallery.notify-owner"/>
+        <CheckboxExample
+            caption="gallery.disabled"
+            label="gallery.notify-auditor"
+            on=true
+            disabled=true
+        />
+        <CheckboxExample
+            caption="gallery.read-only"
+            label="gallery.notify-sponsor"
+            on=true
+            readonly=true
+        />
+        <CheckboxExample
+            caption="gallery.error"
+            label="gallery.accept-terms"
+            message="gallery.accept-terms.message"
+        />
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <Checkbox
+                label=t("gallery.notify-board")
+                value=false
+                on_change=|_| {}
+                hidden=true
+            />
+        </figure>
+    }
+}
+
+/// One state of the checkbox. The texts are keys of the language files.
+#[component]
+fn CheckboxExample(
+    caption: &'static str,
+    label: &'static str,
+    #[prop(optional)] on: bool,
+    #[prop(optional)] message: Option<&'static str>,
+    #[prop(optional)] readonly: bool,
+    #[prop(optional)] disabled: bool,
+) -> impl IntoView {
+    let value = RwSignal::new(on);
+    let reports = RwSignal::new(0_u32);
+    let shown = Signal::derive(move || {
+        t(if value.get() {
+            "gallery.on"
+        } else {
+            "gallery.off"
+        })
+    });
+
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <Checkbox
+                label=t(label)
+                value=value
+                on_change=move |on: bool| {
+                    reports.update(|count| *count += 1);
+                    value.set(on);
+                }
+                message=message.map(t)
+                readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
+                disabled=disabled
+            />
+            <Reported value=shown reports=reports/>
+        </figure>
+    }
+}
+
+/// The options of the example selects.
+const COUNTRIES: [&str; 3] = [
+    "gallery.country.belgium",
+    "gallery.country.germany",
+    "gallery.country.portugal",
+];
+
+/// The select in each of its states.
+#[component]
+fn CountrySelectExamples() -> impl IntoView {
+    view! {
+        <CountrySelectExample
+            caption="gallery.normal"
+            label="gallery.country"
+            choice="gallery.country.belgium"
+        />
+        <CountrySelectExample
+            caption="gallery.disabled"
+            label="gallery.old-country"
+            choice="gallery.country.germany"
+            disabled=true
+        />
+        <CountrySelectExample
+            caption="gallery.read-only"
+            label="gallery.home-country"
+            choice="gallery.country.portugal"
+            readonly=true
+        />
+        <CountrySelectExample
+            caption="gallery.error"
+            label="gallery.delivery-country"
+            choice="gallery.country.belgium"
+            message="gallery.delivery-country.message"
+        />
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <Select
+                label=t("gallery.former-country")
+                options=texts(&COUNTRIES)
+                value={None::<String>}
+                on_change=|_| {}
+                hidden=true
+            />
+        </figure>
+    }
+}
+
+/// One state of the select. The texts and the choice are keys of the language files.
+#[component]
+fn CountrySelectExample(
+    caption: &'static str,
+    label: &'static str,
+    choice: &'static str,
+    #[prop(optional)] message: Option<&'static str>,
+    #[prop(optional)] readonly: bool,
+    #[prop(optional)] disabled: bool,
+) -> impl IntoView {
+    let value = RwSignal::new(Some(t(choice)));
+    let reports = RwSignal::new(0_u32);
+    let shown = Signal::derive(move || value.get().unwrap_or_else(|| t("gallery.no-choice")));
+
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <Select
+                label=t(label)
+                options=texts(&COUNTRIES)
+                value=value
+                on_change=move |option: String| {
+                    reports.update(|count| *count += 1);
+                    value.set(Some(option));
+                }
+                message=message.map(t)
+                readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
+                disabled=disabled
+            />
+            <Reported value=shown reports=reports/>
+        </figure>
+    }
+}
+
+/// The text area in each of its states.
+#[component]
+fn TextAreaExamples() -> impl IntoView {
+    view! {
+        <TextAreaExample caption="gallery.normal" label="gallery.notes"/>
+        <TextAreaExample
+            caption="gallery.disabled"
+            label="gallery.old-notes"
+            text="gallery.old-notes.value"
+            disabled=true
+        />
+        <TextAreaExample
+            caption="gallery.read-only"
+            label="gallery.agreed-notes"
+            text="gallery.agreed-notes.value"
+            readonly=true
+        />
+        <TextAreaExample
+            caption="gallery.error"
+            label="gallery.change-reason"
+            text="gallery.change-reason.value"
+            message="gallery.change-reason.message"
+        />
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <TextArea
+                label=t("gallery.former-notes")
+                value=String::new()
+                on_input=|_| {}
+                hidden=true
+            />
+        </figure>
+    }
+}
+
+/// One state of the text area. The texts are keys of the language files.
+#[component]
+fn TextAreaExample(
+    caption: &'static str,
+    label: &'static str,
+    #[prop(optional)] text: Option<&'static str>,
+    #[prop(optional)] message: Option<&'static str>,
+    #[prop(optional)] readonly: bool,
+    #[prop(optional)] disabled: bool,
+) -> impl IntoView {
+    let value = RwSignal::new(text.map(t).unwrap_or_default());
+    let reports = RwSignal::new(0_u32);
+
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <TextArea
+                label=t(label)
+                value=value
+                on_input=move |text: String| {
+                    reports.update(|count| *count += 1);
+                    value.set(text);
+                }
+                message=message.map(t)
+                readonly=readonly
+                disabled=disabled
+            />
+            <Reported value=value reports=reports/>
+        </figure>
+    }
+}
+
+/// The date field in each of its states.
+#[component]
+fn DateFieldExamples() -> impl IntoView {
+    view! {
+        <DateFieldExample caption="gallery.normal" label="gallery.start-date" date="2026-03-14"/>
+        <DateFieldExample
+            caption="gallery.disabled"
+            label="gallery.old-end-date"
+            date="2025-12-31"
+            disabled=true
+        />
+        <DateFieldExample
+            caption="gallery.read-only"
+            label="gallery.signing-date"
+            date="2026-01-15"
+            readonly=true
+        />
+        <DateFieldExample
+            caption="gallery.error"
+            label="gallery.end-date"
+            date="2026-02-01"
+            message="gallery.end-date.message"
+        />
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <DateField
+                label=t("gallery.former-date")
+                value=String::new()
+                on_input=|_| {}
+                hidden=true
+            />
+        </figure>
+    }
+}
+
+/// One state of the date field. The texts are keys of the language files.
+#[component]
+fn DateFieldExample(
+    caption: &'static str,
+    label: &'static str,
+    date: &'static str,
+    #[prop(optional)] message: Option<&'static str>,
+    #[prop(optional)] readonly: bool,
+    #[prop(optional)] disabled: bool,
+) -> impl IntoView {
+    let value = RwSignal::new(date.to_string());
+    let reports = RwSignal::new(0_u32);
+
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <DateField
+                label=t(label)
+                value=value
+                on_input=move |date: String| {
+                    reports.update(|count| *count += 1);
+                    value.set(date);
+                }
+                message=message.map(t)
+                readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
+                disabled=disabled
+            />
+            <Reported value=value reports=reports/>
+        </figure>
+    }
+}
+
+/// The file field in each of its states.
+#[component]
+fn FileFieldExamples() -> impl IntoView {
+    view! {
+        <FileFieldExample caption="gallery.normal" label="gallery.contract-file"/>
+        <FileFieldExample
+            caption="gallery.disabled"
+            label="gallery.old-contract-file"
+            file="gallery.old-contract-file.value"
+            disabled=true
+        />
+        <FileFieldExample
+            caption="gallery.read-only"
+            label="gallery.signed-contract-file"
+            file="gallery.signed-contract-file.value"
+            readonly=true
+        />
+        <FileFieldExample
+            caption="gallery.error"
+            label="gallery.certificate-file"
+            message="gallery.certificate-file.message"
+        />
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <FileField
+                label=t("gallery.former-contract-file")
+                button_text=t("gallery.choose-file")
+                empty_text=t("gallery.no-file")
+                value={None::<String>}
+                on_pick=|_| {}
+                hidden=true
+            />
+        </figure>
+    }
+}
+
+/// One state of the file field. The texts and the file name are keys of the language files.
+#[component]
+fn FileFieldExample(
+    caption: &'static str,
+    label: &'static str,
+    #[prop(optional)] file: Option<&'static str>,
+    #[prop(optional)] message: Option<&'static str>,
+    #[prop(optional)] readonly: bool,
+    #[prop(optional)] disabled: bool,
+) -> impl IntoView {
+    let name = RwSignal::new(file.map(t));
+    // Known for a file that was chosen here.
+    let size = RwSignal::new(None::<f64>);
+    let reports = RwSignal::new(0_u32);
+    let shown = Signal::derive(move || match (name.get(), size.get()) {
+        (Some(name), Some(size)) => t_with(
+            "gallery.file-size",
+            &[("text", &name), ("count", &size.to_string())],
+        ),
+        (Some(name), None) => name,
+        (None, _) => t("gallery.no-choice"),
+    });
+
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <FileField
+                label=t(label)
+                button_text=t("gallery.choose-file")
+                empty_text=t("gallery.no-file")
+                value=name
+                on_pick=move |file: web_sys::File| {
+                    reports.update(|count| *count += 1);
+                    name.set(Some(file.name()));
+                    size.set(Some(file.size()));
+                }
+                message=message.map(t)
+                readonly=readonly
+                readonly_text=readonly.then(|| t("gallery.cannot-change"))
+                disabled=disabled
+            />
+            <Reported value=shown reports=reports/>
+        </figure>
     }
 }
 
