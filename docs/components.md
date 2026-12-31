@@ -25,6 +25,34 @@ A new component also gets a section on this page, an entry in [the test that fin
 implementation](#one-implementation-of-each-component) and an example of each of its states in the
 gallery.
 
+## The components and the mockup
+
+The element of the approved mockup that each component stands for, as a selector.
+
+| File in `components/` | Mockup element | Note |
+|---|---|---|
+| `badge.rs` | `.badge` | |
+| `banner.rs` | `.alert` | |
+| `button.rs` | `.btn` | |
+| `card.rs` | `.card` | |
+| `checkbox.rs` | `.ck2` | |
+| `date_field.rs` | `input.in` | The one of `type="date"` |
+| `dialog.rs` | `.modal` | |
+| `empty_state.rs` | `.empty` | |
+| `file_field.rs` | none | The mockup has no file input |
+| `nav_link.rs` | `.ni` | |
+| `page_header.rs` | `.ph` | |
+| `person.rs` | `.who` | The mark is `.av` |
+| `progress_bar.rs` | `.prog` | The filled part is its `i` |
+| `searchable_select.rs` | none | The mockup has no field that opens a list of options, narrows it by typing and picks one. Its field is compared with `input.in` |
+| `select.rs` | `select.in` | |
+| `side_panel.rs` | `.drawer` | |
+| `table.rs` | `.tw` | |
+| `tabs.rs` | `.utabs` | |
+| `text_area.rs` | `textarea.in` | |
+| `text_field.rs` | `input.in` | |
+| `toast.rs` | `.toast` | |
+
 ## Button
 
 `components::button::Button`, styled by `.button` in `crates/client/style.css`.
@@ -575,6 +603,55 @@ The title and the text are plain paragraphs. It takes no keyboard focus; its act
 | Disabled | No | It does nothing that could be unavailable. Its action has its own state |
 | Read only | No | It holds no value that could be changed. Where nothing can be added, leave the action out |
 
+## Progress bar
+
+`components::progress_bar::ProgressBar`, how far something is, styled by `.progress` in
+`crates/client/style.css`. It only shows a value.
+
+| Input | Meaning |
+|---|---|
+| `name` | The accessible name: what the bar is about. It is not shown |
+| `value` | A whole number from 0 to 100. A value below 0 shows as 0, and one above 100 as 100 |
+| `hidden` | Optional. Not rendered at all |
+
+The filled part is that share of the width, and the bar takes the width of the space it stands in.
+The role is `progressbar`, with the value, the minimum 0 and the maximum 100. It takes no keyboard
+focus, as it does nothing.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A bar at 0 has a value. With nothing to measure, hide it |
+| Loading | No | What holds the bar says that it is loading, and shows it once it has the value |
+| Error | No | A bar holds no value that can be wrong: one out of range is limited |
+| Disabled | No | A bar does nothing that could be unavailable |
+| Read only | No | A bar only shows its value, which the person cannot change |
+
+The mockup has every part and state of the progress bar.
+
+## Person
+
+`components::person::Person`, a round mark with initials and the name beside it, styled by
+`.person` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `name` | The visible name, which assistive software reads |
+| `initials` | The text in the mark. It is hidden from assistive software, so that the name is read once |
+| `hidden` | Optional. Not rendered at all |
+
+The name is plain text. A long one wraps beside the mark, which keeps its size. It takes no
+keyboard focus, as it does nothing.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | The caller always gives it a name and initials. With no person, hide it |
+| Loading | No | What holds the person says that it is loading |
+| Error | No | It holds no value that can be wrong |
+| Disabled | No | It does nothing that could be unavailable |
+| Read only | No | It holds no value that could be changed |
+
+The mockup has no name that is longer than its space: how such a name wraps is not compared.
+
 ## One implementation of each component
 
 The test `no_component_is_built_outside_the_library`, in `crates/dusk/src/second_component.rs`,
@@ -605,6 +682,7 @@ To add a later component:
    ```
 
 3. Run the command above. It also fails for a file in `components/` that has no entry.
+4. Add its row to [the table of the mockup elements](#the-components-and-the-mockup).
 
 ## The gallery
 

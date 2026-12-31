@@ -151,6 +151,16 @@ const COMPONENTS: &[Component] = &[
         elements: &["dialog"],
         text: &[r#"class="side-panel""#],
     },
+    Component {
+        module: "progress_bar",
+        elements: &["progress"],
+        text: &[r#"role="progressbar""#, r#"class="progress""#],
+    },
+    Component {
+        module: "person",
+        elements: &[],
+        text: &[r#"class="person""#, r#"class="person-mark""#],
+    },
 ];
 
 /// Client files that can hold markup.

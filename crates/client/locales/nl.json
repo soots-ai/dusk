@@ -309,5 +309,21 @@
   "gallery.notice.title": "Onderhoud vanavond",
   "gallery.notice.text": "Het portaal is gesloten vanaf 22:00.",
   "gallery.old-supplier.title": "Oude leverancier",
-  "gallery.old-supplier.text": "Niet meer in gebruik"
+  "gallery.old-supplier.text": "Niet meer in gebruik",
+  "gallery.progress-bar": "Voortgangsbalk",
+  "gallery.nothing-done": "Nog niets gedaan",
+  "gallery.partly-done": "Deels gedaan",
+  "gallery.all-done": "Alles gedaan",
+  "gallery.supplier-checks": "Leverancierscontroles",
+  "gallery.contract-reviews": "Contractbeoordelingen",
+  "gallery.risk-treatment": "Risicobehandeling",
+  "gallery.old-checks": "Oude controles",
+  "gallery.person": "Persoon",
+  "gallery.short-name": "Korte naam",
+  "gallery.long-name": "Lange naam",
+  "gallery.person.maximiliana": "Maximiliana van den Heuvel-Achterberg",
+  "gallery.person.pieter": "Pieter Smit",
+  "gallery.initials.ana": "AD",
+  "gallery.initials.maximiliana": "MH",
+  "gallery.initials.pieter": "PS"
 }

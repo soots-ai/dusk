@@ -23,6 +23,10 @@ pub mod nav_link;
 #[cfg(any(feature = "gallery", test))]
 pub mod page_header;
 #[cfg(any(feature = "gallery", test))]
+pub mod person;
+#[cfg(any(feature = "gallery", test))]
+pub mod progress_bar;
+#[cfg(any(feature = "gallery", test))]
 pub mod searchable_select;
 #[cfg(any(feature = "gallery", test))]
 pub mod select;

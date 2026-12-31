@@ -47,6 +47,10 @@
   --color-scrim: rgb(9 9 11 / 0.28);
   --color-panel-shadow: rgb(0 0 0 / 0.12);
 
+  /* The round mark with a person's initials. */
+  --color-avatar: #e4e4e7;
+  --color-avatar-text: #3f3f46;
+
   /* Behind the logo, in both sets. */
   --color-logo-tile: #1a1033;
 
@@ -137,6 +141,9 @@
   /* The small button: its height and the room at its sides. */
   --height-button-small: 28px;
   --space-button-small: 9px;
+  /* The height of a progress bar, and the size of a person's mark. */
+  --height-progress: 8px;
+  --size-avatar: 26px;
 }
 
 /* The dark set. The client marks the root element when it applies. */
@@ -181,4 +188,6 @@
   --color-toast: #c51b61;
   --color-toast-text: #ffffff;
   --color-shadow: rgb(0 0 0 / 0.2);
+  --color-avatar: #332a40;
+  --color-avatar-text: #ece6f5;
 }
