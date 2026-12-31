@@ -27,14 +27,16 @@ gallery.
 
 ## The components and the mockup
 
-The element of the approved mockup that each component stands for, as a selector.
+The element of the approved mockup that each component stands for, as a selector, or `none` and
+the reason. A test fails for a file in `components/` without a row:
+`cargo test --package dusk second_component`.
 
 | File in `components/` | Mockup element | Note |
 |---|---|---|
-| `badge.rs` | `.badge` | |
-| `banner.rs` | `.alert` | |
+| `badge.rs` | `.badge` | The kinds are `.badge.sec`, `.ok`, `.wa`, `.ba`, `.in` and `.out` |
+| `banner.rs` | `.alert` | The kinds are `.alert.ok`, `.wa` and `.in`. The mockup has no banner of kind error and no close button in a message |
 | `button.rs` | `.btn.p`, `.btn`, `.btn.g`, `.btn.sm` | The kinds filled, outlined and quiet, and the small size |
-| `card.rs` | `.card` | |
+| `card.rs` | `.card` | With its head `.ch`, title `h3`, description `.ch p` and body `.cb`. The action is a `.btn` in the head |
 | `checkbox.rs` | `.ck2` | |
 | `date_field.rs` | `input.in` | The one of `type="date"` |
 | `dialog.rs` | `.modal` | With its head `.dh`, body `.db` and footer `.df`, on the dimmed layer `.scrim` |
@@ -49,11 +51,11 @@ The element of the approved mockup that each component stands for, as a selector
 | `searchable_select.rs` | `input.in` | Its field only. The mockup has no field that opens a list of options, narrows it by typing and picks one |
 | `select.rs` | `select.in` | |
 | `side_panel.rs` | `.drawer` | With `.dh`, `.db`, `.df` and `.scrim` as the dialog. The back trail is `.dback` |
-| `table.rs` | `.tw`, `.thsort`, `input.in` | `.thsort` is the button of a sortable heading, `input.in` the search field |
+| `table.rs` | `.tw`, `.thsort`, `input.in` | With its `table`, `th` and `td`. `.thsort` is the button of a sortable heading, `input.in` the search field |
 | `tabs.rs` | `.utabs` | A tab is its `button`, the selected one `.on`, and a count `.n` |
 | `text_area.rs` | `textarea.in` | |
 | `text_field.rs` | `.field`, `input.in` | The label with its field, and the field |
-| `toast.rs` | `.toast` | |
+| `toast.rs` | `.toast` | The mockup has no red toast and no close button in a message |
 
 ## Button
 
@@ -128,25 +130,30 @@ The mockup's entry can also show a count, `.ni .cnt`, which the component does n
 | Input | Meaning |
 |---|---|
 | `title` | The visible title, which is also the accessible name |
+| `description` | Optional. More about the card, below the title |
+| `action` | Optional. What can be done with the card, at the right of its head: usually a [button](#button) |
 | content | What stands between the tags |
 | `loading` | Optional. A text while the content is on its way |
 | `error` | Optional. A text when the content could not be had |
 | `empty` | Optional. A text when there is nothing to show |
 | `hidden` | Optional. Not rendered at all |
 
-The role is `region`, as it is a `section` element with a name.
+The role is `region`, as it is a `section` element with a name. The name is the title alone.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|
-| Loading | Yes | The title and the loading text, with `aria-busy="true"` |
-| Error | Yes | The title and the error text |
-| Empty | Yes | The title and the empty text |
+| Loading | Yes | The head and the loading text, with `aria-busy="true"` |
+| Error | Yes | The head and the error text |
+| Empty | Yes | The head and the empty text |
 | Disabled | No | A card does nothing that could be unavailable. A control inside it has its own state |
 | Read only | No | A card holds no value that could be changed |
 
 When more than one of `loading`, `error` and `empty` has a text, the first in this order is shown.
-The card itself takes no keyboard focus. A [table](#table) that is the only content reaches the
-card's edges.
+The head is the title, the description and the action, and it stays in every state. The card
+itself takes no keyboard focus; its action does. A [table](#table) that is the only content
+reaches the card's edges.
+
+The mockup has no loading, error or empty text in a card: these are not compared.
 
 ## Badge
 
@@ -155,7 +162,7 @@ card's edges.
 | Input | Meaning |
 |---|---|
 | `text` | The visible text, which is also the accessible name. It says the status |
-| `kind` | Optional. `BadgeKind::Neutral` (the default), `Good`, `Warning` or `Bad`: the colours |
+| `kind` | Optional. `BadgeKind::Neutral` (the default), `Good`, `Warning`, `Bad` or `Info`: the colours. `Outlined` has a border and no background |
 | `hidden` | Optional. Not rendered at all |
 
 The role is `note`. It is not a live region: a screen announces a change of status where needed.
@@ -193,8 +200,7 @@ The role is `table`, and each heading is a `columnheader`. A table wider than it
 within itself. The element that scrolls has the table's name and takes the focus with Tab; the
 arrow keys then scroll it.
 
-A table with neither `sortable` nor `search` is a plain table: no button and no field. A table
-with either has headings in the smaller size.
+A table with neither `sortable` nor `search` is a plain table: no button and no field.
 
 **Sorting.** The heading of a column in `sortable` is a button with a mark that assistive software
 does not read: `↕`, `↑` when the rows ascend by that column and `↓` when they descend. The
@@ -495,11 +501,16 @@ button. They are no actions, and the component has none of them.
 | `kind` | Optional. `MessageKind::Info` (the default), `Success`, `Warning` or `Error`: the colours and the role |
 | `close_label` | The text of the close button, which is also its accessible name |
 | `on_close` | Runs when the person closes it. The caller then hides or removes it |
+| `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text in the colour of the kind and hidden from assistive software |
 | `hidden` | Optional. Not rendered at all |
 
 The role is `alert` for an error and `status` for the other kinds. The colours only repeat the
 kind, so the text has to say what happened. The close button is a small outlined [button](#button). Where there
-is no room for it beside the text, it moves below.
+is no room for it beside the text, it moves below. The icon, the text and the button stand at
+the top.
+
+The mockup has no banner of kind error and no close button in a banner: of these, only the sizes
+of `.alert` and `.btn.sm` are taken.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|
@@ -515,7 +526,10 @@ is no room for it beside the text, it moves below.
 `crates/client/style.css`. It stands in a `components::toast::ToastStack`, which keeps toasts at
 the lower edge of the window, one over the other. A screen has one stack.
 
-The inputs, the roles and the close button are those of the [banner](#banner).
+The inputs, the roles and the close button are those of the [banner](#banner), without the icon.
+
+The mockup has no red toast and no close button in a toast: of these, only the sizes of `.toast`
+and `.btn.sm` are taken. With its button, a toast is higher than the mockup's.
 
 A toast does not take the focus when it appears. It has no timer: it stays until the person closes
 it or the caller removes it. It is reached with Tab where the stack stands in the page.

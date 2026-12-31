@@ -31,6 +31,10 @@ pub enum Icon {
     ArrowLeft,
     #[cfg(any(feature = "gallery", test))]
     CircleQuestionMark,
+    #[cfg(any(feature = "gallery", test))]
+    Info,
+    #[cfg(feature = "gallery")]
+    TriangleAlert,
 }
 
 impl Icon {
@@ -91,6 +95,14 @@ impl Icon {
             Self::CircleQuestionMark => &[
                 Circle("10"),
                 Path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"),
+                Path("M12 17h.01"),
+            ],
+            #[cfg(any(feature = "gallery", test))]
+            Self::Info => &[Circle("10"), Path("M12 16v-4"), Path("M12 8h.01")],
+            #[cfg(feature = "gallery")]
+            Self::TriangleAlert => &[
+                Path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"),
+                Path("M12 9v4"),
                 Path("M12 17h.01"),
             ],
             Self::FileText => &[

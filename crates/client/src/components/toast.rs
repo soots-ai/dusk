@@ -29,7 +29,7 @@ pub fn Toast(
     #[prop(into, optional)]
     hidden: Signal<bool>,
 ) -> impl IntoView {
-    message("toast", text, kind, close_label, on_close, hidden)
+    message("toast", None, text, kind, close_label, on_close, hidden)
 }
 
 #[cfg(test)]

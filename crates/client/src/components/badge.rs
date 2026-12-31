@@ -10,16 +10,20 @@ pub enum BadgeKind {
     Good,
     Warning,
     Bad,
+    Info,
+    /// Without a background: a border only.
+    Outlined,
 }
 
 impl BadgeKind {
     /// Its name in the markup, which the styles follow.
     fn name(self) -> &'static str {
         match self {
-            Self::Neutral => "neutral",
+            Self::Neutral | Self::Outlined => "neutral",
             Self::Good => "good",
             Self::Warning => "warning",
             Self::Bad => "bad",
+            Self::Info => "info",
         }
     }
 }
@@ -43,6 +47,7 @@ pub fn Badge(
                 <span
                     class="badge"
                     data-kind=move || kind.get().name()
+                    data-outlined=move || matches!(kind.get(), BadgeKind::Outlined).then_some("true")
                     role="note"
                     aria-label=move || name.get()
                 >
@@ -80,6 +85,7 @@ mod tests {
             (BadgeKind::Good, "good"),
             (BadgeKind::Warning, "warning"),
             (BadgeKind::Bad, "bad"),
+            (BadgeKind::Info, "info"),
         ] {
             let html = render(kind, false);
             let (tag, text) = parts(&html);
@@ -88,6 +94,16 @@ mod tests {
             assert!(tag.contains(r#"aria-label="Paid""#), "{tag}");
             assert!(tag.contains(&format!(r#"data-kind="{name}""#)), "{tag}");
         }
+    }
+
+    #[test]
+    fn outlined_badge_alone_is_marked_as_outlined() {
+        let html = render(BadgeKind::Outlined, false);
+        let (tag, text) = parts(&html);
+        assert_eq!(text, "Paid");
+        assert!(tag.contains(r#"data-outlined="true""#), "{tag}");
+        let neutral = render(BadgeKind::Neutral, false);
+        assert!(!neutral.contains("data-outlined"), "{neutral}");
     }
 
     #[test]

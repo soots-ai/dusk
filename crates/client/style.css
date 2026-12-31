@@ -215,10 +215,38 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.card-title {
+/* The title and its description at the left, the action at the right. */
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-cell);
   padding: var(--space-card-top) var(--space-lg) 0;
+}
+
+.card-heading {
+  min-width: 0;
+}
+
+.card-title {
   font-size: var(--font-size-lg);
   font-weight: 600;
+}
+
+.card-description {
+  margin-top: var(--space-title);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+/* A long name on the action wraps and leaves the title room. */
+.card-action {
+  flex: none;
+  max-width: 50%;
+}
+
+.card-action .button {
+  max-width: 100%;
 }
 
 .card-body {
@@ -233,8 +261,10 @@ h2 {
 
 /* The badge component. */
 .badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   padding: var(--space-hair) var(--space-sm);
+  border: var(--width-border) solid transparent;
   border-radius: var(--radius-full);
   font-size: var(--font-size-xs);
   font-weight: 500;
@@ -259,6 +289,16 @@ h2 {
   background: var(--color-badge-bad);
 }
 
+.badge[data-kind="info"] {
+  color: var(--color-badge-info-text);
+  background: var(--color-badge-info);
+}
+
+.badge[data-outlined] {
+  border-color: var(--color-border);
+  background: transparent;
+}
+
 /* In a table cell a long status wraps instead of widening the table. */
 .table td .badge {
   border-radius: var(--radius-cell-badge);
@@ -275,7 +315,7 @@ h2 {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
   /* Also inside a card, words are not split: a narrow table scrolls. */
   overflow-wrap: normal;
 }
@@ -300,11 +340,6 @@ h2 {
 
 .table tbody tr:last-child td {
   border-bottom: none;
-}
-
-/* A table that sorts or searches has the smaller headings. */
-.table[data-controls] th {
-  font-size: var(--font-size-sm);
 }
 
 /* The button of a sortable heading, with its mark. */
@@ -362,9 +397,15 @@ th[aria-sort] .thsort {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-field);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.field-label,
+.field-message,
+.file-box {
+  font-size: var(--font-size-sm);
 }
 
 .field-label {
@@ -386,6 +427,7 @@ th[aria-sort] .thsort {
   border: var(--width-border) solid var(--color-border);
   border-radius: var(--radius-input);
   font: inherit;
+  font-size: var(--font-size-sm);
   color: var(--color-text);
   background: var(--color-card);
 }
@@ -492,6 +534,10 @@ textarea.field-input {
   height: var(--size-checkbox);
   border: var(--width-border) solid var(--color-control-border);
   border-radius: var(--radius-checkbox);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-action-text);
   background: var(--color-card);
   cursor: pointer;
 }
@@ -518,6 +564,8 @@ textarea.field-input {
 .checkbox-tick {
   width: var(--size-tick);
   height: var(--size-tick);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
   color: var(--color-action-text);
   visibility: hidden;
   pointer-events: none;
@@ -590,22 +638,44 @@ textarea.field-input {
 .toast {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: var(--space-cell);
   border: var(--width-border) solid transparent;
-  font-size: var(--font-size-md);
   overflow-wrap: anywhere;
 }
 
 .banner {
+  align-items: flex-start;
   padding: var(--space-md) var(--space-card-top);
   border-radius: var(--radius-banner);
+  font-size: var(--font-size-sm);
 }
 
-/* Where the text would get less than this, the close button moves below it. */
+/* The icon and the text. Where they would get less than this, the close button moves below. */
 .banner p {
+  display: flex;
   flex: 1 1 var(--width-message-text);
+  align-items: flex-start;
+  gap: var(--space-cell);
+  min-width: 0;
+}
+
+.banner-icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.banner[data-kind="success"] .banner-icon {
+  color: var(--color-success);
+}
+
+.banner[data-kind="warning"] .banner-icon {
+  color: var(--color-warning);
+}
+
+.banner[data-kind="info"] .banner-icon {
+  color: var(--color-info);
 }
 
 .banner[data-kind="error"] {
@@ -643,9 +713,11 @@ textarea.field-input {
 }
 
 .toast {
+  align-items: center;
   max-width: 100%;
   padding: var(--space-cell) var(--space-lg);
   border-radius: var(--radius-input);
+  font-size: var(--font-size-md);
   color: var(--color-toast-text);
   background: var(--color-toast);
   box-shadow: var(--shadow-toast);
@@ -750,6 +822,12 @@ textarea.field-input {
 
 .dialog-body:not(:has(*)) {
   display: none;
+}
+
+/* A field at the end of a body keeps the room below it. */
+.dialog-body > .field:last-child,
+.side-panel-body > .field:last-child {
+  margin-bottom: var(--space-md);
 }
 
 .dialog-error {
