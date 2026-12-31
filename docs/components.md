@@ -427,7 +427,8 @@ dimmed and cannot be reached or scrolled. A click on it does not close the dialo
 
 | Key | What it does |
 |---|---|
-| Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first |
+| Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first. A body that scrolls and has no control is a stop of its own |
+| Arrow keys, Page Up, Page Down, Home, End | With the focus in a body that scrolls, scroll it |
 | Escape | Cancels, also while loading |
 | Enter in a field | Confirms |
 | Enter or Space on a button | Cancels or confirms |
@@ -474,7 +475,8 @@ body then starts at its top again.
 
 | Key | What it does |
 |---|---|
-| Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first |
+| Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first. A body that scrolls and has no control is a stop of its own |
+| Arrow keys, Page Up, Page Down, Home, End | With the focus in a body that scrolls, scroll it |
 | Escape | Closes. With an open list or a dialog inside the panel, only that closes |
 | Enter or Space on the close or back button | Closes, or goes one step back |
 

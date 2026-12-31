@@ -271,7 +271,7 @@ fn OpenPanel(
                 />
             </div>
             {trail(back, on_back)}
-            <div class="side-panel-body" node_ref=body>
+            <div class="side-panel-body" data-scrolls="true" node_ref=body>
                 {content()}
             </div>
             {footer.map(|footer| view! { <div class="side-panel-foot">{footer.run()}</div> })}

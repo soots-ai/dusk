@@ -186,7 +186,7 @@ fn OpenDialog(
                         {move || text.get()}
                     </p>
                 </div>
-                <div class="dialog-body">
+                <div class="dialog-body" data-scrolls="true">
                     {content.map(|content| content())}
                     {move || {
                         error

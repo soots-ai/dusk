@@ -93,9 +93,9 @@ fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
 #[cfg(any(feature = "gallery", test))]
 use leptos::prelude::*;
 #[cfg(any(feature = "gallery", test))]
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 #[cfg(any(feature = "gallery", test))]
-use web_sys::{Element, HtmlElement};
+use web_sys::{Element, HtmlElement, NodeList};
 
 /// Whether a key is the repeat of an Enter that is held down. It must do nothing: the press that
 /// opened a dialog or a panel would otherwise press its first control. In a textarea it still adds
@@ -139,22 +139,43 @@ fn focused() -> Option<Element> {
     document().active_element()
 }
 
-/// The controls that Tab reaches in `within`, in their order.
+/// The controls that Tab reaches in `within`, in their order. A body that scrolls, marked
+/// `data-scrolls`, is one of them while it overflows and has no control to scroll it from.
 #[cfg(any(feature = "gallery", test))]
 fn controls(within: &Element) -> Vec<HtmlElement> {
-    let Ok(found) =
-        within.query_selector_all("a[href], button, input, select, textarea, summary, [tabindex]")
-    else {
-        return Vec::new();
-    };
-    (0..found.length())
-        .filter_map(|at| found.item(at)?.dyn_into::<HtmlElement>().ok())
+    for body in elements(within.query_selector_all("[data-scrolls]")) {
+        let overflows = body.scroll_height() > body.client_height()
+            || body.scroll_width() > body.client_width();
+        let stop = overflows && tab_stops(&body).is_empty();
+        body.set_tab_index(if stop { 0 } else { -1 });
+    }
+    tab_stops(within)
+}
+
+/// The elements in `within` that are in the Tab order by themselves or by their `tabindex`.
+#[cfg(any(feature = "gallery", test))]
+fn tab_stops(within: &Element) -> Vec<HtmlElement> {
+    let found =
+        within.query_selector_all("a[href], button, input, select, textarea, summary, [tabindex]");
+    elements(found)
+        .into_iter()
         .filter(|control| {
             control.tab_index() >= 0
                 && !control.matches(":disabled").unwrap_or(false)
                 // Not rendered, for example inside something hidden.
                 && (control.offset_width() > 0 || control.offset_height() > 0)
         })
+        .collect()
+}
+
+/// The elements that a lookup in the page found, in their order.
+#[cfg(any(feature = "gallery", test))]
+fn elements(found: Result<NodeList, JsValue>) -> Vec<HtmlElement> {
+    let Ok(found) = found else {
+        return Vec::new();
+    };
+    (0..found.length())
+        .filter_map(|at| found.item(at)?.dyn_into::<HtmlElement>().ok())
         .collect()
 }
 

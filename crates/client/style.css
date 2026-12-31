@@ -831,6 +831,13 @@ textarea.field-input {
   border-top: var(--width-border) solid var(--color-border);
 }
 
+/* A body that scrolls and has no control is a Tab stop: its mark stays inside it, where the
+   edge of the dialog does not cut it off. */
+.side-panel-body:focus-visible,
+.dialog-body:focus-visible {
+  outline-offset: calc(-1 * var(--width-focus));
+}
+
 /* The page header component. */
 .page-header {
   display: flex;
