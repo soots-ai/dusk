@@ -44,7 +44,7 @@ The element of the approved mockup that each component stands for, as a selector
 | `page_header.rs` | `.ph` | |
 | `person.rs` | `.who` | The mark is `.av` |
 | `progress_bar.rs` | `.prog` | The filled part is its `i` |
-| `searchable_select.rs` | none | The mockup has no list that is searched by typing. Its field is compared with `input.in` |
+| `searchable_select.rs` | none | The mockup has no field that opens a list of options, narrows it by typing and picks one. Its field is compared with `input.in` |
 | `select.rs` | `select.in` | |
 | `side_panel.rs` | `.drawer` | |
 | `table.rs` | `.tw` | |
