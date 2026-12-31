@@ -107,6 +107,14 @@ pub fn port_from_environment() -> Result<u16, String> {
     port("DUSK_PORT", &value.unwrap_or_default())
 }
 
+/// Where the image keeps its data, when the environment says so. The password of its database
+/// can be there.
+pub fn data_dir_from_environment() -> Option<PathBuf> {
+    environment("DUSK_DATA_DIR")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
 /// The other setting that a server with arguments reads. There it may be left out.
 pub fn default_language_from_environment() -> Result<Option<&'static str>, String> {
     environment("DUSK_DEFAULT_LANGUAGE")

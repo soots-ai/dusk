@@ -8,6 +8,7 @@ mod config;
 #[cfg(test)]
 mod language_files;
 mod logging;
+mod migrations;
 mod proxy;
 #[cfg(test)]
 mod raw_colour;
@@ -93,7 +94,7 @@ fn address_and_port(value: &str) -> Result<Authority, String> {
 async fn main() {
     let args = Args::parse();
     let database = match args.database.as_deref() {
-        None => Database::bundled(),
+        None => Database::bundled(config::data_dir_from_environment()),
         // The message does not repeat the value: it can hold a password.
         Some(url) => Database::from_url(url).unwrap_or_else(|| {
             refuse("--database must be an address such as postgres://user:password@host:5432/name")
@@ -158,7 +159,7 @@ async fn serve(
     database: Database,
     default_language: Option<&str>,
 ) -> anyhow::Result<()> {
-    let check = Arc::new(Check::new(database, identity_provider.clone()));
+    let check = Arc::new(Check::new(database.clone(), identity_provider.clone()));
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
     let app = Router::new()
         .route("/auth/v1", any(proxy::forward))
@@ -176,6 +177,8 @@ async fn serve(
         .await
         .with_context(|| format!("cannot listen on {listen}"))?;
     tracing::info!("listening on {listen}");
+    // The pages are served while the database is not there yet.
+    tokio::spawn(migrations::run(database));
     axum::serve(listener, app).await?;
     Ok(())
 }

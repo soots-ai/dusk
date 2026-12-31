@@ -1,4 +1,5 @@
-//! Builds the web client for the browser, for the server to embed.
+//! Builds the web client for the browser, for the server to embed. The database migrations are
+//! embedded too.
 
 use std::{
     env, fs,
@@ -15,7 +16,13 @@ fn main() {
 }
 
 fn build_client() -> Result<(), String> {
-    for path in ["../client", "../../Cargo.toml", "../../Cargo.lock"] {
+    // A new migration file is only embedded when the crate is compiled again.
+    for path in [
+        "migrations",
+        "../client",
+        "../../Cargo.toml",
+        "../../Cargo.lock",
+    ] {
         println!("cargo::rerun-if-changed={path}");
     }
     let out = PathBuf::from(variable("OUT_DIR")?);

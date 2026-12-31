@@ -44,10 +44,28 @@ new_secret() {
   rauthy generate-secrets 2>&5 | sed -n "s/^secret_api = '\(.*\)'$/\1/p"
 }
 
+# PostgreSQL is reached over its Unix socket only, as in the image. A machine without a folder
+# for that socket gets loopback TCP, where a sign in needs a password.
+loopback=
+if [ ! -w /var/run/postgresql ]; then
+  loopback=yes
+fi
+
 # Both first start steps write beside the target and rename, so an interrupted one starts over.
 if [ ! -d "$pgdata" ]; then
   rm -rf "$pgdata.new"
-  initdb -D "$pgdata.new" --username=postgres --encoding=UTF8 --auth-local=peer --auth-host=scram-sha-256 --no-instructions >&4 2>&1
+  pwfile=()
+  if [ -n "$loopback" ]; then
+    database_password="$(new_secret)"
+    if [ -z "$database_password" ]; then
+      echo "could not create the database's password" >&2
+      exit 1
+    fi
+    # The server reads it from here. It is in no argument and no log.
+    printf '%s\n' "$database_password" > "$1/postgres-password"
+    pwfile=(--pwfile="$1/postgres-password")
+  fi
+  initdb -D "$pgdata.new" --username=postgres --encoding=UTF8 --auth-local=peer --auth-host=scram-sha-256 "${pwfile[@]}" --no-instructions >&4 2>&1
   mv "$pgdata.new" "$pgdata"
 fi
 
@@ -87,12 +105,10 @@ esac
 postgres_options=(-c logging_collector=off -c log_destination=stderr
   -c "log_min_messages=$postgres_level" -c log_statement=none
   -c log_min_error_statement=panic -c log_error_verbosity=terse)
-# PostgreSQL is reached over its Unix socket only, as in the image. A machine without a folder
-# for that socket gets loopback TCP, where no role has a password to sign in with.
-if [ -w /var/run/postgresql ]; then
-  postgres_options+=(-c listen_addresses=)
-else
+if [ -n "$loopback" ]; then
   postgres_options+=(-c listen_addresses=127.0.0.1 -c unix_socket_directories=)
+else
+  postgres_options+=(-c listen_addresses=)
 fi
 postgres -D "$pgdata" "${postgres_options[@]}" >&4 2>&1 &
 postgres_pid=$!
@@ -115,7 +131,7 @@ postgres_pid=$!
 rauthy_pid=$!
 
 # Its log lines are on standard output already; only a panic or the like comes through standard error.
-DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 &
+DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 &
 dusk_pid=$!
 
 # A signal sent just after a service started can be lost, so it is repeated until all have exited.

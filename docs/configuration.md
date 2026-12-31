@@ -19,6 +19,8 @@ setup page. An empty value counts as not set.
 | `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. See [Languages](languages.md). |
 | `DUSK_LOG_LEVEL` | no | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`. See [Logs](#logs). |
 
+The server brings the bundled database up to date at every start: see [Migrations](migrations.md).
+
 No other variable changes a setting: PostgreSQL, the identity provider and the server get only
 `PATH`, `HOME` and `LANG` from the environment.
 
