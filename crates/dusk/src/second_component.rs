@@ -146,6 +146,11 @@ const COMPONENTS: &[Component] = &[
         elements: &[],
         text: &[r#"type="file""#, r#"class="file-input""#],
     },
+    Component {
+        module: "side_panel",
+        elements: &["dialog"],
+        text: &[r#"class="side-panel""#],
+    },
 ];
 
 /// Client files that can hold markup.

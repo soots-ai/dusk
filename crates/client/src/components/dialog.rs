@@ -9,9 +9,9 @@ use leptos::{
     text_prop::TextProp,
 };
 use wasm_bindgen::JsCast;
-use web_sys::{Element, HtmlDialogElement, HtmlElement};
+use web_sys::{HtmlDialogElement, HtmlElement};
 
-use super::button::Button;
+use super::{button::Button, controls, focused, held_enter, tab_key, Left};
 
 /// A dialog that asks the person to confirm. The page behind it cannot be reached while it is open.
 #[component]
@@ -186,7 +186,7 @@ fn OpenDialog(
                         {move || text.get()}
                     </p>
                 </div>
-                <div class="dialog-body">
+                <div class="dialog-body" data-scrolls="true">
                     {content.map(|content| content())}
                     {move || {
                         error
@@ -217,23 +217,6 @@ fn confirm(loading: Signal<bool>, on_confirm: Callback<()>) {
     }
 }
 
-/// Whether a key is the repeat of an Enter that is held down. It must do nothing: the press that
-/// opened the dialog would otherwise confirm it. In a textarea it still adds lines.
-fn held_enter(key: &str, repeat: bool, in_textarea: bool) -> bool {
-    key == "Enter" && repeat && !in_textarea
-}
-
-/// What a key press leaves to do.
-#[derive(Debug, PartialEq)]
-enum Left {
-    /// The browser does what it always does.
-    ToBrowser,
-    /// The dialog has dealt with the key.
-    Nothing,
-    /// The control at this place takes the focus.
-    Focus(usize),
-}
-
 /// Handles a key: Escape cancels, and Tab goes round within the `count` controls of the dialog.
 /// `at` is the place of the focused control, if one of them has the focus.
 fn key_down(
@@ -243,45 +226,11 @@ fn key_down(
     count: usize,
     on_cancel: Callback<()>,
 ) -> Left {
-    match key {
-        "Escape" => {
-            on_cancel.run(());
-            Left::Nothing
-        }
-        "Tab" if count > 0 => {
-            let last = count - 1;
-            match (at, shift) {
-                (None, false) => Left::Focus(0),
-                (None, true) => Left::Focus(last),
-                (Some(at), false) if at == last => Left::Focus(0),
-                (Some(0), true) => Left::Focus(last),
-                _ => Left::ToBrowser,
-            }
-        }
-        _ => Left::ToBrowser,
+    if key == "Escape" {
+        on_cancel.run(());
+        return Left::Nothing;
     }
-}
-
-fn focused() -> Option<Element> {
-    document().active_element()
-}
-
-/// The controls that Tab reaches in the dialog, in their order.
-fn controls(dialog: &Element) -> Vec<HtmlElement> {
-    let Ok(found) =
-        dialog.query_selector_all("a[href], button, input, select, textarea, summary, [tabindex]")
-    else {
-        return Vec::new();
-    };
-    (0..found.length())
-        .filter_map(|at| found.item(at)?.dyn_into::<HtmlElement>().ok())
-        .filter(|control| {
-            control.tab_index() >= 0
-                && !control.matches(":disabled").unwrap_or(false)
-                // Not rendered, for example inside something hidden.
-                && (control.offset_width() > 0 || control.offset_height() > 0)
-        })
-        .collect()
+    tab_key(key, shift, at, count)
 }
 
 #[cfg(test)]

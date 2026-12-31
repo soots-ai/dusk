@@ -2,6 +2,8 @@
 
 use leptos::{prelude::*, text_prop::TextProp};
 
+use crate::icons::Icon;
+
 /// A button that runs `on_press` when it is clicked, or pressed with Enter or Space.
 #[component]
 pub fn Button(
@@ -16,23 +18,36 @@ pub fn Button(
     /// Submits the form it stands in, which then does what was asked.
     #[prop(optional)]
     submit: bool,
+    /// A picture before the text, hidden from assistive software.
+    #[prop(optional)]
+    icon: Option<Icon>,
+    /// Only the picture is shown. The label is then the accessible name.
+    #[prop(optional)]
+    icon_only: bool,
+    /// The small button without a background, for what stands beside the content.
+    #[prop(optional)]
+    quiet: bool,
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
 ) -> impl IntoView {
     move || {
         let label = label.clone();
+        let name = label.clone();
         (!hidden.get()).then(|| {
             view! {
                 <button
                     type=if submit { "submit" } else { "button" }
                     class="button"
+                    data-quiet=quiet.then_some("true")
+                    aria-label=icon_only.then_some(move || name.get())
                     disabled=move || disabled.get()
                     aria-disabled=move || loading.get().then_some("true")
                     aria-busy=move || loading.get().then_some("true")
                     on:click=move |_| press(loading, disabled, on_press)
                 >
-                    {move || label.get()}
+                    {icon.map(|icon| icon.draw("button-icon"))}
+                    {(!icon_only).then_some(move || label.get())}
                 </button>
             }
         })
