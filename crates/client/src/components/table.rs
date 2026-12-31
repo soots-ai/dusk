@@ -1,11 +1,82 @@
-//! A plain table: column headings and rows. Its states are described in `docs/components.md`.
+//! A table: column headings and rows, which can be sorted and searched when the caller asks. Its
+//! states are described in `docs/components.md`.
+
+use std::cmp::Ordering;
 
 use leptos::{prelude::*, text_prop::TextProp};
+
+/// What one cell says, for sorting and searching.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    /// Sorts regardless of letter case.
+    Text(String),
+    /// Sorts as a number. The search looks at its plain form, such as `10` or `2.5`.
+    Number(f64),
+}
+
+impl Value {
+    fn contains(&self, lowercase: &str) -> bool {
+        match self {
+            Self::Text(text) => text.to_lowercase().contains(lowercase),
+            Self::Number(number) => number.to_string().contains(lowercase),
+        }
+    }
+
+    /// Numbers go before texts, when a column holds both.
+    fn compare(&self, other: &Self) -> Ordering {
+        match (self, other) {
+            (Self::Number(a), Self::Number(b)) => a.total_cmp(b),
+            (Self::Text(a), Self::Text(b)) => a.to_lowercase().cmp(&b.to_lowercase()),
+            (Self::Number(_), Self::Text(_)) => Ordering::Less,
+            (Self::Text(_), Self::Number(_)) => Ordering::Greater,
+        }
+    }
+}
+
+/// Which way the rows are sorted. A name in lower case is the value of `aria-sort`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Direction {
+    Ascending,
+    Descending,
+}
+
+/// The column the rows are sorted by, and which way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sort {
+    /// The place of the column, from 0.
+    pub column: usize,
+    pub direction: Direction,
+}
+
+/// The texts of the search field of a table.
+#[derive(Clone)]
+pub struct Search {
+    label: TextProp,
+    placeholder: TextProp,
+    no_match: TextProp,
+}
+
+impl Search {
+    /// `label` is the accessible name of the field, `placeholder` what it shows while it is empty
+    /// and `no_match` what the table says when no row matches.
+    pub fn new(
+        label: impl Into<TextProp>,
+        placeholder: impl Into<TextProp>,
+        no_match: impl Into<TextProp>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            placeholder: placeholder.into(),
+            no_match: no_match.into(),
+        }
+    }
+}
 
 /// A table that scrolls within itself when it is wider than the space it has.
 ///
 /// While `loading` or `error` holds a text, and when there are no rows, a text stands in place of
-/// the rows. Loading goes before the error, and the error before `empty_text`.
+/// the rows. Loading goes before the error, the error before `empty_text`, and that before the
+/// text for a search that matches no row.
 #[component]
 pub fn Table(
     /// The accessible name.
@@ -28,12 +99,47 @@ pub fn Table(
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
+    /// The places of the columns, from 0, whose heading sorts.
+    #[prop(optional)]
+    sortable: Vec<usize>,
+    /// A search field above the table.
+    #[prop(optional)]
+    search: Option<Search>,
+    /// What each cell says, for sorting and searching: in the order of `rows`.
+    #[prop(into, optional)]
+    values: Signal<Vec<Vec<Value>>>,
+    /// How the rows are sorted. Given by a caller that wants to set or read it.
+    #[prop(optional)]
+    sorted: RwSignal<Option<Sort>>,
+    /// The text in the search field. Given by a caller that wants to set or read it.
+    #[prop(optional)]
+    query: RwSignal<String>,
 ) -> impl IntoView {
-    let instead = Memo::new(move |_| {
-        loading
+    let searches = search.is_some();
+    // Only a table that asks for sorting or searching differs from a plain one.
+    let asks = searches || !sortable.is_empty();
+    let no_match = search.as_ref().map(|search| search.no_match.clone());
+
+    let columns_that_sort = sortable.clone();
+    // The places of the rows to show, or the text that stands in place of them. One memo: a
+    // body that read two, one made from the other, would miss changes.
+    let content = Memo::new(move |_| {
+        if let Some(text) = loading.get().or_else(|| error.get()) {
+            return Err(text);
+        }
+        let query = if searches { query.get() } else { String::new() };
+        let sort = sorted
             .get()
-            .or_else(|| error.get())
-            .or_else(|| rows.read().is_empty().then(|| empty_text.get().to_string()))
+            .filter(|sort| columns_that_sort.contains(&sort.column));
+        let count = rows.read().len();
+        if count == 0 {
+            return Err(empty_text.get().to_string());
+        }
+        let shown = values.with(|values| shown_rows(count, values, &query, sort));
+        match &no_match {
+            Some(no_match) if shown.is_empty() => Err(no_match.get().to_string()),
+            _ => Ok(shown),
+        }
     });
 
     move || {
@@ -42,10 +148,17 @@ pub fn Table(
         let headings = columns
             .iter()
             .cloned()
-            .map(|heading| view! { <th scope="col">{move || heading.get()}</th> })
+            .enumerate()
+            .map(|(at, heading)| {
+                if sortable.contains(&at) {
+                    sort_heading(at, heading, sorted).into_any()
+                } else {
+                    view! { <th scope="col">{move || heading.get()}</th> }.into_any()
+                }
+            })
             .collect_view();
         (!hidden.get()).then(|| {
-            view! {
+            let table = view! {
                 // Focusable, so that the arrow keys can scroll it.
                 <div
                     class="table-scroll"
@@ -55,6 +168,7 @@ pub fn Table(
                 >
                     <table
                         class="table"
+                        data-controls=asks.then_some("")
                         aria-label=move || table_name.get()
                         aria-busy=move || loading.read().is_some().then_some("true")
                     >
@@ -62,22 +176,133 @@ pub fn Table(
                             <tr>{headings}</tr>
                         </thead>
                         <tbody>
-                            {move || { instead.read().is_none().then(|| body_rows(rows)) }}
+                            {move || content.with(|content| {
+                                content.as_ref().ok().map(|places| body_rows(rows, places))
+                            })}
                         </tbody>
                     </table>
                 </div>
-                {move || instead.get().map(|text| view! { <p class="state">{text}</p> })}
+                {move || {
+                    content.get().err().map(|text| view! { <p class="state">{text}</p> })
+                }}
+            };
+            match search.clone() {
+                // Together, so that the field keeps its distance wherever the table stands.
+                Some(search) => view! {
+                    <div class="table-searched">{search_field(search, query)} {table}</div>
+                }
+                .into_any(),
+                None => table.into_any(),
             }
         })
     }
 }
 
-fn body_rows(rows: Signal<Vec<Vec<ViewFn>>>) -> impl IntoView {
-    rows.get()
-        .into_iter()
+/// The field that narrows the rows to those that contain what is typed in it.
+fn search_field(search: Search, query: RwSignal<String>) -> impl IntoView {
+    let Search {
+        label, placeholder, ..
+    } = search;
+    view! {
+        <input
+            type="search"
+            class="field-input table-search"
+            autocomplete="off"
+            aria-label=move || label.get()
+            placeholder=move || placeholder.get()
+            value=query.get_untracked()
+            prop:value=move || query.get()
+            on:input=move |event| query.set(event_target_value(&event))
+        />
+    }
+}
+
+/// The heading of a column that sorts: a button with a mark that says how.
+fn sort_heading(at: usize, heading: TextProp, sorted: RwSignal<Option<Sort>>) -> impl IntoView {
+    // Whether the rows are sorted by this column, and then whether descending.
+    let direction = move || {
+        sorted
+            .get()
+            .filter(|sort| sort.column == at)
+            .map(|sort| sort.direction)
+    };
+    view! {
+        <th
+            scope="col"
+            aria-sort=move || direction().map(|way| format!("{way:?}").to_ascii_lowercase())
+        >
+            <button
+                type="button"
+                class="thsort"
+                on:click=move |_| sorted.update(|sort| *sort = Some(next_sort(*sort, at)))
+            >
+                {move || heading.get()}
+                <span aria-hidden="true">
+                    {move || match direction() {
+                        None => "↕",
+                        Some(Direction::Ascending) => "↑",
+                        Some(Direction::Descending) => "↓",
+                    }}
+                </span>
+            </button>
+        </th>
+    }
+}
+
+/// The order after the heading of `column` is activated: ascending, or descending when the rows
+/// are already sorted ascending by it.
+fn next_sort(now: Option<Sort>, column: usize) -> Sort {
+    let ascending = Sort {
+        column,
+        direction: Direction::Ascending,
+    };
+    if now == Some(ascending) {
+        Sort {
+            direction: Direction::Descending,
+            ..ascending
+        }
+    } else {
+        ascending
+    }
+}
+
+/// The places of the rows to show, out of `count`: those in which some cell contains `query`, in
+/// the order of `sort`. Rows with equal values keep the caller's order, also when descending.
+fn shown_rows(count: usize, values: &[Vec<Value>], query: &str, sort: Option<Sort>) -> Vec<usize> {
+    let query = query.to_lowercase();
+    let mut places: Vec<usize> = (0..count)
+        .filter(|&at| {
+            query.is_empty()
+                || values
+                    .get(at)
+                    .is_some_and(|row| row.iter().any(|value| value.contains(&query)))
+        })
+        .collect();
+    if let Some(Sort { column, direction }) = sort {
+        let value = |at: usize| values.get(at).and_then(|row| row.get(column));
+        places.sort_by(|&a, &b| {
+            let order = match (value(a), value(b)) {
+                (Some(a), Some(b)) => a.compare(b),
+                (a, b) => a.is_some().cmp(&b.is_some()),
+            };
+            if direction == Direction::Descending {
+                order.reverse()
+            } else {
+                order
+            }
+        });
+    }
+    places
+}
+
+fn body_rows(rows: Signal<Vec<Vec<ViewFn>>>, places: &[usize]) -> impl IntoView {
+    let rows = rows.get();
+    places
+        .iter()
+        .filter_map(|&at| rows.get(at))
         .map(|cells| {
             let cells = cells
-                .into_iter()
+                .iter()
                 .map(|cell| view! { <td>{cell.run()}</td> })
                 .collect_view();
             view! { <tr>{cells}</tr> }
@@ -193,6 +418,206 @@ mod tests {
     fn hidden_table_is_not_rendered() {
         let html = render(two_rows(), None, None, true);
         for absent in ["<div", "<table", "Risks", "Code", "R1"] {
+            assert!(!html.contains(absent), "{html}");
+        }
+    }
+
+    /// Rows of a name, a number of systems and a status, in the caller's order.
+    const SUPPLIERS: [(&str, u8, &str); 5] = [
+        ("Delta", 10, "Approved"),
+        ("beta", 2, "Approved"),
+        ("Cedar", 10, "Hosting review"),
+        ("acme", 9, "On trial"),
+        ("Beta", 100, "On trial"),
+    ];
+    fn sort(column: usize, descending: bool) -> Sort {
+        let direction = if descending {
+            Direction::Descending
+        } else {
+            Direction::Ascending
+        };
+        Sort { column, direction }
+    }
+
+    /// The HTML of a table of [`SUPPLIERS`] in which the first two columns sort and a search
+    /// field stands above, after sorting and typing as given.
+    fn render_suppliers(
+        count: usize,
+        sorted: Option<(usize, bool)>,
+        query: &str,
+        hidden: bool,
+    ) -> String {
+        let owner = Owner::new();
+        owner.with(|| {
+            let suppliers = SUPPLIERS.into_iter().take(count);
+            let rows: Vec<Vec<ViewFn>> = suppliers
+                .clone()
+                .map(|(name, systems, status)| {
+                    [name.to_string(), systems.to_string(), status.to_string()]
+                        .into_iter()
+                        .map(|text| ViewFn::from(move || text.clone()))
+                        .collect()
+                })
+                .collect();
+            let values: Vec<Vec<Value>> = suppliers
+                .map(|(name, systems, status)| {
+                    vec![
+                        Value::Text(name.into()),
+                        Value::Number(systems.into()),
+                        Value::Text(status.into()),
+                    ]
+                })
+                .collect();
+            let sorted = sorted.map(|(column, descending)| sort(column, descending));
+            view! {
+                <Table
+                    name="Suppliers"
+                    columns=vec!["Supplier".into(), "Systems".into(), "Status".into()]
+                    rows=rows
+                    empty_text="No suppliers"
+                    sortable=vec![0, 1]
+                    search=Search::new("Search suppliers", "Search", "Nothing matches")
+                    values=values
+                    sorted=RwSignal::new(sorted)
+                    query=RwSignal::new(query.to_string())
+                    hidden=hidden
+                />
+            }
+            .to_html()
+            .replace("<!>", "")
+        })
+    }
+
+    /// The first cell of each row, in the order shown.
+    fn names(html: &str) -> Vec<&str> {
+        body(html)
+            .split("<tr><td>")
+            .skip(1)
+            .map(|row| row.split_once("</td>").expect("the cell ends").0)
+            .collect()
+    }
+
+    /// The opening tag of each column heading and what stands inside it.
+    fn headings(html: &str) -> Vec<(&str, &str)> {
+        html.split(r#"<th scope="col""#)
+            .skip(1)
+            .map(|rest| {
+                let (tag, rest) = rest.split_once('>').expect("the tag ends");
+                let (inner, _) = rest.split_once("</th>").expect("the heading ends");
+                (tag, inner)
+            })
+            .collect()
+    }
+
+    /// What `sorted` shows: the names, and the mark and `aria-sort` of each heading that sorts.
+    fn assert_sorted(sorted: Option<(usize, bool)>, expected: [&str; 5]) {
+        let html = render_suppliers(5, sorted, "", false);
+        assert_eq!(names(&html), expected, "{sorted:?}");
+        let headings = headings(&html);
+        assert_eq!(headings.len(), 3, "{html}");
+        for (at, (tag, inner)) in headings.iter().take(2).enumerate() {
+            let (mark, aria) = match sorted {
+                Some((column, false)) if column == at => ("↑", Some("ascending")),
+                Some((column, true)) if column == at => ("↓", Some("descending")),
+                _ => ("↕", None),
+            };
+            assert!(inner.starts_with("<button"), "{inner}");
+            assert!(inner.contains(r#"type="button""#), "{inner}");
+            assert!(inner.contains(&format!(">{mark}</span>")), "{inner}");
+            assert!(inner.contains(r#"aria-hidden="true""#), "{inner}");
+            match aria {
+                Some(aria) => assert!(tag.contains(&format!(r#"aria-sort="{aria}""#)), "{tag}"),
+                None => assert!(!tag.contains("aria-sort"), "{tag}"),
+            }
+        }
+        assert_eq!(headings[2].1, "Status");
+        assert!(!headings[2].0.contains("aria-sort"), "{html}");
+    }
+
+    #[test]
+    fn unsorted_table_keeps_the_callers_order() {
+        assert_sorted(None, ["Delta", "beta", "Cedar", "acme", "Beta"]);
+    }
+
+    #[test]
+    fn texts_sort_regardless_of_letter_case() {
+        assert_sorted(Some((0, false)), ["acme", "beta", "Beta", "Cedar", "Delta"]);
+        assert_sorted(Some((0, true)), ["Delta", "Cedar", "beta", "Beta", "acme"]);
+    }
+
+    #[test]
+    fn numbers_sort_as_numbers_and_equal_rows_keep_their_order_both_ways() {
+        assert_sorted(Some((1, false)), ["beta", "acme", "Delta", "Cedar", "Beta"]);
+        assert_sorted(Some((1, true)), ["Beta", "Delta", "Cedar", "acme", "beta"]);
+    }
+
+    #[test]
+    fn a_heading_starts_ascending_then_turns_round() {
+        assert_eq!(next_sort(None, 0), sort(0, false));
+        assert_eq!(next_sort(Some(sort(0, false)), 0), sort(0, true));
+        assert_eq!(next_sort(Some(sort(0, true)), 0), sort(0, false));
+        assert_eq!(next_sort(Some(sort(0, false)), 1), sort(1, false));
+        assert_eq!(next_sort(Some(sort(0, true)), 1), sort(1, false));
+    }
+
+    #[test]
+    fn search_keeps_the_rows_in_which_a_cell_contains_the_text_whatever_the_case() {
+        let found = |query: &str| {
+            let html = render_suppliers(5, None, query, false);
+            names(&html).join(" ")
+        };
+        assert_eq!(found("HOSTING"), "Cedar");
+        assert_eq!(found("del"), "Delta");
+        assert_eq!(found("10"), "Delta Cedar Beta");
+        assert_eq!(found("beta"), "beta Beta");
+    }
+
+    #[test]
+    fn a_search_stays_sorted() {
+        let html = render_suppliers(5, Some((1, true)), "on", false);
+        assert_eq!(names(&html), ["Beta", "acme"]);
+    }
+
+    #[test]
+    fn search_that_matches_no_row_shows_its_own_text() {
+        // The words of two neighbouring cells, never of one.
+        let html = render_suppliers(5, None, "Delta 10", false);
+        assert!(names(&html).is_empty(), "{html}");
+        assert!(html.contains(">Nothing matches</p>"), "{html}");
+        assert!(!html.contains("No suppliers"), "{html}");
+
+        let html = render_suppliers(0, None, "x", false);
+        assert!(html.contains(">No suppliers</p>"), "{html}");
+        assert!(!html.contains("Nothing matches"), "{html}");
+    }
+
+    #[test]
+    fn search_field_is_named_and_holds_what_was_typed() {
+        let html = render_suppliers(5, None, "del", false);
+        let (_, rest) = html.split_once("<input ").expect("a search field");
+        let (tag, _) = rest.split_once('>').expect("the tag ends");
+        for part in [
+            r#"type="search""#,
+            r#"aria-label="Search suppliers""#,
+            r#"placeholder="Search""#,
+            r#"value="del""#,
+        ] {
+            assert!(tag.contains(part), "{tag}");
+        }
+    }
+
+    #[test]
+    fn hidden_table_renders_no_search_field() {
+        let html = render_suppliers(5, None, "", true);
+        for absent in ["<input", "<table", "Suppliers", "Search"] {
+            assert!(!html.contains(absent), "{html}");
+        }
+    }
+
+    #[test]
+    fn table_that_asks_for_neither_has_no_control() {
+        let html = render(two_rows(), None, None, false);
+        for absent in ["<input", "<button", "aria-sort", "data-controls"] {
             assert!(!html.contains(absent), "{html}");
         }
     }

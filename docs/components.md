@@ -48,7 +48,7 @@ The element of the approved mockup that each component stands for, as a selector
 | `searchable_select.rs` | none | The mockup has no field that opens a list of options, narrows it by typing and picks one. Its field is compared with `input.in` |
 | `select.rs` | `select.in` | |
 | `side_panel.rs` | `.drawer` | |
-| `table.rs` | `.tw` | |
+| `table.rs` | `.tw`, `.thsort`, `input.in` | `.thsort` is the button of a sortable heading, `input.in` the search field |
 | `tabs.rs` | `.utabs` | |
 | `text_area.rs` | `textarea.in` | |
 | `text_field.rs` | `input.in` | |
@@ -153,8 +153,8 @@ In a table cell a long text wraps. It takes no keyboard focus, as it does nothin
 
 ## Table
 
-`components::table::Table`, column headings and rows, styled by `.table` and `.table-scroll` in
-`crates/client/style.css`.
+`components::table::Table`, column headings and rows, styled by `.table`, `.table-scroll`,
+`.thsort` and `.table-search` in `crates/client/style.css`.
 
 | Input | Meaning |
 |---|---|
@@ -165,20 +165,47 @@ In a table cell a long text wraps. It takes no keyboard focus, as it does nothin
 | `loading` | Optional. A text while the rows are on their way |
 | `error` | Optional. A text when the rows could not be had |
 | `hidden` | Optional. Not rendered at all |
+| `sortable` | Optional. The places of the columns, from 0, whose heading sorts |
+| `search` | Optional. A search field: `Search::new` takes its accessible name, its placeholder and the text for when no row matches |
+| `values` | Optional. What each cell says, row by row in the order of `rows`: `Value::Text` or `Value::Number`. Give it with `sortable` or `search` |
+| `sorted` | Optional. How the rows are sorted, a `Sort`, for a caller that wants to set or read it |
+| `query` | Optional. The text in the search field, for a caller that wants to set or read it |
 
 The role is `table`, and each heading is a `columnheader`. A table wider than its space scrolls
 within itself. The element that scrolls has the table's name and takes the focus with Tab; the
 arrow keys then scroll it.
 
+A table with neither `sortable` nor `search` is a plain table: no button and no field. A table
+with either has headings in the smaller size.
+
+**Sorting.** The heading of a column in `sortable` is a button with a mark that assistive software
+does not read: `↕`, `↑` when the rows ascend by that column and `↓` when they descend. The
+column heading then has `aria-sort`. Activating it sorts ascending, activating it again turns the
+order round, and another heading starts ascending. Numbers sort as numbers and text regardless of
+letter case. Rows with equal values keep the caller's order, both ways.
+
+**Searching.** The field leaves the rows in which some cell contains the text, regardless of
+letter case. Each cell is looked at on its own, and a number in its plain form, such as `10` or
+`2.5`. The sorting stays while searching. The field stands above the table and takes its width.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | Go to the search field, the element that scrolls, each sortable heading and what the cells hold |
+| Enter, Space on a sortable heading | Sorts. The focus stays on the heading |
+
 | State | Applies | Behaviour, or why not |
 |---|---|---|
-| Empty | Yes | No rows: the headings and the empty text |
+| Empty | Yes | No rows: the headings and the empty text. Rows of which none matches the search: the headings and the search's own text |
 | Loading | Yes | The headings and the loading text, with `aria-busy="true"` |
 | Error | Yes | The headings and the error text |
-| Disabled | No | A plain table does nothing that could be unavailable. A control in a cell has its own state |
-| Read only | No | A plain table only shows values: none can be changed in it |
+| Disabled | No | Sorting and searching only change what is on screen, so they are always possible. A control in a cell has its own state |
+| Read only | No | A table only shows values: none can be changed in it |
 
-Loading goes before the error, and the error before the empty text.
+Loading goes before the error, the error before the empty text, and that before the text of the
+search.
+
+The mockup has no loading, error or empty text in a table, and no text in a table for a search that
+matches nothing: these are not compared with it.
 
 ## Text field
 
