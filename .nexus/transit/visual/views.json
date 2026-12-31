@@ -1,10 +1,1 @@
-{
-  "app": "dusk-mock",
-  "viewports": [[1440, 900], [390, 844]],
-  "boxTolerancePx": 1,
-  "maxPixelFraction": 0,
-  "views": [
-    { "name": "overview", "path": "/", "mockup": "#/overview" },
-    { "name": "risks", "path": "/risks", "mockup": "#/risks" }
-  ]
-}
+{"app":"dusk","args":["--listen","127.0.0.1:{port}","--identity-provider","127.0.0.1:1","--database","postgres://u:p@127.0.0.1:1/d"],"viewports":[[1440,900]],"boxTolerancePx":1,"maxPixelFraction":0,"views":[{"name":"shell","path":"/","mockup":""}]}
