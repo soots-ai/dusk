@@ -68,7 +68,7 @@ pub fn Select(
                             // change its choice is stopped.
                             on:keydown=move |event: KeyboardEvent| {
                                 let shortcut = event.ctrl_key() || event.meta_key();
-                                if readonly.get_untracked() && !shortcut && changes(&event.key()) {
+                                if readonly.get_untracked() && changes(&event.key(), shortcut) {
                                     event.prevent_default();
                                 }
                             }
@@ -123,13 +123,16 @@ fn option_views(options: Vec<String>, value: Option<String>) -> impl IntoView {
     (empty, options)
 }
 
-/// Whether a key can open the list of a select or change its choice.
-fn changes(key: &str) -> bool {
+/// Whether a key can open the list of a select or change its choice. A shortcut is a key with
+/// Ctrl or Meta.
+fn changes(key: &str, shortcut: bool) -> bool {
     match key {
-        "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "PageUp"
+        // These do with any modifier too.
+        " " | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "PageUp"
         | "PageDown" | "Enter" | "F4" => true,
-        // Any character, such as Space or the first letter of an option.
-        _ => key.chars().count() == 1,
+        // Any other character, such as the first letter of an option. A shortcut with one,
+        // such as Ctrl+C, is the browser's.
+        _ => !shortcut && key.chars().count() == 1,
     }
 }
 
@@ -240,11 +243,29 @@ mod tests {
 
     #[test]
     fn select_read_only_stops_the_keys_that_change_it() {
-        for key in ["ArrowDown", "ArrowUp", "Enter", " ", "1", "a", "End", "F4"] {
-            assert!(changes(key), "{key}");
+        let listed = [
+            " ",
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+            "Home",
+            "End",
+            "PageUp",
+            "PageDown",
+            "Enter",
+            "F4",
+        ];
+        for key in listed {
+            assert!(changes(key, false), "{key}");
+            assert!(changes(key, true), "shortcut {key}");
+        }
+        for key in ["1", "a", "c"] {
+            assert!(changes(key, false), "{key}");
+            assert!(!changes(key, true), "shortcut {key}");
         }
         for key in ["Tab", "Escape", "Shift", "F5"] {
-            assert!(!changes(key), "{key}");
+            assert!(!changes(key, false), "{key}");
         }
     }
 
