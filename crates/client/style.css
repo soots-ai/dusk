@@ -996,6 +996,98 @@ textarea.field-input {
   overflow-wrap: anywhere;
 }
 
+/* The drop down menu component. The button's initials are those of the person component. The list
+   lies above the page at the button, below it or, where there is no room, above it. */
+.menu {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  /* Each list finds its own button. */
+  anchor-scope: --menu-button;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  line-height: var(--line-height);
+  letter-spacing: normal;
+  text-align: left;
+  color: var(--color-text);
+}
+
+.menu-button,
+.menu-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-entry);
+  border: none;
+  border-radius: var(--radius-input);
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.menu-button {
+  max-width: 100%;
+  anchor-name: --menu-button;
+}
+
+.menu-button:hover,
+.menu-entry:hover {
+  background: var(--color-nav-highlight);
+}
+
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-button .menu-text {
+  line-height: var(--line-height-tight);
+}
+
+.menu-second {
+  color: var(--color-muted);
+}
+
+.menu-entry .menu-label {
+  font-weight: 500;
+}
+
+.menu-entry .menu-second {
+  font-size: var(--font-size-xs);
+}
+
+.menu-list {
+  position: fixed;
+  position-anchor: --menu-button;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  top: anchor(bottom);
+  left: anchor(left);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-menu-gap);
+  width: max-content;
+  min-width: anchor-size(width);
+  max-width: 100%;
+  max-height: var(--height-list);
+  overflow-y: auto;
+  margin: var(--space-entry) 0;
+  padding: var(--space-entry);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-menu);
+  background: var(--color-card);
+  box-shadow: var(--shadow-menu);
+}
+
+/* In a list that scrolls, the entries keep their height. */
+.menu-entry {
+  flex: none;
+}
+
 /* One example in the development gallery. */
 .example {
   display: flex;

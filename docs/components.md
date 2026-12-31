@@ -40,6 +40,7 @@ The element of the approved mockup that each component stands for, as a selector
 | `dialog.rs` | `.modal` | |
 | `empty_state.rs` | `.empty` | |
 | `file_field.rs` | none | The mockup has no file input |
+| `menu.rs` | `.swbtn`, `.swmenu` | The button, and the list it opens with its buttons |
 | `nav_link.rs` | `.ni` | |
 | `page_header.rs` | `.ph` | |
 | `person.rs` | `.who` | The mark is `.av` |
@@ -385,6 +386,53 @@ file chooser.
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
 | Read only | Yes | It takes the focus, and no file can be chosen or dropped. No role for it can say read only, so give `readonly_text`: it is then part of the description |
 
+## Drop down menu
+
+`components::menu::Menu`, a button and the list of actions it opens, styled by `.menu-button`,
+`.menu-list` and `.menu-entry` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `label` | The visible text of the button, which starts its accessible name. It also names the list |
+| `entries` | The actions, in their order, each an `Entry` |
+| `on_choose` | Runs once each time the person runs an entry, with its place from 0 |
+| `second` | Optional. A second line on the button |
+| `initials` | Optional. Initials in the mark of a [person](#person) on the button, hidden from assistive software |
+| `hidden` | Optional. Not rendered at all |
+
+An `Entry` is made with `Entry::new(label)`: the label is the visible text. `.second(text)` and
+`.initials(text)` are optional, as those of the button.
+
+The button has the role `button`. It says that it opens a menu (`aria-haspopup="true"`), and with
+`aria-expanded` whether the list is open. The list has the role `menu` and each entry `menuitem`.
+
+| Key | What it does |
+|---|---|
+| Enter, Space, Arrow Down on the button | Open the list, with the focus on the first entry |
+| Arrow Down, Arrow Up | Go to the next or previous entry, and round from the last to the first |
+| Home, End | Go to the first or last entry |
+| Enter, Space on an entry | Run it, close the list and give the focus back to the button |
+| Escape | Closes the list, runs nothing and gives the focus back to the button |
+| Tab, Shift+Tab | Close the list and go on from the button |
+
+A held Enter or Space counts once. A click on the button opens or closes the list, a click on an
+entry runs it, and a click elsewhere closes the list without running anything. The list opens
+below the button, or above it where there is no room below. Inside a [dialog](#dialog) or a
+[side panel](#side-panel), Escape with the list open closes only the list.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | A menu is its actions. With none to offer, hide it: a button without entries opens nothing |
+| Loading | No | The screen shows the menu once it knows its actions |
+| Error | No | It holds no value that can be wrong. The screen reports a failed action |
+| Disabled | No | An action that cannot be used is left out, and a menu without any is hidden |
+| Read only | No | It holds no value that could be changed |
+
+The mockup opens its list above the button. It has no list that opens below, no focus on an entry
+of its own design, no button or entry without initials and a second line, and no list that
+scrolls: these are not compared. Its menu also has a heading, a mark on the current person and an
+arrow on the button. They are no actions, and the component has none of them.
+
 ## Banner
 
 `components::banner::Banner`, a message that stays in the page, styled by `.banner` in
@@ -505,7 +553,7 @@ body then starts at its top again.
 |---|---|
 | Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first. A body that scrolls and has no control is a stop of its own |
 | Arrow keys, Page Up, Page Down, Home, End | With the focus in a body that scrolls, scroll it |
-| Escape | Closes. With an open list or a dialog inside the panel, only that closes |
+| Escape | Closes. With an open list, menu or dialog inside the panel, only that closes |
 | Enter or Space on the close or back button | Closes, or goes one step back |
 
 An Enter that is held down counts once, as in a [dialog](#dialog).
@@ -688,7 +736,8 @@ To add a later component:
 
 The gallery, at `/gallery`, shows every component in every state that applies, how often each
 example button was activated and each example dialog confirmed, what each example searchable
-select was used to choose, which example tab is selected, and for each example checkbox, select,
+select was used to choose, which entry each example menu last ran and how often, which example tab
+is selected, and for each example checkbox, select,
 text area, date field and file field the value its caller holds and how often it was told of
 one. It is for development: it is only
 built with the Cargo feature `gallery`, which is off by default. Never release a build that has it.
