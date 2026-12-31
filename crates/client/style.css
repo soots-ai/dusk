@@ -6,7 +6,8 @@
 
 body {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   font-family: var(--font-family);
   font-size: var(--font-size-md);
   line-height: var(--line-height);
@@ -24,24 +25,33 @@ pre {
   outline-offset: var(--width-focus);
 }
 
-/* The shell: the navigation at the left, the top bar and the page beside it. */
+/* The shell: the navigation at the left, the top bar and the page beside it. The document does
+   not scroll: the page area does, and the navigation in a window that is too low for it. */
 .side {
+  display: flex;
+  flex-direction: column;
   width: var(--width-side);
   flex: none;
+  overflow-y: auto;
   border-right: var(--width-border) solid var(--color-border);
   background: var(--color-nav-surface);
 }
 
 .side nav {
+  flex: none;
   padding: var(--space-sm);
 }
 
 .brand {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-sm);
   height: var(--height-bar);
   padding: var(--space-card-top) var(--space-card-top) var(--space-cell);
+}
+
+.brand-name {
   line-height: 1;
   font-family: var(--font-family-brand);
   font-size: var(--font-size-xl);
@@ -51,19 +61,21 @@ pre {
 
 /* The logo on its tile, left of the name. */
 .logo {
-  display: flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--size-logo);
   height: var(--size-logo);
   border-radius: var(--radius-logo);
-  background: var(--color-logo-tile);
+  background: url("/assets/favicon.svg") center / var(--size-logo-image) no-repeat
+    var(--color-logo-tile);
 }
 
-.logo img {
-  width: var(--size-logo-image);
-  height: var(--size-logo-image);
+/* Where the signed-in person will stand, at the foot of the navigation. */
+.side-foot {
+  flex: none;
+  height: var(--height-side-foot);
+  margin-top: auto;
+  border-top: var(--width-border) solid var(--color-border);
+  font-size: var(--font-size-sm);
 }
 
 /* The navigation link component. */
@@ -107,11 +119,21 @@ pre {
   height: var(--height-bar);
   flex: none;
   border-bottom: var(--width-border) solid var(--color-border);
-  background: var(--color-card);
 }
 
+/* Positioned, so that nothing in the page lies outside what scrolls. */
 main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   padding: var(--space-page-top) var(--space-xl) var(--space-page-bottom);
+}
+
+/* As wide as its text. */
+.page-title {
+  width: fit-content;
+  max-width: 100%;
 }
 
 h1 {
@@ -769,7 +791,7 @@ textarea.field-input {
 }
 
 /* The page behind an open dialog does not scroll. */
-:root:has(.dialog[open]) {
+:root:has(.dialog[open]) main {
   overflow: hidden;
 }
 
@@ -886,7 +908,7 @@ textarea.field-input {
 }
 
 /* The page behind an open panel does not scroll. */
-:root:has(.side-panel[open]) {
+:root:has(.side-panel[open]) main {
   overflow: hidden;
 }
 
@@ -973,7 +995,8 @@ textarea.field-input {
 }
 
 /* A body that scrolls and has no control is a Tab stop: its mark stays inside it, where the
-   edge of the dialog does not cut it off. */
+   edge of the dialog or the window does not cut it off. */
+main:focus-visible,
 .side-panel-body:focus-visible,
 .page-help-body:focus-visible,
 .dialog-body:focus-visible {

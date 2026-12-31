@@ -10,7 +10,13 @@ mod theme;
 use components::nav_link::NavLink;
 use i18n::{t, t_with};
 use icons::Icon;
-use leptos::{html::H1, prelude::*};
+use leptos::{
+    ev::MouseEvent,
+    html::{Main, H1},
+    prelude::*,
+    wasm_bindgen::JsCast,
+    web_sys::Element,
+};
 use leptos_router::{
     components::{Route, Router, Routes},
     hooks::use_location,
@@ -20,6 +26,18 @@ use leptos_router::{
 /// Whether a page was already on screen: every page after the first one is a page change.
 #[derive(Clone, Copy)]
 struct PageShown(StoredValue<bool>);
+
+/// The page area below the top bar. It scrolls, not the document.
+#[derive(Clone, Copy)]
+struct PageArea(NodeRef<Main>);
+
+impl PageArea {
+    fn scroll_to_top(self) {
+        if let Some(area) = self.0.get_untracked() {
+            area.set_scroll_top(0);
+        }
+    }
+}
 
 fn main() {
     console_error_panic_hook::set_once();
@@ -35,21 +53,24 @@ fn main() {
 #[component]
 fn App() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
+    let area = PageArea(NodeRef::new());
+    provide_context(area);
 
     view! {
         <Router>
             <div class="side">
                 <p class="brand">
-                    <span class="logo">
-                        <img src="/assets/favicon.svg" alt=""/>
+                    <span class="logo"></span>
+                    <span class="brand-name" data-test="brand">
+                        {t("app.name")}
                     </span>
-                    {t("app.name")}
                 </p>
                 <Navigation/>
+                <div class="side-foot" data-test="side-foot" data-mask=""></div>
             </div>
             <div class="page">
-                <div class="bar"></div>
-                <main>
+                <div class="bar" data-test="bar" data-mask=""></div>
+                <main node_ref=area.0 data-test="content" data-mask="">
                     <Routes fallback=not_found>
                         <Route path=path!("/") view=|| view! { <Page title=t("nav.overview")/> }/>
                         <Route path=path!("/procedures") view=|| view! { <Page title=t("nav.procedures")/> }/>
@@ -71,11 +92,26 @@ fn Navigation() -> impl IntoView {
     let path = use_location().pathname;
     let link = move |href: &'static str, label: &'static str, icon: Icon| {
         let current = Signal::derive(move || is_current(href, &path.read()));
-        view! { <NavLink href=href label=t(label) icon=icon current=current/> }
+        // "nav.tasks" is found as "nav-tasks".
+        let hook = label.replace('.', "-");
+        view! { <NavLink href=href label=t(label) icon=icon current=current test_id=hook/> }
+    };
+    let area: PageArea = expect_context();
+    // The link to the page on screen opens it at its top too. Other pages do that themselves.
+    let followed = move |event: MouseEvent| {
+        let here = !(event.ctrl_key() || event.meta_key() || event.shift_key() || event.alt_key());
+        // A link, or what it holds.
+        let on_link = event
+            .target()
+            .and_then(|target| target.dyn_into::<Element>().ok())
+            .is_some_and(|element| element.matches("a, a *").unwrap_or(false));
+        if here && on_link {
+            area.scroll_to_top();
+        }
     };
 
     view! {
-        <nav aria-label=t("nav.label")>
+        <nav aria-label=t("nav.label") on:click=followed>
             {link("/", "nav.overview", Icon::House)}
             {link("/procedures", "nav.procedures", Icon::ListChecks)}
             {link("/registers", "nav.registers", Icon::Library)}
@@ -112,6 +148,7 @@ fn gallery_page() -> impl IntoView {
 fn Page(title: String) -> impl IntoView {
     let heading = NodeRef::<H1>::new();
     let PageShown(shown) = expect_context();
+    let area: PageArea = expect_context();
     let document_title = t_with("page.title", &[("page", &title)]);
 
     Effect::new(move |_| {
@@ -120,6 +157,7 @@ fn Page(title: String) -> impl IntoView {
         };
         document().set_title(&document_title);
         if shown.get_value() {
+            area.scroll_to_top();
             // Fails only for an element that cannot take the focus, which a heading with a tabindex can.
             let _ = heading.focus();
         }
@@ -127,7 +165,7 @@ fn Page(title: String) -> impl IntoView {
     });
 
     view! {
-        <h1 node_ref=heading tabindex="-1">
+        <h1 node_ref=heading class="page-title" tabindex="-1" data-test="title">
             {title}
         </h1>
     }

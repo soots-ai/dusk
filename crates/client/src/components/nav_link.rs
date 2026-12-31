@@ -22,16 +22,21 @@ pub fn NavLink(
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
+    /// The `data-test` attribute, by which a check of the rendered page finds the link.
+    #[prop(optional)]
+    test_id: Option<String>,
 ) -> impl IntoView {
     move || {
         let href = href.clone();
         let label = label.clone();
+        let test_id = test_id.clone();
         (!hidden.get()).then(|| {
             view! {
                 <a
                     href=href
                     class="nav-link"
                     aria-current=move || current.get().then_some("page")
+                    data-test=test_id
                 >
                     {icon.map(|icon| icon.draw("nav-icon"))}
                     {move || label.get()}
