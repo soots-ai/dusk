@@ -369,5 +369,22 @@
   "gallery.new-list": "Nieuwe leveranciers",
   "gallery.new-list.search": "Nieuwe leveranciers zoeken",
   "gallery.old-list": "Voormalige leveranciers",
-  "gallery.old-list.search": "Voormalige leveranciers zoeken"
+  "gallery.old-list.search": "Voormalige leveranciers zoeken",
+  "gallery.page-help": "Uitleg over de pagina",
+  "gallery.with-parts": "Met onderdelen",
+  "gallery.without-parts": "Zonder onderdelen",
+  "gallery.close-help": "Uitleg sluiten",
+  "gallery.help-suppliers": "Uitleg over leveranciers",
+  "gallery.help-suppliers.title": "Leveranciers",
+  "gallery.help-suppliers.intro": "Iedereen van wie je diensten afneemt.",
+  "gallery.help-suppliers.contracts": "Contracten",
+  "gallery.help-suppliers.contracts.text": "Wanneer elk contract afloopt en wie erop let.",
+  "gallery.help-suppliers.checks": "Controles",
+  "gallery.help-suppliers.checks.text": "Wat er is bekeken, en wanneer.",
+  "gallery.help-reports": "Uitleg over rapporten",
+  "gallery.help-reports.title": "Rapporten",
+  "gallery.help-reports.intro": "Een rapport vat het werk samen.",
+  "gallery.old-help": "Oude uitleg",
+  "gallery.old-help.title": "Oude pagina",
+  "gallery.old-help.intro": "Niet meer in gebruik."
 }

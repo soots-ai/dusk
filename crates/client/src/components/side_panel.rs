@@ -324,8 +324,8 @@ fn key_down(
     tab_key(key, shift, at, count)
 }
 
-/// Gives the focus to the first control of the panel.
-fn focus_first(panel: &Element) {
+/// Gives the focus to the first control of a panel.
+pub(super) fn focus_first(panel: &Element) {
     if let Some(first) = controls(panel).first() {
         let _ = first.focus();
     }
