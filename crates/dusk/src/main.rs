@@ -1,6 +1,9 @@
 //! The Dusk server: the web client, and the identity provider under its own path.
 //! Without arguments it is the entry point of the image.
 
+// Nothing the server serves asks for a decision yet.
+#[allow(dead_code)]
+mod authorization;
 mod config;
 #[cfg(test)]
 mod language_files;
