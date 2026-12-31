@@ -109,6 +109,8 @@
   --size-logo-image: 64%;
   --radius-logo: 24%;
   --height-bar: 52px;
+  /* The foot of the sidebar: as high as the signed-in person there, whose role takes two lines. */
+  --height-side-foot: 75.7px;
   --width-message-text: 200px;
   --width-focus: 2px;
   --width-border: 1px;

@@ -110,6 +110,7 @@ for the surface of the navigation.
 | `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software |
 | `current` | Optional. Its page is the one on screen: it is marked, with `aria-current="page"` |
 | `hidden` | Optional. Not rendered at all |
+| `test_id` | Optional. The `data-test` attribute, by which a check of the rendered page finds the link |
 
 The role is `link`, as it is a native `a` element. Enter follows it.
 

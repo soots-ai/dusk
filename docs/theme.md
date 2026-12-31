@@ -64,6 +64,7 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--font-size-xxl` | `.ph h1` font-size, the heading text | `24px` | `24px` |
 | `--width-side` | `.app` first column, the sidebar width | `220px` | `220px` |
 | `--height-bar` | `.bar` height, the top bar height | `52px` | `52px` |
+| `--height-side-foot` | `.sfoot.swfoot` height, with the signed-in person in it | `75.7px` | `75.7px` |
 | `--radius-md` | `.ni` border-radius, the entry radius | `6px` | `6px` |
 | `--space-entry` | `.ni` padding, above and below | `6px` | `6px` |
 | `--space-sm` | `.ni` padding, at the sides | `8px` | `8px` |
