@@ -36,6 +36,8 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--color-badge-warning-text` | `--wa` | `#b45309` | `#fbbf24` |
 | `--color-badge-bad` | `--bab` | `#fee2e2` | `#45131c` |
 | `--color-badge-bad-text` | `--ba` | `#c62828` | `#f87171` |
+| `--color-badge-info` | `--inb` | `#dbeafe` | `#132a52` |
+| `--color-badge-info-text` | `--in` | `#1d4ed8` | `#93c5fd` |
 | `--color-banner-success` | `--tbg-f0fdf4` | `#f0fdf4` | `#163b22` |
 | `--color-banner-success-border` | `--tbd-bbf7d0` | `#bbf7d0` | `#2a6f42` |
 | `--color-banner-warning` | `--tbg-fefce8` | `#fefce8` | `#3b3816` |

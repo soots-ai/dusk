@@ -34,6 +34,8 @@
   --color-badge-warning-text: #b45309;
   --color-badge-bad: #fee2e2;
   --color-badge-bad-text: #c62828;
+  --color-badge-info: #dbeafe;
+  --color-badge-info-text: #1d4ed8;
   --color-banner-error: #fef2f2;
   --color-banner-error-border: #fecaca;
   --color-banner-success: #f0fdf4;
@@ -202,6 +204,8 @@
   --color-badge-warning-text: #fbbf24;
   --color-badge-bad: #45131c;
   --color-badge-bad-text: #f87171;
+  --color-badge-info: #132a52;
+  --color-badge-info-text: #93c5fd;
   --color-banner-error: #3a1219;
   --color-banner-error-border: #7f2a36;
   --color-banner-success: #163b22;

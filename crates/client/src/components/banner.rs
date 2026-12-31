@@ -4,6 +4,7 @@
 use leptos::{prelude::*, text_prop::TextProp};
 
 use super::button::{Button, ButtonKind};
+use crate::icons::Icon;
 
 /// What a message is about, shown by its colours. An error interrupts assistive software.
 #[derive(Clone, Copy, Default)]
@@ -47,16 +48,20 @@ pub fn Banner(
     /// Runs when the person closes it. The caller then hides or removes it.
     #[prop(into)]
     on_close: Callback<()>,
+    /// A picture before the text, in the colour of the kind, hidden from assistive software.
+    #[prop(optional)]
+    icon: Option<Icon>,
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
 ) -> impl IntoView {
-    message("banner", text, kind, close_label, on_close, hidden)
+    message("banner", icon, text, kind, close_label, on_close, hidden)
 }
 
 /// What a banner and a toast have in common: their role, the text and the close button.
 pub(super) fn message(
     class: &'static str,
+    icon: Option<Icon>,
     text: TextProp,
     kind: Signal<MessageKind>,
     close_label: TextProp,
@@ -73,7 +78,10 @@ pub(super) fn message(
                     data-kind=move || kind.get().name()
                     role=move || kind.get().role()
                 >
-                    <p>{move || text.get()}</p>
+                    <p>
+                        {icon.map(|icon| icon.draw("banner-icon"))}
+                        {move || text.get()}
+                    </p>
                     <Button
                         label=close_label
                         on_press=on_close
@@ -137,6 +145,19 @@ mod tests {
         assert_eq!(html.matches("<button").count(), 1, "{html}");
         assert!(html.contains(r#"type="button""#), "{html}");
         assert!(html.contains(">Dismiss</button>"), "{html}");
+    }
+
+    #[test]
+    fn banner_shows_the_callers_icon_hidden_from_assistive_software() {
+        let owner = Owner::new();
+        let html = owner.with(|| {
+            view! { <Banner text="Saved" close_label="Dismiss" on_close=|()| {} icon=Icon::Info/> }
+                .to_html()
+        });
+        assert_eq!(html.matches("<svg").count(), 1, "{html}");
+        assert!(html.contains(r#"aria-hidden="true""#), "{html}");
+        assert!(html.find("<svg") < html.find("Saved"), "{html}");
+        assert!(!render(MessageKind::Error, false).contains("<svg"));
     }
 
     #[test]

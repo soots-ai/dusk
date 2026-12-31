@@ -38,6 +38,9 @@ const COMPONENTS: &[Component] = &[
         elements: &["section"],
         text: &[
             r#"class="card""#,
+            r#"class="card-head""#,
+            r#"class="card-description""#,
+            r#"class="card-action""#,
             r#"class="card-title""#,
             r#"class="card-body""#,
         ],
@@ -294,6 +297,44 @@ fn every_component_of_the_library_is_listed() {
         assert!(
             module == "mod" || COMPONENTS.iter().any(|c| c.module == module),
             "add {module} to COMPONENTS in crates/dusk/src/second_component.rs"
+        );
+    }
+}
+
+/// The page whose table says which mockup element each component stands for.
+const DOCUMENT: &str = "docs/components.md";
+
+#[test]
+fn every_component_of_the_library_has_a_mockup_row() {
+    let page = client().join("../..").join(DOCUMENT);
+    let page = fs::read_to_string(page).expect("the page of the components can be read");
+    let (_, after) = page
+        .split_once("\n## The components and the mockup\n")
+        .expect("the page has the table of the mockup elements");
+    let table = after.split("\n## ").next().unwrap_or(after);
+    // Each row: the file, the mockup element or `none`, and a note.
+    let rows: Vec<Vec<&str>> = table
+        .lines()
+        .filter(|line| line.starts_with("| `"))
+        .map(|line| line.trim_matches('|').split('|').map(str::trim).collect())
+        .collect();
+
+    let library = client().join("src/components");
+    for entry in fs::read_dir(library).expect("the library can be listed") {
+        let path = entry.expect("the library can be listed").path();
+        let module = path.file_stem().and_then(|name| name.to_str());
+        let module = module.expect("a module has a name");
+        if module == "mod" {
+            continue;
+        }
+        let file = format!("`{module}.rs`");
+        let row = rows.iter().find(|row| row[0] == file);
+        assert!(
+            row.is_some_and(|row| {
+                row.len() == 3 && !row[1].is_empty() && (row[1] != "none" || !row[2].is_empty())
+            }),
+            "add {module} to the table of the mockup elements in {DOCUMENT}: its selector, \
+             or `none` and the reason"
         );
     }
 }

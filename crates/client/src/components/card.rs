@@ -2,13 +2,20 @@
 
 use leptos::{prelude::*, text_prop::TextProp};
 
-/// A container with a title, which is also its accessible name.
+/// A container with a title, which is also its accessible name. Below the title it can say more,
+/// and at the right of the head it can hold an action.
 ///
 /// While `loading`, `error` or `empty` holds a text, that text stands in place of the content.
 /// When more than one does, the first of the three in this order is shown.
 #[component]
 pub fn Card(
     #[prop(into)] title: TextProp,
+    /// More about the card, below the title.
+    #[prop(into, optional)]
+    description: Signal<Option<String>>,
+    /// What can be done with the card, at the right of its head: usually a button.
+    #[prop(into, optional)]
+    action: Option<ViewFn>,
     /// The content is on its way: the text that says so.
     #[prop(into, optional)]
     loading: Signal<Option<String>>,
@@ -27,10 +34,22 @@ pub fn Card(
         let title = title.clone();
         let name = title.clone();
         let children = children.clone();
+        let action = action.clone();
         (!hidden.get()).then(|| {
             view! {
                 <section class="card" aria-label=move || name.get()>
-                    <h3 class="card-title">{move || title.get()}</h3>
+                    <div class="card-head">
+                        <div class="card-heading">
+                            <h3 class="card-title">{move || title.get()}</h3>
+                            {move || {
+                                description
+                                    .get()
+                                    .map(|text| view! { <p class="card-description">{text}</p> })
+                            }}
+                        </div>
+                        {action
+                            .map(|action| view! { <div class="card-action">{action.run()}</div> })}
+                    </div>
                     <div
                         class="card-body"
                         aria-busy=move || loading.read().is_some().then_some("true")
@@ -94,6 +113,48 @@ mod tests {
         assert!(html.contains(">Supplier</h3>"), "{html}");
         assert!(html.contains("Acme"), "{html}");
         assert!(!html.contains("aria-busy"), "{html}");
+    }
+
+    /// The HTML of a card with a description and an action in its head.
+    fn render_head() -> String {
+        let owner = Owner::new();
+        owner.with(|| {
+            view! {
+                <Card
+                    title="Supplier"
+                    description=Some("Checked every year".to_string())
+                    action=|| view! { <button type="button">"Plan audit"</button> }
+                >
+                    "Acme"
+                </Card>
+            }
+            .to_html()
+            .replace("<!>", "")
+        })
+    }
+
+    #[test]
+    fn card_shows_the_callers_description_below_its_title() {
+        let html = render_head();
+        assert!(html.contains(">Checked every year</p>"), "{html}");
+        assert!(html.contains(r#"aria-label="Supplier""#), "{html}");
+        let title = html.find(">Supplier</h3>").expect("a title");
+        assert!(title < html.find("Checked").expect("checked"), "{html}");
+    }
+
+    #[test]
+    fn card_shows_the_callers_action_in_its_head() {
+        let html = render_head();
+        let action = html.find(">Plan audit</button>").expect("the action");
+        assert!(action < html.find("card-body").expect("a body"), "{html}");
+    }
+
+    #[test]
+    fn card_without_description_and_action_has_neither() {
+        let html = render(None, None, None, false);
+        for absent in ["card-description", "card-action"] {
+            assert!(!html.contains(absent), "{html}");
+        }
     }
 
     #[test]

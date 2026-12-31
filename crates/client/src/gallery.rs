@@ -119,6 +119,7 @@ pub fn Gallery() -> impl IntoView {
             loading="gallery.contract.loading"
         />
         <CardExample caption="gallery.error" heading="gallery.reviews" error="gallery.reviews.error"/>
+        <CardHeadExamples/>
         <figure class="example">
             <figcaption>{t("gallery.with-table")}</figcaption>
             <Card title=t("gallery.supplier-risks.title")>
@@ -141,6 +142,12 @@ pub fn Gallery() -> impl IntoView {
         <BadgeExample caption="gallery.good" text="gallery.done" kind=BadgeKind::Good/>
         <BadgeExample caption="gallery.warning" text="gallery.due-soon" kind=BadgeKind::Warning/>
         <BadgeExample caption="gallery.bad" text="gallery.overdue" kind=BadgeKind::Bad/>
+        <BadgeExample caption="gallery.information" text="gallery.in-progress" kind=BadgeKind::Info/>
+        <BadgeExample
+            caption="gallery.outlined"
+            text="gallery.not-started"
+            kind=BadgeKind::Outlined
+        />
         <BadgeExample caption="gallery.hidden" text="gallery.withdrawn" hidden=true/>
         <h2>{t("gallery.table")}</h2>
         <TableExample caption="gallery.rows" name="gallery.open-risks" rows=risk_rows()/>
@@ -270,18 +277,21 @@ pub fn Gallery() -> impl IntoView {
             kind=MessageKind::Success
             text="gallery.banner.success"
             close_label="gallery.banner.success.close"
+            icon=Icon::CircleCheck
         />
         <BannerExample
             caption="gallery.warning"
             kind=MessageKind::Warning
             text="gallery.banner.warning"
             close_label="gallery.banner.warning.close"
+            icon=Icon::TriangleAlert
         />
         <BannerExample
             caption="gallery.info"
             kind=MessageKind::Info
             text="gallery.banner.info"
             close_label="gallery.banner.info.close"
+            icon=Icon::Info
         />
         <BannerExample
             caption="gallery.hidden"
@@ -1028,6 +1038,60 @@ fn CardExample(
     }
 }
 
+/// The cards that say more below the title or hold an action in their head.
+#[component]
+fn CardHeadExamples() -> impl IntoView {
+    let planned = RwSignal::new(0_u32);
+
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.description-and-actions")}</figcaption>
+            <Card
+                title=t("gallery.audit.title")
+                description=Some(t("gallery.audit.description"))
+                action=move || {
+                    view! {
+                        <Button
+                            label=t("gallery.audit.plan")
+                            on_press=move |()| planned.update(|count| *count += 1)
+                            kind=ButtonKind::Outlined
+                        />
+                    }
+                }
+            >
+                <p>{t("gallery.audit.content")}</p>
+            </Card>
+            <p>{move || t_with("gallery.audit.planned", &[("count", &planned.get().to_string())])}</p>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.description-only")}</figcaption>
+            <Card
+                title=t("gallery.notes-card.title")
+                description=Some(t("gallery.notes-card.description"))
+            >
+                <p>{t("gallery.notes-card.content")}</p>
+            </Card>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.one-action")}</figcaption>
+            <Card
+                title=t("gallery.files-card.title")
+                action=|| {
+                    view! {
+                        <Button
+                            label=t("gallery.files-card.add")
+                            on_press=|()| {}
+                            kind=ButtonKind::Outlined
+                        />
+                    }
+                }
+            >
+                <p>{t("gallery.files-card.content")}</p>
+            </Card>
+        </figure>
+    }
+}
+
 /// One kind or state of the badge. `caption` and `text` are keys of the language files.
 #[component]
 fn BadgeExample(
@@ -1421,6 +1485,7 @@ fn BannerExample(
     text: &'static str,
     close_label: &'static str,
     #[prop(optional)] kind: MessageKind,
+    #[prop(optional)] icon: Option<Icon>,
     #[prop(optional)] hidden: bool,
 ) -> impl IntoView {
     let closed = RwSignal::new(hidden);
@@ -1433,6 +1498,7 @@ fn BannerExample(
                 kind=kind
                 close_label=t(close_label)
                 on_close=move |()| closed.set(true)
+                nostrip:icon=icon
                 hidden=closed
             />
         </figure>
