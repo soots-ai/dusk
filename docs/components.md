@@ -43,6 +43,7 @@ The element of the approved mockup that each component stands for, as a selector
 | `menu.rs` | `.swbtn`, `.swmenu` | The button, and the list it opens with its buttons |
 | `nav_link.rs` | `.ni` | |
 | `page_header.rs` | `.ph` | |
+| `page_help.rs` | `.helpfab`, `.helpside` | The button, and the panel it opens with its head `.dh` and body `.db` |
 | `person.rs` | `.who` | The mark is `.av` |
 | `progress_bar.rs` | `.prog` | The filled part is its `i` |
 | `searchable_select.rs` | none | The mockup has no field that opens a list of options, narrows it by typing and picks one. Its field is compared with `input.in` |
@@ -596,6 +597,56 @@ which is normally the control that opened the panel.
 | Error | No | A panel holds no value that can be wrong. A [banner](#banner) in the body says what failed |
 | Disabled | No | A panel that cannot be used is not opened |
 | Read only | No | A panel holds no value of its own. A field in it has its own state |
+
+## Page help
+
+`components::page_help::PageHelp`, the explanation of a page: a round question mark button at the
+lower right, and the panel it opens at the right side, at most 360 px wide, in place of the button.
+Unlike the [side panel](#side-panel) it is not modal: it does not dim the page, and the page beside
+it stays usable. It is styled by `.page-help-button` and `.page-help` in `crates/client/style.css`,
+takes its head from the side panel and closes with the [button](#button).
+
+| Input | Meaning |
+|---|---|
+| `name` | The accessible name of the button and of the panel |
+| `title` | The visible title of the panel |
+| `intro` | The introduction below the title |
+| `close_label` | The accessible name of the close button, which shows a cross |
+| `parts` | Optional. The parts of the body: `Part::new(heading, text)` |
+| `hidden` | Optional. Not rendered at all |
+
+The component opens and closes the panel itself. The caller puts it in a positioned element, such
+as one with `position: relative`: the button stands 16 px from the right and lower edge of the
+nearest one, and the panel fills its right side. It is made for a page, not for a dialog or a side
+panel. A page has one.
+
+The button has the role `button`, as it is a native `button` element. The panel has the role
+`complementary`, as it is an `aside` element with a name, and its title and the headings of its
+parts are headings.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | Reach the button. From the open panel, go on to its controls and out to the page. A body that scrolls is a stop of its own |
+| Enter or Space on the button | Opens, and moves the focus to the close button |
+| Arrow keys, Page Up, Page Down, Home, End | With the focus in a body that scrolls, scroll it |
+| Escape | Closes, wherever the focus is. With a dialog, a side panel, an open list or an open menu, only that closes |
+| Enter or Space on the close button | Closes |
+
+Closing with Escape or with the close button gives the focus to the help button. An Enter that is
+held down counts once.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | Yes | Without parts the panel shows its title and introduction only |
+| Loading | No | The texts are the caller’s, who has them before showing the help |
+| Error | No | A help holds no value that can be wrong |
+| Disabled | No | A help that cannot be used is hidden |
+| Read only | No | A help holds no value of its own |
+
+The mockup does not have a Tab stop or focus mark for a body that scrolls, or a title long enough to
+wrap, so these are not compared. It differs in three ways: it shows the name of the button as a
+tooltip, which the component does not; it closes the help when a dialog opens, while here the help
+stays open below it; and its pictures are its own, with thinner lines than the icons of the library.
 
 ## Page header
 

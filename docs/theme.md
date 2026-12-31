@@ -113,6 +113,13 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--space-menu-gap` | `.swmenu` gap | `2px` | `2px` |
 | `--line-height-tight` | `.swwho` line-height | `1.3` | `1.3` |
 | `--space-mark` | `.thsort` gap | `5px` | `5px` |
+| `--color-link` | `--link` | `#c51b61` | `#ff8fb8` |
+| `--size-help` | `.helpfab` width and height | `32px` | `32px` |
+| `--size-help-icon` | picture in `.helpfab`, width and height | `22px` | `22px` |
+| `--opacity-help` | `.helpfab` opacity | `0.75` | `0.75` |
+| `--width-help` | `.helpside` width | `360px` | `360px` |
+| `--color-help-shadow` | shadow of `.helpside` | `rgb(0 0 0 / 0.08)` | `rgb(0 0 0 / 0.08)` |
+| `--shadow-help` | `.helpside` box-shadow | `-8px 0 30px var(--color-help-shadow)` | `-8px 0 30px var(--color-help-shadow)` |
 
 ## Without a counterpart
 
@@ -123,3 +130,4 @@ The mockup has no error message in a box and no searchable select, and nothing s
 - `--width-message-text`
 - `--height-list`
 - `--shadow-list`
+- `--height-help-area`, the height of the areas in the gallery that hold a page help

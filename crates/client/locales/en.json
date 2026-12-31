@@ -369,5 +369,22 @@
   "gallery.new-list": "New suppliers",
   "gallery.new-list.search": "Search new suppliers",
   "gallery.old-list": "Former suppliers",
-  "gallery.old-list.search": "Search former suppliers"
+  "gallery.old-list.search": "Search former suppliers",
+  "gallery.page-help": "Page help",
+  "gallery.with-parts": "With parts",
+  "gallery.without-parts": "Without parts",
+  "gallery.close-help": "Close help",
+  "gallery.help-suppliers": "Help with suppliers",
+  "gallery.help-suppliers.title": "Suppliers",
+  "gallery.help-suppliers.intro": "Everyone you buy services from.",
+  "gallery.help-suppliers.contracts": "Contracts",
+  "gallery.help-suppliers.contracts.text": "When each one ends and who looks after it.",
+  "gallery.help-suppliers.checks": "Checks",
+  "gallery.help-suppliers.checks.text": "What was looked at, and when.",
+  "gallery.help-reports": "Help with reports",
+  "gallery.help-reports.title": "Reports",
+  "gallery.help-reports.intro": "A report sums up the work.",
+  "gallery.old-help": "Old help",
+  "gallery.old-help.title": "Old page",
+  "gallery.old-help.intro": "No longer used."
 }
