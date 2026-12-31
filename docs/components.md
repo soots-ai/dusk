@@ -36,7 +36,7 @@ The element of the approved mockup that each component stands for, as a selector
 | `button.rs` | `.btn` | |
 | `card.rs` | `.card` | |
 | `checkbox.rs` | `.ck2` | |
-| `date_field.rs` | none | The mockup has no date input. Its field is compared with `input.in` |
+| `date_field.rs` | `input.in` | The one of `type="date"` |
 | `dialog.rs` | `.modal` | |
 | `empty_state.rs` | `.empty` | |
 | `file_field.rs` | none | The mockup has no file input |
