@@ -5,7 +5,8 @@
 pub mod badge;
 #[cfg(any(feature = "gallery", test))]
 pub mod banner;
-#[cfg(any(feature = "gallery", test))]
+// The screens use only some of its kinds and states.
+#[allow(dead_code)]
 pub mod button;
 #[cfg(any(feature = "gallery", test))]
 pub mod card;

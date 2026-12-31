@@ -126,6 +126,11 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--width-help` | `.helpside` width | `360px` | `360px` |
 | `--color-help-shadow` | shadow of `.helpside` | `rgb(0 0 0 / 0.08)` | `rgb(0 0 0 / 0.08)` |
 | `--shadow-help` | `.helpside` box-shadow | `-8px 0 30px var(--color-help-shadow)` | `-8px 0 30px var(--color-help-shadow)` |
+| `--font-family-auth` | `#auth` font-family | `Inter, system-ui, sans-serif` | `Inter, system-ui, sans-serif` |
+| `--width-auth` | `#auth .ac` max-width | `440px` | `440px` |
+| `--size-auth-logo` | `#auth .alogo` width and height | `44px` | `44px` |
+| `--radius-auth` | `#auth .acard` border-radius | `12px` | `12px` |
+| `--line-height-auth` | `#auth h1` line-height | `1.25` | `1.25` |
 
 ## Without a counterpart
 

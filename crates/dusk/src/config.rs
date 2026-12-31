@@ -98,6 +98,12 @@ impl Settings {
     }
 }
 
+/// The public web address, for sign in. A server with arguments may leave it out.
+pub fn public_url_from_environment() -> Option<PublicUrl> {
+    let value = environment("DUSK_PUBLIC_URL")?;
+    PublicUrl::parse(value.to_str()?)
+}
+
 /// A setting that a server with arguments reads too.
 pub fn log_level_from_environment() -> Result<LevelFilter, String> {
     log_level(environment("DUSK_LOG_LEVEL"))

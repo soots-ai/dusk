@@ -18,8 +18,10 @@ mod raw_colour;
 mod ready;
 #[cfg(test)]
 mod second_component;
+mod session;
 #[cfg(test)]
 mod settings_docs;
+mod sign_in;
 #[cfg(test)]
 mod theme_doc;
 #[cfg(test)]
@@ -205,6 +207,12 @@ async fn serve(
         tokio::spawn(mail_drop::run(folder.clone()));
         tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
     }
+    let sign_in = sign_in::SignIn::new(
+        database.clone(),
+        identity_provider.clone(),
+        config::public_url_from_environment().map(|url| format!("https://{}", url.authority())),
+        config::data_dir_from_environment().map(|data| data.join("identity")),
+    );
     let identity_provider = proxy::IdentityProvider::new(identity_provider);
     let app = Router::new()
         .route("/auth/v1", any(proxy::forward))
@@ -216,6 +224,7 @@ async fn serve(
                 .route("/ready", get(ready::answer))
                 .with_state(check),
         )
+        .merge(sign_in::router(sign_in))
         .merge(web::router(default_language))
         .layer(middleware::from_fn(logging::requests));
     let listener = TcpListener::bind(listen)
@@ -250,6 +259,7 @@ fn start() -> String {
         .arg(server)
         .arg(settings.log_level.to_string())
         .arg(settings.default_language)
+        .arg(format!("https://{}", settings.public_url.authority()))
         .env_clear()
         .envs(
             std::env::vars_os()

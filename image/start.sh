@@ -1,7 +1,7 @@
 # Process 1 of the image: runs PostgreSQL, Rauthy and the Dusk server, and stops them together.
 # The Dusk server runs this with bash, once it has checked the settings.
-# Arguments: the data folder, the listen port, the Dusk server program, the log level and the
-# default language.
+# Arguments: the data folder, the listen port, the Dusk server program, the log level, the default
+# language and the public web address.
 set -euo pipefail
 # Job control: a background job must not ignore SIGINT, which stops PostgreSQL even while it starts.
 set -m
@@ -19,6 +19,9 @@ port="$2"
 server="$3"
 log_level="$4"
 language="$5"
+public_url="$6"
+# The secret of Dusk's own client at the identity provider, kept for the life of the deployment.
+client_secret="$identity/keys/dusk-client"
 
 # Every line of standard output starts with the name of the part that wrote it. The server names
 # its own lines; all other output, errors included, goes through one of these:
@@ -107,6 +110,22 @@ add_key() {
   entries+=("{\"name\":\"$1\",$expires\"secret\":{\"Plain\":\"$value\"},\"access\":[$2]}")
 }
 
+# Creates Dusk's own client at the identity provider: its secret, and its entry for the identity
+# provider. It is confidential, asks for MFA and has the authorization code flow only.
+add_client() {
+  local value
+  # The identity provider takes exactly 64 characters.
+  value="$(new_secret)$(new_secret)"
+  value="${value:0:64}"
+  if [ -z "$value" ]; then
+    echo "could not create the secret of the client at the identity provider" >&2
+    exit 1
+  fi
+  printf '%s\n' "$value" > "$client_secret"
+  printf '[{"id":"dusk","name":"Dusk","secret":{"Plain":"%s"},"redirect_uris":["%s/api/sign-in/callback"],"enabled":true,"flows_enabled":["authorization_code"],"access_token_alg":"EdDSA","id_token_alg":"EdDSA","auth_code_lifetime":60,"access_token_lifetime":1800,"scopes":["openid","email"],"default_scopes":["openid"],"challenges":["S256"],"force_mfa":true}]\n' \
+    "$value" "$public_url" > "$bootstrap/clients.json"
+}
+
 # The identity provider reads its keys once, when its database is empty. So a first start that did
 # not finish begins again: nobody could use that deployment yet, and the install key may have
 # expired since.
@@ -120,6 +139,7 @@ if [ -f "$first_start" ] || [ ! -d "$identity/data" ]; then
   add_key dusk-password-policy '{"group":"Secrets","access_rights":["update"]}'
   add_key dusk-recovery '{"group":"Users","access_rights":["read","delete"]},{"group":"Sessions","access_rights":["delete"]}'
   (IFS=,; printf '[%s]\n' "${entries[*]}") > "$bootstrap/api_keys.json"
+  add_client
 fi
 
 # The identity provider creates admin@localhost, and writes a password it makes itself to the log.
@@ -159,6 +179,8 @@ postgres_pid=$!
   cd "$identity"
   set -a
   . "$secrets"
+  # Its database makes temporary files, also where the system has no folder for them.
+  SQLITE_TMPDIR="$identity"
   DISABLE_APP_VERSION_CHECK=true
   LOG_LEVEL=$rauthy_level
   LOG_LEVEL_DATABASE=$rauthy_level
@@ -177,7 +199,7 @@ postgres_pid=$!
 rauthy_pid=$!
 
 # Its log lines are on standard output already; only a panic or the like comes through standard error.
-DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
+DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" DUSK_PUBLIC_URL="$public_url" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
 dusk_pid=$!
 
 # A signal sent just after a service started can be lost, so it is repeated until all have exited.
