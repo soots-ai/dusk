@@ -31,11 +31,14 @@ gallery.
 
 | Input | Meaning |
 |---|---|
-| `label` | The visible text, which is also the accessible name |
+| `label` | The visible text, which is also the accessible name. With `icon_only` it is only the name |
 | `on_press` | Runs once for each click, Enter or Space |
 | `loading` | Optional. Busy with what was asked |
 | `disabled` | Optional. Cannot be used now |
 | `submit` | Optional. Submits the form it stands in, which then does what was asked |
+| `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software |
+| `icon_only` | Optional. Only the icon is shown. The label is then the accessible name |
+| `quiet` | Optional. A small button without a background, for what stands beside the content |
 | `hidden` | Optional. Not rendered at all |
 
 The role is `button`, as it is a native `button` element.
@@ -442,6 +445,52 @@ is normally the control that opened the dialog.
 | Error | Yes | The error text above the buttons, as an alert. The dialog can be confirmed again |
 | Disabled | No | A dialog that cannot be used is not opened |
 | Read only | No | A dialog holds no value of its own. A field in it has its own state |
+
+## Side panel
+
+`components::side_panel::SidePanel`, a modal dialog at the right edge of the window for the detail
+of one thing, styled by `.side-panel` in `crates/client/style.css`. It has a head with a title and
+a close button, an optional back trail, a body that scrolls, and an optional footer. It is built
+from the [button](#button).
+
+| Input | Meaning |
+|---|---|
+| `open` | Whether it is on screen |
+| `title` | The visible title, which is also the accessible name |
+| `close_label` | The accessible name of the close button, which shows a cross |
+| `on_close` | Runs on Escape, on the close button and on a click on the dimmed page. The caller closes the panel |
+| content | The body, between the tags |
+| `description` | Optional. What the panel shows, below the title. It is also the accessible description |
+| `back` | Optional. The back trail: `Back::new(label)` is the text of its button, and `.steps(text)` a text beside it |
+| `on_back` | Optional. Runs on the back button. The caller shows what was there before. Give it with `back` |
+| `footer` | Optional. The actions below the body, usually [buttons](#button) |
+
+The caller hides the panel by setting `open` to `false`: it is then not rendered at all.
+
+The role is `dialog`, as it is a native `dialog` element, shown as modal. The page behind is
+dimmed and cannot be reached or scrolled. The head, the back trail and the footer stay in place
+while the body scrolls. The caller can change the title and the rest while the panel is open: the
+body then starts at its top again.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | Go to the next or previous control, and round from the last to the first |
+| Escape | Closes. With an open list or a dialog inside the panel, only that closes |
+| Enter or Space on the close or back button | Closes, or goes one step back |
+
+An Enter that is held down counts once, as in a [dialog](#dialog).
+
+Opening moves the focus to the first control, the close button. When new content removes the
+control that has the focus, the focus goes there too. Closing gives it back to what had it before,
+which is normally the control that opened the panel.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Empty | No | The body is the caller's. With nothing to show, the caller puts an [empty state](#empty-state) in it |
+| Loading | No | The body is the caller's, which reports its own loading there |
+| Error | No | A panel holds no value that can be wrong. A [banner](#banner) in the body says what failed |
+| Disabled | No | A panel that cannot be used is not opened |
+| Read only | No | A panel holds no value of its own. A field in it has its own state |
 
 ## Page header
 

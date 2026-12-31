@@ -45,6 +45,7 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--color-toast-text` | `--onpri`, in `.toast` | `#ffffff` | `#ffffff` |
 | `--color-shadow` | shadow of `.toast` and `.modal` | `rgb(0 0 0 / 0.2)` | `rgb(0 0 0 / 0.2)` |
 | `--color-scrim` | `.scrim` background | `rgb(9 9 11 / 0.28)` | `rgb(9 9 11 / 0.28)` |
+| `--color-panel-shadow` | shadow of `.drawer` | `rgb(0 0 0 / 0.12)` | `rgb(0 0 0 / 0.12)` |
 | `--font-family` | `body` font-family | `Inter, system-ui, -apple-system, sans-serif` | `Inter, system-ui, -apple-system, sans-serif` |
 | `--font-family-mono` | `code` font-family | `"Geist Mono", ui-monospace, monospace` | `"Geist Mono", ui-monospace, monospace` |
 | `--font-family-brand` | `.wm` font-family | `Rationale, Inter, system-ui, sans-serif` | `Rationale, Inter, system-ui, sans-serif` |
@@ -97,6 +98,11 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--radius-checkbox` | `.ck2` border-radius | `5px` | `5px` |
 | `--size-tick` | `.ck2 svg.lucide` width and height | `12px` | `12px` |
 | `--height-text-area` | `textarea.in` min-height | `72px` | `72px` |
+| `--width-panel` | `.drawer` width | `500px` | `500px` |
+| `--letter-spacing-title` | `h2` letter-spacing, in `.dh` | `-0.03em` | `-0.03em` |
+| `--shadow-panel` | `.drawer` box-shadow | `-8px 0 30px var(--color-panel-shadow)` | `-8px 0 30px var(--color-panel-shadow)` |
+| `--height-button-small` | `.btn.sm` height | `28px` | `28px` |
+| `--space-button-small` | `.btn.sm` padding, at the sides | `9px` | `9px` |
 
 ## Without a counterpart
 

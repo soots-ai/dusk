@@ -688,6 +688,149 @@ textarea.field-input {
   background: transparent;
 }
 
+/* The small button without a background, and its picture. */
+.button[data-quiet] {
+  justify-content: center;
+  gap: var(--space-field);
+  height: var(--height-button-small);
+  padding: 0 var(--space-button-small);
+  border: var(--width-border) solid transparent;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: transparent;
+}
+
+.button-icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+/* The side panel component: a modal dialog at the right edge of the window. */
+.side-panel[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.side-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(var(--width-panel), 92%);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0 0 0 auto;
+  overflow: hidden;
+  border: none;
+  font-size: var(--font-size-md);
+  font-weight: 400;
+  line-height: var(--line-height);
+  letter-spacing: normal;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-card);
+  box-shadow: var(--shadow-panel);
+  overflow-wrap: anywhere;
+}
+
+.side-panel::backdrop {
+  background: var(--color-scrim);
+}
+
+/* The page behind an open panel does not scroll. */
+:root:has(.side-panel[open]) {
+  overflow: hidden;
+}
+
+.side-panel-head {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-dialog) var(--space-md);
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.side-panel-heading {
+  min-width: 0;
+}
+
+.side-panel-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: var(--letter-spacing-title);
+}
+
+.side-panel-description {
+  margin-top: var(--space-title);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+/* The close button stays whole beside a long title. */
+.side-panel-head > .button {
+  flex: none;
+}
+
+.side-panel-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-cell) var(--space-dialog);
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+/* A long name of what was there before wraps. */
+.side-panel-back > .button {
+  min-width: 0;
+  height: auto;
+  min-height: var(--height-button-small);
+  text-align: left;
+  white-space: normal;
+}
+
+.side-panel-steps {
+  flex: none;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.side-panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-lg) var(--space-dialog);
+}
+
+/* What is in the body keeps its height, so that the body scrolls. */
+.side-panel-body > * {
+  flex: none;
+}
+
+.side-panel-body > .button {
+  align-self: flex-start;
+}
+
+.side-panel-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-dialog);
+  border-top: var(--width-border) solid var(--color-border);
+}
+
 /* The page header component. */
 .page-header {
   display: flex;

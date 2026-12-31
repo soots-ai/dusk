@@ -27,6 +27,8 @@ pub mod searchable_select;
 #[cfg(any(feature = "gallery", test))]
 pub mod select;
 #[cfg(any(feature = "gallery", test))]
+pub mod side_panel;
+#[cfg(any(feature = "gallery", test))]
 pub mod table;
 #[cfg(any(feature = "gallery", test))]
 pub mod tabs;
@@ -90,6 +92,71 @@ fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
 
 #[cfg(any(feature = "gallery", test))]
 use leptos::prelude::*;
+#[cfg(any(feature = "gallery", test))]
+use wasm_bindgen::JsCast;
+#[cfg(any(feature = "gallery", test))]
+use web_sys::{Element, HtmlElement};
+
+/// Whether a key is the repeat of an Enter that is held down. It must do nothing: the press that
+/// opened a dialog or a panel would otherwise press its first control. In a textarea it still adds
+/// lines.
+#[cfg(any(feature = "gallery", test))]
+fn held_enter(key: &str, repeat: bool, in_textarea: bool) -> bool {
+    key == "Enter" && repeat && !in_textarea
+}
+
+/// What a key press in a dialog or a panel leaves to do.
+#[cfg(any(feature = "gallery", test))]
+#[derive(Debug, PartialEq)]
+enum Left {
+    /// The browser does what it always does.
+    ToBrowser,
+    /// The key has been dealt with.
+    Nothing,
+    /// The control at this place takes the focus.
+    Focus(usize),
+}
+
+/// Tab goes round within `count` controls. `at` is the place of the focused control, if one of
+/// them has the focus.
+#[cfg(any(feature = "gallery", test))]
+fn tab_key(key: &str, shift: bool, at: Option<usize>, count: usize) -> Left {
+    if key != "Tab" || count == 0 {
+        return Left::ToBrowser;
+    }
+    let last = count - 1;
+    match (at, shift) {
+        (None, false) => Left::Focus(0),
+        (None, true) => Left::Focus(last),
+        (Some(at), false) if at == last => Left::Focus(0),
+        (Some(0), true) => Left::Focus(last),
+        _ => Left::ToBrowser,
+    }
+}
+
+#[cfg(any(feature = "gallery", test))]
+fn focused() -> Option<Element> {
+    document().active_element()
+}
+
+/// The controls that Tab reaches in `within`, in their order.
+#[cfg(any(feature = "gallery", test))]
+fn controls(within: &Element) -> Vec<HtmlElement> {
+    let Ok(found) =
+        within.query_selector_all("a[href], button, input, select, textarea, summary, [tabindex]")
+    else {
+        return Vec::new();
+    };
+    (0..found.length())
+        .filter_map(|at| found.item(at)?.dyn_into::<HtmlElement>().ok())
+        .filter(|control| {
+            control.tab_index() >= 0
+                && !control.matches(":disabled").unwrap_or(false)
+                // Not rendered, for example inside something hidden.
+                && (control.offset_width() > 0 || control.offset_height() > 0)
+        })
+        .collect()
+}
 
 /// What the tests of the form controls read in the HTML of one.
 #[cfg(test)]

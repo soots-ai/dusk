@@ -18,6 +18,7 @@ use crate::{
         page_header::PageHeader,
         searchable_select::SearchableSelect,
         select::Select,
+        side_panel::{Back, SidePanel},
         table::Table,
         tabs::{Tab, Tabs},
         text_area::TextArea,
@@ -294,6 +295,8 @@ pub fn Gallery() -> impl IntoView {
         </figure>
         <h2>{t("gallery.empty-state")}</h2>
         <EmptyStateExamples/>
+        <h2>{t("gallery.side-panel")}</h2>
+        <SidePanelExamples/>
     }
 }
 
@@ -1335,6 +1338,158 @@ fn ToastExample() -> impl IntoView {
                 on_close=|()| {}
                 hidden=true
             />
+        </figure>
+    }
+}
+
+/// The side panel: one that shows one thing after another, one with only a title and a body, and
+/// one that its caller keeps closed.
+#[component]
+fn SidePanelExamples() -> impl IntoView {
+    view! {
+        <SupplierPanelExample/>
+        <NoticePanelExample/>
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <SidePanel
+                open=false
+                title=t("gallery.old-supplier.title")
+                close_label=t("gallery.close-panel")
+                on_close=|()| {}
+            >
+                <p>{t("gallery.old-supplier.text")}</p>
+            </SidePanel>
+        </figure>
+    }
+}
+
+/// What the panel of the supplier shows.
+#[derive(Clone, Copy)]
+enum Shown {
+    Supplier,
+    Contract,
+    Owner,
+}
+
+/// A panel that leads from a supplier to its contract and on to the owner, and back.
+#[component]
+fn SupplierPanelExample() -> impl IntoView {
+    let open = RwSignal::new(false);
+    let shown = RwSignal::new(Shown::Supplier);
+    let note = RwSignal::new(String::new());
+    let title = move || match shown.get() {
+        Shown::Supplier => t("gallery.acme.title"),
+        Shown::Contract => t("gallery.hosting-contract.title"),
+        Shown::Owner => t("gallery.service-owner.title"),
+    };
+    let description = Signal::derive(move || {
+        Some(match shown.get() {
+            Shown::Supplier => t("gallery.acme.description"),
+            Shown::Contract => t("gallery.hosting-contract.description"),
+            Shown::Owner => t("gallery.service-owner.description"),
+        })
+    });
+    let back = Signal::derive(move || match shown.get() {
+        Shown::Supplier => None,
+        Shown::Contract => Some(Back::new(t("gallery.acme.back"))),
+        Shown::Owner => Some(
+            Back::new(t("gallery.hosting-contract.back"))
+                .steps(t_with("gallery.steps-back", &[("count", "2")])),
+        ),
+    });
+    let footer = ViewFn::from(move || {
+        view! {
+            <Button label=t("gallery.acme.archive") on_press=|()| {}/>
+            <Button label=t("gallery.acme.done") on_press=move |()| open.set(false)/>
+        }
+    });
+
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.with-back-trail")}</figcaption>
+            <Button
+                label=t("gallery.acme.open")
+                on_press=move |()| {
+                    shown.set(Shown::Supplier);
+                    open.set(true);
+                }
+            />
+            <SidePanel
+                open=open
+                title=title
+                description=description
+                close_label=t("gallery.close-panel")
+                on_close=move |()| open.set(false)
+                back=back
+                on_back=Callback::new(move |()| {
+                    shown
+                        .update(|shown| {
+                            *shown = match shown {
+                                Shown::Owner => Shown::Contract,
+                                Shown::Contract | Shown::Supplier => Shown::Supplier,
+                            };
+                        });
+                })
+                footer=footer
+            >
+                {move || match shown.get() {
+                    Shown::Supplier => {
+                        view! {
+                            <TextField
+                                label=t("gallery.note")
+                                value=note
+                                on_input=move |text: String| note.set(text)
+                            />
+                            <Button
+                                label=t("gallery.hosting-contract.show")
+                                on_press=move |()| shown.set(Shown::Contract)
+                            />
+                        }
+                            .into_any()
+                    }
+                    Shown::Contract => {
+                        view! {
+                            <Button
+                                label=t("gallery.service-owner.show")
+                                on_press=move |()| shown.set(Shown::Owner)
+                            />
+                            <div>
+                                {(1..=40)
+                                    .map(|clause| {
+                                        let clause = clause.to_string();
+                                        view! {
+                                            <p>{t_with("gallery.clause", &[("count", &clause)])}</p>
+                                        }
+                                    })
+                                    .collect_view()}
+                            </div>
+                        }
+                            .into_any()
+                    }
+                    Shown::Owner => view! { <p>{t("gallery.service-owner.text")}</p> }.into_any(),
+                }}
+            </SidePanel>
+        </figure>
+    }
+}
+
+/// A panel with a title and a body only.
+#[component]
+fn NoticePanelExample() -> impl IntoView {
+    let open = RwSignal::new(false);
+
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.title-and-body")}</figcaption>
+            <Button label=t("gallery.notice.open") on_press=move |()| open.set(true)/>
+            <SidePanel
+                open=open
+                title=t("gallery.notice.title")
+                close_label=t("gallery.close-panel")
+                on_close=move |()| open.set(false)
+            >
+                <p>{t("gallery.notice.text")}</p>
+            </SidePanel>
         </figure>
     }
 }
