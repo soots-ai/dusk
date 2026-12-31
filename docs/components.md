@@ -329,6 +329,10 @@ The role is `checkbox`, as it is a native `input` element of type `checkbox`. Sp
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
 | Read only | Yes | `aria-readonly="true"`. It takes the focus, and a click or Space does nothing. Chrome does not report this state for a checkbox, so give `readonly_text`: it is then part of the description |
 
+The mockup has no error or read only checkbox: these are not compared. It disables a checkbox
+without a style of its own, so a disabled one is compared with `.ck2` in colours and size. The
+fading of a disabled checkbox, and the grey of a disabled box that is off, are not compared.
+
 ## Select
 
 `components::select::Select`, a field that picks one of a few options from a list. It looks like a
@@ -358,6 +362,8 @@ its keys.
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
 | Read only | Yes | `aria-readonly="true"`. It takes the focus, its list does not open and keys do not change it. Chrome does not report this state for a select, so give `readonly_text`: it is then part of the description |
 
+The mockup has no read only, disabled or error state of a select: these are not compared.
+
 ## Text area
 
 `components::text_area::TextArea`, a label, an input of more than one line and a validation
@@ -385,6 +391,8 @@ line.
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
 | Read only | Yes | The native `readonly` attribute. It takes the focus and its text can be selected |
 
+The mockup has no read only, disabled or error state of a text area: these are not compared.
+
 ## Date field
 
 `components::date_field::DateField`, a label, one date and a validation message. It looks like a
@@ -411,6 +419,8 @@ writes it, takes the keys for its day, month and year, and has a calendar.
 | Error | Yes | With a `message`: `aria-invalid="true"`, and the message below the field is its description |
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
 | Read only | Yes | The native `readonly` attribute. It takes the focus, and neither keys nor the calendar change it. Chrome does not report this state for a date input, so give `readonly_text`: it is then part of the description |
+
+The mockup has no read only, disabled or error state of a date field: these are not compared.
 
 ## File field
 
