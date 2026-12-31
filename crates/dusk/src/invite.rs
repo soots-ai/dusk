@@ -1,7 +1,8 @@
 //! `dusk invite`: invites the first administrator from the host's console. It prints a one time
-//! link to set up the account and waits. The identity provider mails that link, so the command
-//! takes a copy of the mail from the server's mail drop for as long as it runs. No mail is sent.
-//! Nothing is logged: the link and the key are secrets. See docs/image.md.
+//! link to set up the account and waits until the person has a passkey. The identity provider
+//! mails that link, so the command takes a copy of the mail from the server's mail drop for as
+//! long as it runs. No mail is sent. Nothing is logged: the link and the key are secrets.
+//! See docs/image.md.
 
 use std::{
     fs,
@@ -13,7 +14,11 @@ use std::{
 
 use axum::http::{uri::Authority, HeaderValue, Method, StatusCode};
 use serde_json::{json, Value};
-use sqlx::{Connection, PgConnection};
+use sqlx::{
+    postgres::{PgArguments, Postgres},
+    query::Query,
+    Connection, PgConnection,
+};
 use time::{macros::format_description, OffsetDateTime, UtcOffset};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -34,6 +39,8 @@ const LIMIT: Duration = Duration::from_secs(10);
 const TURN_LIMIT: Duration = Duration::from_secs(60);
 /// How long the identity provider has to mail the link.
 const MAIL_LIMIT: Duration = Duration::from_secs(30);
+/// How long to wait before looking for the passkey again.
+const PAUSE: Duration = Duration::from_secs(1);
 /// The database lock that lets one `dusk invite` at a time look at and change the invitations.
 const LOCK: i64 = 0x6475_736b_696e_7674;
 
@@ -51,19 +58,17 @@ struct Invitation {
     expires: OffsetDateTime,
 }
 
-/// Invites `email` and waits for the person. Returns why it ended.
-pub async fn run(email: &str, database: Database, identity_provider: Authority) -> String {
-    let Some(email) = address(email) else {
-        return "that is not an email address".into();
-    };
-    let wait = match config::invite_wait_from_environment() {
-        Ok(wait) => wait,
-        Err(message) => return message,
-    };
-    let (invitation, mut catcher) = match invite(&email, database, identity_provider).await {
-        Ok(invited) => invited,
-        Err(message) => return message,
-    };
+/// Invites `email` and waits for the person. Returns what to say: that the person finished, or
+/// why the command ended without that.
+pub async fn run(
+    email: &str,
+    database: Database,
+    identity_provider: Authority,
+) -> Result<String, String> {
+    let email = address(email).ok_or("that is not an email address")?;
+    let wait = config::invite_wait_from_environment()?;
+    let (invitation, mut catcher, accounts) =
+        invite(&email, database.clone(), identity_provider).await?;
 
     let expires = written(invitation.expires);
     let link = &invitation.link;
@@ -84,14 +89,31 @@ pub async fn run(email: &str, database: Database, identity_provider: Authority) 
 
     // Further mail is read and discarded. The connection closes only when the server ends.
     let mut discard = tokio::io::sink();
-    let ended = tokio::select! {
-        () = sleep(wait) => "the person did not finish in time",
-        _ = tokio::io::copy(&mut catcher.0, &mut discard) => "Dusk stopped while waiting",
+    let failure = tokio::select! {
+        () = accounts.passkey_made(&email) => None,
+        // One made at the last moment counts too.
+        () = sleep(wait) => (accounts.has_passkey(&email).await != Ok(true))
+            .then_some("the person did not finish in time"),
+        _ = tokio::io::copy(&mut catcher.0, &mut discard) => Some("Dusk stopped while waiting"),
     };
-    format!(
-        "{ended}. The invitation stays pending until {expires}. \
-         Run dusk invite {email} again for a new link."
-    )
+    if let Some(failure) = failure {
+        return Err(format!(
+            "{failure}. The invitation stays pending until {expires}. \
+             Run dusk invite {email} again for a new link."
+        ));
+    }
+    // The person has finished, whether or not that can be recorded now: the next invite asks the
+    // identity provider when it is not.
+    if let Ok(mut connection) = within(LIMIT, database.connect()).await {
+        let _ = within(LIMIT, accept(&email).execute(&mut connection)).await;
+        let _ = timeout(LIMIT, connection.close()).await;
+    }
+    Ok(format!("{email} made a passkey: the account is set up."))
+}
+
+/// Records that the person of `email` has finished.
+fn accept(email: &str) -> Query<'_, Postgres, PgArguments> {
+    sqlx::query("UPDATE invitation SET status = 'accepted' WHERE email = $1").bind(email)
 }
 
 /// Makes the invitation, or renews it, with a new link. Leaves nothing behind when it fails.
@@ -99,7 +121,7 @@ async fn invite(
     email: &str,
     database: Database,
     identity_provider: Authority,
-) -> Result<(Invitation, Catcher), String> {
+) -> Result<(Invitation, Catcher, Accounts), String> {
     let data = config::data_dir_from_environment()
         .ok_or("DUSK_DATA_DIR is required, but it is not set or empty")?;
     let identity = data.join("identity");
@@ -110,7 +132,7 @@ async fn invite(
     let invitation = record(&mut connection, &accounts, &mut catcher, email, language).await?;
     // The invitation is in; how the goodbye goes does not change that.
     let _ = timeout(LIMIT, connection.close()).await;
-    Ok((invitation, catcher))
+    Ok((invitation, catcher, accounts))
 }
 
 /// Checks that the deployment in the `identity` folder runs and that its identity provider
@@ -157,6 +179,24 @@ async fn record(
     let mut transaction = within(LIMIT, connection.begin()).await?;
     let lock = sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(LOCK);
     within(TURN_LIMIT, lock.execute(&mut *transaction)).await?;
+
+    // There is one first administrator. The person can finish after the command ended, so the
+    // identity provider is asked about every address that was invited.
+    let invited = sqlx::query_as::<_, (String, bool)>(
+        "SELECT email, bool_or(status = 'accepted') FROM invitation \
+         WHERE becomes_first_administrator GROUP BY email",
+    );
+    for (invited, accepted) in within(LIMIT, invited.fetch_all(&mut *transaction)).await? {
+        if accepted || accounts.has_passkey(&invited).await? {
+            within(LIMIT, accept(&invited).execute(&mut *transaction)).await?;
+            within(LIMIT, transaction.commit()).await?;
+            return Err(
+                "the first administrator is already there: the invited person has set up \
+                        the account"
+                    .into(),
+            );
+        }
+    }
 
     let expire = sqlx::query(
         "UPDATE invitation SET status = 'expired' \
@@ -221,18 +261,47 @@ impl Accounts {
     /// Removes the account of `email` when the person has not set it up, so that the link it got
     /// stops working.
     async fn remove_unused(&self, email: &str) -> Result<(), String> {
+        let Some(user) = self.find(email).await? else {
+            return Ok(());
+        };
+        if user["account_type"] != "new" {
+            return Err(format!("{email} has already set up an account"));
+        }
+        self.delete(&user_id(&user)?).await
+    }
+
+    /// The account of `email`, when there is one.
+    async fn find(&self, email: &str) -> Result<Option<Value>, String> {
         let path = format!("/auth/v1/users/email/{}", path_segment(email));
         let (status, user) = self.send(Method::GET, &path, "").await?;
         match status {
-            StatusCode::NOT_FOUND => Ok(()),
-            StatusCode::OK => {
-                let user: Value = serde_json::from_slice(&user).unwrap_or_default();
-                if user["account_type"] != "new" {
-                    return Err(format!("{email} has already set up an account"));
-                }
-                self.delete(&user_id(&user)?).await
-            }
+            StatusCode::NOT_FOUND => Ok(None),
+            StatusCode::OK => Ok(Some(serde_json::from_slice(&user).unwrap_or_default())),
             _ => Err(refused("look up the account", status)),
+        }
+    }
+
+    /// Whether there is an account of `email` with a passkey. It is looked up by address each
+    /// time, because inviting the address again makes a new account.
+    async fn has_passkey(&self, email: &str) -> Result<bool, String> {
+        let Some(user) = self.find(email).await? else {
+            return Ok(false);
+        };
+        let path = format!("/auth/v1/users/{}/webauthn", user_id(&user)?);
+        let (status, passkeys) = self.send(Method::GET, &path, "").await?;
+        if status != StatusCode::OK {
+            return Err(refused("list the passkeys", status));
+        }
+        serde_json::from_slice::<Vec<Value>>(&passkeys)
+            .map(|passkeys| !passkeys.is_empty())
+            .map_err(|_| "the identity provider gave no list of passkeys".into())
+    }
+
+    /// Ends once the account of `email` has a passkey. No answer is not the end of the wait: the
+    /// identity provider can be back at the next look.
+    async fn passkey_made(&self, email: &str) {
+        while self.has_passkey(email).await != Ok(true) {
+            sleep(PAUSE).await;
         }
     }
 
