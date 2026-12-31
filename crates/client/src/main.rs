@@ -5,39 +5,23 @@ mod components;
 mod gallery;
 mod i18n;
 mod icons;
+mod page_area;
 mod theme;
 
 use components::nav_link::NavLink;
 use i18n::{t, t_with};
 use icons::Icon;
-use leptos::{
-    ev::MouseEvent,
-    html::{Main, H1},
-    prelude::*,
-    wasm_bindgen::JsCast,
-    web_sys::Element,
-};
+use leptos::{ev::MouseEvent, html::H1, prelude::*, wasm_bindgen::JsCast, web_sys::Element};
 use leptos_router::{
     components::{Route, Router, Routes},
     hooks::use_location,
     path,
 };
+use page_area::{PageArea, Scrolling};
 
 /// Whether a page was already on screen: every page after the first one is a page change.
 #[derive(Clone, Copy)]
 struct PageShown(StoredValue<bool>);
-
-/// The page area below the top bar. It scrolls, not the document.
-#[derive(Clone, Copy)]
-struct PageArea(NodeRef<Main>);
-
-impl PageArea {
-    fn scroll_to_top(self) {
-        if let Some(area) = self.0.get_untracked() {
-            area.set_scroll_top(0);
-        }
-    }
-}
 
 fn main() {
     console_error_panic_hook::set_once();
@@ -53,12 +37,12 @@ fn main() {
 #[component]
 fn App() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
-    let area = PageArea(NodeRef::new());
-    provide_context(area);
+    let scrolling = Scrolling::new();
+    provide_context(scrolling);
 
     view! {
         <Router>
-            <div class="side">
+            <div class="side" node_ref=scrolling.side>
                 <p class="brand">
                     <span class="logo"></span>
                     <span class="brand-name" data-test="brand">
@@ -70,7 +54,7 @@ fn App() -> impl IntoView {
             </div>
             <div class="page">
                 <div class="bar" data-test="bar" data-mask=""></div>
-                <main node_ref=area.0 data-test="content" data-mask="">
+                <PageArea>
                     <Routes fallback=not_found>
                         <Route path=path!("/") view=|| view! { <Page title=t("nav.overview")/> }/>
                         <Route path=path!("/procedures") view=|| view! { <Page title=t("nav.procedures")/> }/>
@@ -80,7 +64,7 @@ fn App() -> impl IntoView {
                         <Route path=path!("/settings") view=|| view! { <Page title=t("nav.settings")/> }/>
                         <Route path=path!("/gallery") view=gallery_page/>
                     </Routes>
-                </main>
+                </PageArea>
             </div>
         </Router>
     }
@@ -96,7 +80,7 @@ fn Navigation() -> impl IntoView {
         let hook = label.replace('.', "-");
         view! { <NavLink href=href label=t(label) icon=icon current=current test_id=hook/> }
     };
-    let area: PageArea = expect_context();
+    let scrolling: Scrolling = expect_context();
     // The link to the page on screen opens it at its top too. Other pages do that themselves.
     let followed = move |event: MouseEvent| {
         let here = !(event.ctrl_key() || event.meta_key() || event.shift_key() || event.alt_key());
@@ -106,7 +90,7 @@ fn Navigation() -> impl IntoView {
             .and_then(|target| target.dyn_into::<Element>().ok())
             .is_some_and(|element| element.matches("a, a *").unwrap_or(false));
         if here && on_link {
-            area.scroll_to_top();
+            scrolling.to_top();
         }
     };
 
@@ -148,7 +132,7 @@ fn gallery_page() -> impl IntoView {
 fn Page(title: String) -> impl IntoView {
     let heading = NodeRef::<H1>::new();
     let PageShown(shown) = expect_context();
-    let area: PageArea = expect_context();
+    let scrolling: Scrolling = expect_context();
     let document_title = t_with("page.title", &[("page", &title)]);
 
     Effect::new(move |_| {
@@ -157,7 +141,7 @@ fn Page(title: String) -> impl IntoView {
         };
         document().set_title(&document_title);
         if shown.get_value() {
-            area.scroll_to_top();
+            scrolling.to_top();
             // Fails only for an element that cannot take the focus, which a heading with a tabindex can.
             let _ = heading.focus();
         }

@@ -130,6 +130,19 @@ main {
   padding: var(--space-page-top) var(--space-xl) var(--space-page-bottom);
 }
 
+/* On paper there is no window to fit in: the page is as long as its content. */
+@media print {
+  body {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .side,
+  main {
+    overflow: visible;
+  }
+}
+
 /* As wide as its text. */
 .page-title {
   width: fit-content;
