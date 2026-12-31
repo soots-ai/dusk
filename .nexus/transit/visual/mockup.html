@@ -2368,11 +2368,14 @@ const R0=K.render;K.render=function(){R0.apply(this,arguments);const l=window.du
 </script>
 <script>
 /* A new administrator's first visit: an empty workspace, before the baseline is started. */
+const startHash=location.hash;
 K.run('m.demo:fresh');
+/* Loading the sample data changes the address: put the asked one back, so that K.start can open it. */
+if(startHash)history.replaceState(null,'',startHash);
 document.getElementById('toast').style.display='none';
 window.duskAuth=(kind,o)=>{o=o||{};const a=document.getElementById('auth'),org=(window.duskOrgName&&window.duskOrgName())||'Northwind Logistics';
- const card=h=>`<div class="ac"><div class="alogo" role="img" aria-label="Dusk"></div><div class="acard">${h}</div></div>`;
- const go=(label,fn)=>{const id='ab'+Math.random().toString(36).slice(2,7);setTimeout(()=>{const e=document.getElementById(id);if(e)e.onclick=fn},0);return `<button type="button" class="abtn" id="${id}">${label}</button>`};
+ const card=h=>`<div class="ac"><div class="alogo" role="img" aria-label="Dusk" data-test="auth-logo"></div><div class="acard">${h}</div></div>`;
+ const go=(label,fn)=>{const id='ab'+Math.random().toString(36).slice(2,7);setTimeout(()=>{const e=document.getElementById(id);if(e)e.onclick=fn},0);return `<button type="button" class="abtn" id="${id}" data-test="auth-action">${label}</button>`};
  const enter=()=>{a.hidden=true;a.innerHTML='';try{history.replaceState(null,'','#')}catch(e){}K.render()};
  const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2392,8 +2395,8 @@ window.duskAuth=(kind,o)=>{o=o||{};const a=document.getElementById('auth'),org=(
  else if(kind==='passkey')h=idp(`<h1>Use your passkey</h1><p class="muted">${esc(o.email||'')}</p><p class="muted">Use your fingerprint, face or device PIN, or your phone or security key.</p>${go('Use passkey',enter)}<p class="note">Lost all your passkeys? Ask an administrator of your organization.</p>`);
  else if(kind==='account'){const n=window.duskPkCount();h=idp(`<h1>Your account</h1><p class="muted">Passkeys registered: ${n}</p>${warn}<label>Name of the new passkey<input class="ain" id="a-key" value="Phone" autocomplete="off"></label>${go('Register passkey',()=>{if(!val('a-key'))return window.duskAuth('account',{err:'Give the passkey a name.'});window.duskPkAdd();enter()})}${go('Back to Dusk',enter)}`)}
  else if(kind==='ended'){const r=o.reason||'expired',t={expired:['Your session has ended','For your security, sessions end after 12 hours. Sign in again to continue where you were.'],revoked:['Your session was ended','An administrator ended this session. Sign in again to continue.'],suspended:['Your access is suspended','You cannot sign in to '+org+' right now. Ask an administrator of your organization.']}[r]||[];
-  h=card(`<h1>${t[0]}</h1><p class="muted">${t[1]}</p>${r==='suspended'?'':go('Sign in',()=>window.duskAuth('signin',{}))}`)}
- else h=card(`${o.out?'<div class="warn">You have been signed out.</div>':''}<h1>Sign in to Dusk</h1><p class="muted">You will go to the sign-in page of ${esc(org)} and come back here when you are done.</p>${go('Continue to sign in',()=>window.duskAuth('email',{}))}<p class="note">Signing in happens on the sign-in page, never in Dusk.</p>`);
+  h=card(`<h1 data-test="auth-title">${t[0]}</h1><p class="muted">${t[1]}</p>${r==='suspended'?'':go('Sign in',()=>window.duskAuth('signin',{}))}`)}
+ else h=card(`${o.out?'<div class="warn">You have been signed out.</div>':''}<h1 data-test="auth-title">Sign in to Dusk</h1><p class="muted" data-mask>You will go to the sign-in page of ${esc(org)} and come back here when you are done.</p>${go('Continue to sign in',()=>window.duskAuth('email',{}))}<p class="note">Signing in happens on the sign-in page, never in Dusk.</p>`);
  a.innerHTML=h;a.hidden=false;try{history.replaceState(null,'','#auth/'+kind+(o.reason?'?reason='+o.reason:''))}catch(e){}};
 K.start=()=>{K.mode='mvp';K.cur='m-home';const h=location.hash.slice(1);K.render();if(/^settings/.test(h))window.duskDeep(h);const m=h.match(/^auth\/(invited|signin|passkey|ended)(?:\?(.*))?$/);if(m)window.duskAuth(m[1],{reason:new URLSearchParams(m[2]||'').get('reason')||'',first:0})};
 K.start();
