@@ -43,8 +43,9 @@
   --color-toast: #190f2e;
   --color-toast-text: #ffffff;
   --color-shadow: rgb(0 0 0 / 0.2);
-  /* Dims the page behind a dialog. */
+  /* Dims the page behind a dialog or a side panel. */
   --color-scrim: rgb(9 9 11 / 0.28);
+  --color-panel-shadow: rgb(0 0 0 / 0.12);
 
   /* Behind the logo, in both sets. */
   --color-logo-tile: #1a1033;
@@ -129,6 +130,13 @@
   --size-tick: 12px;
   /* The least height of a text area. */
   --height-text-area: 72px;
+  /* A side panel: its width, the spacing of its title and its shadow. */
+  --width-panel: 500px;
+  --letter-spacing-title: -0.03em;
+  --shadow-panel: -8px 0 30px var(--color-panel-shadow);
+  /* The small button: its height and the room at its sides. */
+  --height-button-small: 28px;
+  --space-button-small: 9px;
 }
 
 /* The dark set. The client marks the root element when it applies. */

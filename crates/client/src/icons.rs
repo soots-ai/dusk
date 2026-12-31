@@ -25,6 +25,10 @@ pub enum Icon {
     Package,
     #[cfg(any(feature = "gallery", test))]
     Check,
+    #[cfg(any(feature = "gallery", test))]
+    X,
+    #[cfg(any(feature = "gallery", test))]
+    ArrowLeft,
 }
 
 impl Icon {
@@ -77,6 +81,10 @@ impl Icon {
             Self::CircleCheck => &[Circle("10"), Path("m9 12 2 2 4-4")],
             #[cfg(any(feature = "gallery", test))]
             Self::Check => &[Path("M20 6 9 17l-5-5")],
+            #[cfg(any(feature = "gallery", test))]
+            Self::X => &[Path("M18 6 6 18"), Path("m6 6 12 12")],
+            #[cfg(any(feature = "gallery", test))]
+            Self::ArrowLeft => &[Path("m12 19-7-7 7-7"), Path("M19 12H5")],
             Self::FileText => &[
                 Path("M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"),
                 Path("M14 2v4a2 2 0 0 0 2 2h4"),
