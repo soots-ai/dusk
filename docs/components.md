@@ -33,26 +33,26 @@ The element of the approved mockup that each component stands for, as a selector
 |---|---|---|
 | `badge.rs` | `.badge` | |
 | `banner.rs` | `.alert` | |
-| `button.rs` | `.btn` | |
+| `button.rs` | `.btn.p`, `.btn`, `.btn.g`, `.btn.sm` | The kinds filled, outlined and quiet, and the small size |
 | `card.rs` | `.card` | |
 | `checkbox.rs` | `.ck2` | |
 | `date_field.rs` | `input.in` | The one of `type="date"` |
-| `dialog.rs` | `.modal` | |
+| `dialog.rs` | `.modal` | With its head `.dh`, body `.db` and footer `.df`, on the dimmed layer `.scrim` |
 | `empty_state.rs` | `.empty` | |
 | `file_field.rs` | none | The mockup has no file input |
 | `menu.rs` | `.swbtn`, `.swmenu` | The button, and the list it opens with its buttons |
-| `nav_link.rs` | `.ni` | |
+| `nav_link.rs` | `.side .ni` | The current one is `.ni.on` |
 | `page_header.rs` | `.ph` | |
 | `page_help.rs` | `.helpfab`, `.helpside` | The button, and the panel it opens with its head `.dh` and body `.db` |
 | `person.rs` | `.who` | The mark is `.av` |
 | `progress_bar.rs` | `.prog` | The filled part is its `i` |
-| `searchable_select.rs` | none | The mockup has no field that opens a list of options, narrows it by typing and picks one. Its field is compared with `input.in` |
+| `searchable_select.rs` | `input.in` | Its field only. The mockup has no field that opens a list of options, narrows it by typing and picks one |
 | `select.rs` | `select.in` | |
-| `side_panel.rs` | `.drawer` | |
+| `side_panel.rs` | `.drawer` | With `.dh`, `.db`, `.df` and `.scrim` as the dialog. The back trail is `.dback` |
 | `table.rs` | `.tw`, `.thsort`, `input.in` | `.thsort` is the button of a sortable heading, `input.in` the search field |
-| `tabs.rs` | `.utabs` | |
+| `tabs.rs` | `.utabs` | A tab is its `button`, the selected one `.on`, and a count `.n` |
 | `text_area.rs` | `textarea.in` | |
-| `text_field.rs` | `input.in` | |
+| `text_field.rs` | `.field`, `input.in` | The label with its field, and the field |
 | `toast.rs` | `.toast` | |
 
 ## Button
@@ -68,10 +68,21 @@ The element of the approved mockup that each component stands for, as a selector
 | `submit` | Optional. Submits the form it stands in, which then does what was asked |
 | `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software |
 | `icon_only` | Optional. Only the icon is shown. The label is then the accessible name |
-| `quiet` | Optional. A small button without a background, for what stands beside the content |
+| `kind` | Optional. `ButtonKind::Filled` (the default), `Outlined` or `Quiet`: how it looks |
+| `small` | Optional. The lower size, for tight places. Without it the button has the regular size |
 | `hidden` | Optional. Not rendered at all |
 
 The role is `button`, as it is a native `button` element.
+
+| Kind | Mockup | For |
+|---|---|---|
+| Filled | `.btn.p` | The main action of what it stands in. Used without a choice |
+| Outlined | `.btn` | An action beside the main one or on its own, and the close button of a message |
+| Quiet | `.btn.g` | What stands beside the content, such as cancel, close or back. No background, also under the pointer |
+
+Each kind has the regular size and the small one, `.btn.sm`. Under the pointer the filled and the
+outlined button change their background. A disabled one is faded. A label that is wider than
+its place wraps.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|
@@ -80,6 +91,10 @@ The role is `button`, as it is a native `button` element.
 | Empty | No | A button shows no data that could be missing, and its caller always gives it a text |
 | Error | No | A button holds no value that can be wrong. The screen reports a failed action |
 | Read only | No | A button has no value to read. One that cannot be used is disabled or hidden |
+
+The mockup has no loading button: the ring has no counterpart there and is not compared, nor is a
+disabled button under the pointer. The component does not have the mockup's kinds `.btn.ai` and
+`.btn.d`, or its size `.btn.lg`.
 
 ## Navigation link
 
@@ -103,6 +118,8 @@ The role is `link`, as it is a native `a` element. Enter follows it.
 | Error | No | A link holds no value that can be wrong. A page that does not exist says so itself |
 | Disabled | No | A link that cannot be followed is hidden |
 | Read only | No | A link has no value to read |
+
+The mockup's entry can also show a count, `.ni .cnt`, which the component does not have.
 
 ## Card
 
@@ -236,6 +253,9 @@ of the space it stands in.
 | Disabled | Yes | The native `disabled` attribute. Tab passes it |
 | Read only | Yes | The native `readonly` attribute. It takes the focus and its text can be selected |
 
+The mockup has no loading, read only, disabled or error state of a field: these are not compared.
+The component does not have the hint that the mockup can show below a field.
+
 ## Searchable select
 
 `components::searchable_select::SearchableSelect`, a field in which a person types to narrow a
@@ -273,6 +293,9 @@ only the list.
 | Read only | Yes | The native `readonly` attribute. It takes the focus, and the list does not open |
 
 Loading goes before the error, and the error before the empty text.
+
+The mockup has no searchable select: only its field is compared, with `input.in`. The list and
+the states of the component have no counterpart there.
 
 ## Checkbox
 
@@ -475,7 +498,7 @@ button. They are no actions, and the component has none of them.
 | `hidden` | Optional. Not rendered at all |
 
 The role is `alert` for an error and `status` for the other kinds. The colours only repeat the
-kind, so the text has to say what happened. The close button is a [button](#button). Where there
+kind, so the text has to say what happened. The close button is a small outlined [button](#button). Where there
 is no room for it beside the text, it moves below.
 
 | State | Applies | Behaviour, or why not |
@@ -551,6 +574,12 @@ is normally the control that opened the dialog.
 | Disabled | No | A dialog that cannot be used is not opened |
 | Read only | No | A dialog holds no value of its own. A field in it has its own state |
 
+The cancel button is the quiet [button](#button) and the confirm button the filled one.
+
+The mockup's dialog is always given a body, and has no error and no busy confirm button: the
+error, the loading state and the body left out when there is no content are not compared. The
+component does not have the cross in the head of the mockup's dialog, or its wider sizes.
+
 ## Side panel
 
 `components::side_panel::SidePanel`, a modal dialog at the right edge of the window for the detail
@@ -597,6 +626,9 @@ which is normally the control that opened the panel.
 | Error | No | A panel holds no value that can be wrong. A [banner](#banner) in the body says what failed |
 | Disabled | No | A panel that cannot be used is not opened |
 | Read only | No | A panel holds no value of its own. A field in it has its own state |
+
+In the mockup the back trail is the top of the body, where it stays while the body scrolls. Here
+it stands between the head and the body.
 
 ## Page help
 

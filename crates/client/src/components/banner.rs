@@ -3,7 +3,7 @@
 
 use leptos::{prelude::*, text_prop::TextProp};
 
-use super::button::Button;
+use super::button::{Button, ButtonKind};
 
 /// What a message is about, shown by its colours. An error interrupts assistive software.
 #[derive(Clone, Copy, Default)]
@@ -74,7 +74,12 @@ pub(super) fn message(
                     role=move || kind.get().role()
                 >
                     <p>{move || text.get()}</p>
-                    <Button label=close_label on_press=on_close/>
+                    <Button
+                        label=close_label
+                        on_press=on_close
+                        kind=ButtonKind::Outlined
+                        small=true
+                    />
                 </div>
             }
         })

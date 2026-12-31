@@ -11,7 +11,10 @@ use leptos::{
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlDialogElement, HtmlElement};
 
-use super::{button::Button, controls, focused, held_enter, tab_key, Left};
+use super::{
+    button::{Button, ButtonKind},
+    controls, focused, held_enter, tab_key, Left,
+};
 
 /// A dialog that asks the person to confirm. The page behind it cannot be reached while it is open.
 #[component]
@@ -179,12 +182,14 @@ fn OpenDialog(
                 }
             >
                 <div class="dialog-head">
-                    <h2 class="dialog-title" id=title_id.clone()>
-                        {move || title.get()}
-                    </h2>
-                    <p class="dialog-text" id=text_id.clone()>
-                        {move || text.get()}
-                    </p>
+                    <div class="dialog-heading">
+                        <h2 class="dialog-title" id=title_id.clone()>
+                            {move || title.get()}
+                        </h2>
+                        <p class="dialog-text" id=text_id.clone()>
+                            {move || text.get()}
+                        </p>
+                    </div>
                 </div>
                 <div class="dialog-body" data-scrolls="true">
                     {content.map(|content| content())}
@@ -201,7 +206,7 @@ fn OpenDialog(
                     }}
                 </div>
                 <div class="dialog-actions">
-                    <Button label=cancel_label on_press=on_cancel/>
+                    <Button label=cancel_label on_press=on_cancel kind=ButtonKind::Quiet/>
                     // The form confirms, so that Enter in a field and a click are the same.
                     <Button label=confirm_label on_press=|()| {} loading=loading submit=true/>
                 </div>
@@ -318,6 +323,17 @@ mod tests {
             let left = key_down(key, shift, at, 3, on_cancel);
             (left, count.get_untracked())
         })
+    }
+
+    #[test]
+    fn dialog_cancel_is_quiet_beside_the_filled_confirm() {
+        let html = render(State::default());
+        let [cancel, confirm] = buttons(&html);
+        assert_eq!(attribute(cancel.0, "data-quiet"), Some("true"), "{html}");
+        for mark in ["data-quiet", "data-outlined", "data-small"] {
+            assert_eq!(attribute(confirm.0, mark), None, "{html}");
+        }
+        assert_eq!(attribute(cancel.0, "data-small"), None, "{html}");
     }
 
     #[test]

@@ -27,6 +27,7 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--color-info` | `--in` | `#1d4ed8` | `#93c5fd` |
 | `--color-action` | `--pri` | `#190f2e` | `#c51b61` |
 | `--color-action-text` | `--onpri` | `#ffffff` | `#ffffff` |
+| `--color-action-hover` | `.btn.p:hover` background | `#33274f` | `#e0246f` |
 | `--color-badge-neutral` | `--muted` | `#f1ecf5` | `#201829` |
 | `--color-badge-neutral-text` | `--fg` | `#1a0a2e` | `#ffffff` |
 | `--color-badge-good` | `--okb` | `#dcfce7` | `#11351f` |
@@ -101,6 +102,8 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--width-panel` | `.drawer` width | `500px` | `500px` |
 | `--letter-spacing-title` | `h2` letter-spacing, in `.dh` | `-0.03em` | `-0.03em` |
 | `--shadow-panel` | `.drawer` box-shadow | `-8px 0 30px var(--color-panel-shadow)` | `-8px 0 30px var(--color-panel-shadow)` |
+| `--height-button` | `.btn` height | `34px` | `34px` |
+| `--space-button` | `.btn` padding, at the sides | `12px` | `12px` |
 | `--height-button-small` | `.btn.sm` height | `28px` | `28px` |
 | `--space-button-small` | `.btn.sm` padding, at the sides | `9px` | `9px` |
 | `--color-avatar` | `--tbg-e4e4e7`, behind `.av` | `#e4e4e7` | `#332a40` |

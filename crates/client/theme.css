@@ -18,6 +18,8 @@
   --color-attention: #b45309;
   --color-action: #190f2e;
   --color-action-text: #ffffff;
+  /* A filled button under the pointer. */
+  --color-action-hover: #33274f;
   --color-card: #ffffff;
   --color-border: #e4dcec;
   --color-border-dashed: #d4d4d8;
@@ -142,7 +144,9 @@
   --width-panel: 500px;
   --letter-spacing-title: -0.03em;
   --shadow-panel: -8px 0 30px var(--color-panel-shadow);
-  /* The small button: its height and the room at its sides. */
+  /* A button: its height and the room at its sides, and those of the small one. */
+  --height-button: 34px;
+  --space-button: 12px;
   --height-button-small: 28px;
   --space-button-small: 9px;
   /* The height of a progress bar, and the size of a person's mark. */
@@ -183,6 +187,7 @@
   --color-info: #93c5fd;
   --color-attention: #fbbf24;
   --color-action: #c51b61;
+  --color-action-hover: #e0246f;
   --color-action-text: #ffffff;
   --color-card: #15101d;
   --color-border: #332a40;

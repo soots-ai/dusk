@@ -10,7 +10,11 @@ use leptos::{
     text_prop::TextProp,
 };
 
-use super::{button::Button, controls, elements, held_enter, side_panel::focus_first};
+use super::{
+    button::{Button, ButtonKind},
+    controls, elements, held_enter,
+    side_panel::focus_first,
+};
 use crate::icons::Icon;
 
 /// One part of the help: a heading and the text below it.
@@ -198,7 +202,8 @@ fn OpenPanel(help: Help, on_close: Callback<()>) -> impl IntoView {
                     on_press=on_close
                     icon=Icon::X
                     icon_only=true
-                    quiet=true
+                    kind=ButtonKind::Quiet
+                    small=true
                 />
             </div>
             <div class="page-help-body" data-scrolls="true">
