@@ -90,3 +90,54 @@ fn the_page_loads_only_from_its_own_server() {
         assert!(own, "the page loads {address}");
     }
 }
+
+/// The answer to `GET <path>`.
+fn get(address: SocketAddr, path: &str) -> String {
+    let mut client = connect(address);
+    client.set_read_timeout(Some(WAIT)).unwrap();
+    write!(
+        client,
+        "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut answer = String::new();
+    client.read_to_string(&mut answer).unwrap();
+    answer
+}
+
+#[test]
+fn the_page_is_served_and_ready_names_a_database_that_does_not_answer() {
+    // It takes connections and never answers one.
+    let database = TcpListener::bind("127.0.0.1:0").unwrap();
+    let database = (database.local_addr().unwrap(), database);
+    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    let listen = free.local_addr().unwrap();
+    drop(free);
+    let log = tempfile::NamedTempFile::new().unwrap();
+    // One open file for both, so that neither writes over the other.
+    let output = log.reopen().unwrap();
+    let _server = Server(
+        Command::new(env!("CARGO_BIN_EXE_dusk"))
+            .args(["--listen", &listen.to_string()])
+            .args(["--identity-provider", "127.0.0.1:9"])
+            .arg("--database")
+            .arg(format!("postgres://someone:kept-out@{}/dusk", database.0))
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let page = get(listen, "/");
+    assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+
+    let ready = get(listen, "/ready");
+    assert!(ready.starts_with("HTTP/1.1 503"), "{ready}");
+    let body = ready.split_once("\r\n\r\n").unwrap().1;
+    assert_eq!(body, "not ready: database, identity provider\n");
+
+    let page = get(listen, "/");
+    assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+    let log = std::fs::read_to_string(log.path()).unwrap();
+    assert!(log.contains("GET /ready 503"), "{log}");
+    assert!(!log.contains("kept-out"), "the password is in the log");
+}
