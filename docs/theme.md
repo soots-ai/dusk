@@ -112,6 +112,7 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--radius-menu` | `.swmenu` border-radius | `12px` | `12px` |
 | `--space-menu-gap` | `.swmenu` gap | `2px` | `2px` |
 | `--line-height-tight` | `.swwho` line-height | `1.3` | `1.3` |
+| `--space-mark` | `.thsort` gap | `5px` | `5px` |
 
 ## Without a counterpart
 

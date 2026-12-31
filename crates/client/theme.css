@@ -151,6 +151,8 @@
   --space-menu-gap: 2px;
   --line-height-tight: 1.3;
   --shadow-menu: 0 8px 24px var(--color-menu-shadow);
+  /* A sortable heading: between its text and its mark. */
+  --space-mark: 5px;
 }
 
 /* The dark set. The client marks the root element when it applies. */
