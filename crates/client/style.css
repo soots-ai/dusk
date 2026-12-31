@@ -950,6 +950,52 @@ textarea.field-input {
   margin-top: var(--space-md);
 }
 
+/* The progress bar component. It keeps its height in a column that has no room left. */
+.progress {
+  flex-shrink: 0;
+  height: var(--height-progress);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-badge-neutral);
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-action);
+}
+
+/* The person component. The mark keeps its size beside a long name, which wraps. */
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  max-width: 100%;
+  font-size: var(--font-size-md);
+  font-weight: 400;
+  line-height: var(--line-height);
+  color: var(--color-text);
+}
+
+.person-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-avatar);
+  height: var(--size-avatar);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-avatar-text);
+  background: var(--color-avatar);
+}
+
+.person-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* One example in the development gallery. */
 .example {
   display: flex;
@@ -966,7 +1012,8 @@ textarea.field-input {
 .example > .card,
 .example > .table-scroll,
 .example > .field,
-.example > .banner {
+.example > .banner,
+.example > .progress {
   align-self: stretch;
 }
 

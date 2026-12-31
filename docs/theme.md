@@ -103,6 +103,10 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--shadow-panel` | `.drawer` box-shadow | `-8px 0 30px var(--color-panel-shadow)` | `-8px 0 30px var(--color-panel-shadow)` |
 | `--height-button-small` | `.btn.sm` height | `28px` | `28px` |
 | `--space-button-small` | `.btn.sm` padding, at the sides | `9px` | `9px` |
+| `--color-avatar` | `--tbg-e4e4e7`, behind `.av` | `#e4e4e7` | `#332a40` |
+| `--color-avatar-text` | `--tfg-3f3f46`, in `.av` | `#3f3f46` | `#ece6f5` |
+| `--height-progress` | `.prog` height | `8px` | `8px` |
+| `--size-avatar` | `.av` width and height | `26px` | `26px` |
 
 ## Without a counterpart
 

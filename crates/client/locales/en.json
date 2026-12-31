@@ -309,5 +309,21 @@
   "gallery.notice.title": "Maintenance tonight",
   "gallery.notice.text": "The portal is closed from 22:00.",
   "gallery.old-supplier.title": "Old supplier",
-  "gallery.old-supplier.text": "No longer used"
+  "gallery.old-supplier.text": "No longer used",
+  "gallery.progress-bar": "Progress bar",
+  "gallery.nothing-done": "Nothing done",
+  "gallery.partly-done": "Partly done",
+  "gallery.all-done": "All done",
+  "gallery.supplier-checks": "Supplier checks",
+  "gallery.contract-reviews": "Contract reviews",
+  "gallery.risk-treatment": "Risk treatment",
+  "gallery.old-checks": "Old checks",
+  "gallery.person": "Person",
+  "gallery.short-name": "Short name",
+  "gallery.long-name": "Long name",
+  "gallery.person.maximiliana": "Maximiliana van den Heuvel-Achterberg",
+  "gallery.person.pieter": "Pieter Smit",
+  "gallery.initials.ana": "AD",
+  "gallery.initials.maximiliana": "MH",
+  "gallery.initials.pieter": "PS"
 }

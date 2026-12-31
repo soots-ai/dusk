@@ -16,6 +16,8 @@ use crate::{
         file_field::FileField,
         nav_link::NavLink,
         page_header::PageHeader,
+        person::Person,
+        progress_bar::ProgressBar,
         searchable_select::SearchableSelect,
         select::Select,
         side_panel::{Back, SidePanel},
@@ -297,6 +299,33 @@ pub fn Gallery() -> impl IntoView {
         <EmptyStateExamples/>
         <h2>{t("gallery.side-panel")}</h2>
         <SidePanelExamples/>
+        <h2>{t("gallery.progress-bar")}</h2>
+        <ProgressBarExample caption="gallery.nothing-done" name="gallery.supplier-checks" value=0/>
+        <ProgressBarExample caption="gallery.partly-done" name="gallery.contract-reviews" value=40/>
+        <ProgressBarExample caption="gallery.all-done" name="gallery.risk-treatment" value=100/>
+        <ProgressBarExample
+            caption="gallery.hidden"
+            name="gallery.old-checks"
+            value=60
+            hidden=true
+        />
+        <h2>{t("gallery.person")}</h2>
+        <PersonExample
+            caption="gallery.short-name"
+            name="gallery.person.ana"
+            initials="gallery.initials.ana"
+        />
+        <PersonExample
+            caption="gallery.long-name"
+            name="gallery.person.maximiliana"
+            initials="gallery.initials.maximiliana"
+        />
+        <PersonExample
+            caption="gallery.hidden"
+            name="gallery.person.pieter"
+            initials="gallery.initials.pieter"
+            hidden=true
+        />
     }
 }
 
@@ -1469,6 +1498,38 @@ fn SupplierPanelExample() -> impl IntoView {
                     Shown::Owner => view! { <p>{t("gallery.service-owner.text")}</p> }.into_any(),
                 }}
             </SidePanel>
+        </figure>
+    }
+}
+
+/// One state of the progress bar. `caption` and `name` are keys of the language files.
+#[component]
+fn ProgressBarExample(
+    caption: &'static str,
+    name: &'static str,
+    value: i32,
+    #[prop(optional)] hidden: bool,
+) -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <ProgressBar name=t(name) value=value hidden=hidden/>
+        </figure>
+    }
+}
+
+/// One state of the person. The texts are keys of the language files.
+#[component]
+fn PersonExample(
+    caption: &'static str,
+    name: &'static str,
+    initials: &'static str,
+    #[prop(optional)] hidden: bool,
+) -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>{t(caption)}</figcaption>
+            <Person name=t(name) initials=t(initials) hidden=hidden/>
         </figure>
     }
 }
