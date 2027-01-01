@@ -141,8 +141,8 @@ The table `session` holds one row for each session:
 | `end_reason` | Why it ended, as below; empty while it has not |
 | `provider_end_due` | Whether the identity provider is still to end a signed out session |
 
-A sign out is recorded when the person signs out; any other end at the first request that finds it. A row is deleted at a sign in, once it is a
-day past `expires_at`.
+A sign out is recorded when the person signs out; any other end at the first request that finds it.
+A row is deleted at a sign in, once it is a day past `expires_at`.
 
 | `end_reason` | The session ended because |
 |---|---|
