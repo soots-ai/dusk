@@ -8,11 +8,9 @@ pub mod button;
 pub mod card;
 #[cfg(any(feature = "gallery", test))]
 pub mod checkbox;
-#[cfg(any(feature = "gallery", test))]
 pub mod date_field;
 #[cfg(any(feature = "gallery", feature = "test-action", test))]
 pub mod dialog;
-#[cfg(any(feature = "gallery", test))]
 pub mod empty_state;
 #[cfg(any(feature = "gallery", test))]
 pub mod file_field;
@@ -29,11 +27,9 @@ pub mod person;
 pub mod progress_bar;
 #[cfg(any(feature = "gallery", test))]
 pub mod searchable_select;
-#[cfg(any(feature = "gallery", test))]
 pub mod select;
 #[cfg(any(feature = "gallery", test))]
 pub mod side_panel;
-#[cfg(any(feature = "gallery", test))]
 pub mod table;
 #[cfg(any(feature = "gallery", test))]
 pub mod tabs;
@@ -45,7 +41,6 @@ pub mod text_field;
 pub mod toast;
 
 /// An id of its own for a form control, which its label and message point to.
-#[cfg(any(feature = "gallery", test))]
 fn field_id() -> String {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -54,7 +49,6 @@ fn field_id() -> String {
 }
 
 /// The ids of what describes a form control: its message, and the note that it is read only.
-#[cfg(any(feature = "gallery", test))]
 fn described_by(id: &str, message: bool, note: bool) -> Option<String> {
     let message = message.then(|| format!("{id}-message"));
     let note = note.then(|| format!("{id}-readonly"));
@@ -66,7 +60,6 @@ fn described_by(id: &str, message: bool, note: bool) -> Option<String> {
 
 /// The caller's words for read only, while a control is it, for the controls whose role cannot
 /// say so. It is not shown: assistive software reads it as part of the control's description.
-#[cfg(any(feature = "gallery", test))]
 fn readonly_note(readonly: Signal<bool>, text: Signal<Option<String>>, id: &str) -> impl IntoView {
     let id = format!("{id}-readonly");
     move || {
@@ -81,7 +74,6 @@ fn readonly_note(readonly: Signal<bool>, text: Signal<Option<String>>, id: &str)
 }
 
 /// The validation message below a form control, with the id that describes the control.
-#[cfg(any(feature = "gallery", test))]
 fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
     move || {
         let id = id.clone();
@@ -95,7 +87,6 @@ fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
     }
 }
 
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 use leptos::prelude::*;
 #[cfg(any(feature = "gallery", feature = "test-action", test))]
 use wasm_bindgen::{JsCast, JsValue};

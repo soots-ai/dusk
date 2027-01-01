@@ -17,6 +17,44 @@ written, the action stays refused and the log gets an error line.
 
 A payload holds no secret, link, token, key or email address. Rows cannot be erased.
 
+## The list
+
+A person with `read_security_events` reads the events in **Settings**, **Security events**, at
+`/settings/events`. The list only reads: nothing in it changes or removes an event. Anyone else
+sees that the list is not available for their role.
+
+| Column | Shows |
+|---|---|
+| When | `occurred_at` in UTC, as `YYYY-MM-DD HH:MM`. The filters take these days |
+| Who | the email address of the acting person, or that it was the server's console |
+| Action | the action in words. Every [refusal](refusals.md) is **Action denied** |
+| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, and an invitation's `account` shows as the invited email address |
+| Hash | the first 8 hexadecimal digits of `hash` |
+
+The newest event is first. **Save for next time** keeps the search and the filters of the signed
+in person in that browser.
+
+### The list endpoint
+
+`GET /api/security-events` is what the page asks. Every parameter may be left out:
+
+| Parameter | Takes |
+|---|---|
+| `search` | a text that the row holds, in any letter case. Every character counts as itself |
+| `person` | the email address of the acting person |
+| `action` | an action key, or `denied` for the refusals |
+| `from`, `to` | the first and the last day, as `YYYY-MM-DD`, both included |
+| `sort` | `when`, `who`, `action`, `detail` or `hash` |
+| `order` | `asc` or `desc`. Without `sort` and `order` the newest is first |
+| `lang` | `en` (the default) or `nl`: the words that `search` and `sort` go by |
+
+| Status | Meaning |
+|---|---|
+| 200 | `{"events": […], "total": …, "people": […], "actions": […]}`: the events asked for, how many there are in all, and what they can be filtered by |
+| 400 | a parameter cannot be used |
+| 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
+| 403 `{"reason": "not_allowed", …}` | the person lacks the capability. The refusal is recorded |
+
 ## Tables
 
 `security_event` has one row for each event:

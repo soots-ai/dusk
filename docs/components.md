@@ -73,7 +73,7 @@ the reason. A test fails for a file in `components/` without a row:
 | `loading` | Optional. Busy with what was asked |
 | `disabled` | Optional. Cannot be used now |
 | `submit` | Optional. Submits the form it stands in, which then does what was asked |
-| `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software |
+| `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software. It can be a signal: the picture then changes while the button and the focus stay |
 | `icon_only` | Optional. Only the icon is shown. The label is then the accessible name |
 | `kind` | Optional. `ButtonKind::Filled` (the default), `Outlined` or `Quiet`: how it looks |
 | `small` | Optional. The lower size, for tight places. Without it the button has the regular size |
@@ -215,6 +215,15 @@ does not read: `↕`, `↑` when the rows ascend by that column and `↓` when t
 column heading then has `aria-sort`. Activating it sorts ascending, activating it again turns the
 order round, and another heading starts ascending. Numbers sort as numbers and text regardless of
 letter case. Rows with equal values keep the caller's order, both ways.
+
+**Sorting elsewhere.** A caller that sorts its rows itself, such as by asking the server, gives
+`sortable` and `sorted` but no `values`: the rows stay as given.
+
+**A search field on its own.** `components::table::SearchField` is the field of the table, for a
+caller that does the search itself and places the field where it wants. It takes `label`, the
+accessible name, `placeholder`, `value` and `on_input`, which gets the whole text after each
+change. It is a native `search` field. It has no states of its own: its caller hides, and reports
+loading and errors, around it.
 
 **Searching.** The field leaves the rows in which some cell contains the text, regardless of
 letter case. Each cell is looked at on its own, and a number in its plain form, such as `10` or

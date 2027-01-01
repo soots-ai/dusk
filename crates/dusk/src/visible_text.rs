@@ -8,7 +8,7 @@ use crate::language_files;
 
 /// Strings of the client's Rust code that are never shown: names that the browser reads, and names
 /// of placeholders.
-const NOT_TEXT: [&str; 30] = [
+const NOT_TEXT: [&str; 38] = [
     "(prefers-color-scheme: dark)",
     "alert",
     "bad",
@@ -23,13 +23,19 @@ const NOT_TEXT: [&str; 30] = [
     "dusk.theme",
     "en",
     "error",
+    "events.action.{key}",
+    "events.capability.{key}",
     "good",
     "info",
     "lang",
+    "label",
     "light",
+    "lowercase",
     "neutral",
     "nl",
     "page",
+    "search",
+    "shown",
     "start",
     "status",
     "submit",
@@ -38,6 +44,8 @@ const NOT_TEXT: [&str; 30] = [
     "tab",
     "text",
     "toast",
+    "total",
+    "value",
     "warning",
 ];
 /// `aria-busy` and `aria-disabled` take this one.
@@ -48,9 +56,10 @@ const MACROS: [&str; 5] = ["debug_warn", "error", "include_str", "path", "warn"]
 /// element's id.
 const LOOKUPS: [&str; 4] = ["draw", "matches", "part", "query_selector_all"];
 /// Attributes whose value is not shown. `data-` attributes are not either.
-const HIDDEN_ATTRIBUTES: [&str; 21] = [
+const HIDDEN_ATTRIBUTES: [&str; 22] = [
     "aria-autocomplete",
     "aria-hidden",
+    "aria-live",
     "autocomplete",
     "class",
     "d",

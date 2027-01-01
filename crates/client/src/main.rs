@@ -1,5 +1,7 @@
 //! The Dusk web client: the side navigation and the pages beside it. What they hold comes from
 //! the areas.
+// The native tests render views, whose nested types need more than the default of 128.
+#![recursion_limit = "256"]
 
 mod account;
 mod areas;
