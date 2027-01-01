@@ -84,4 +84,5 @@ areas! {
     sign_in,
     invitations,
     test_action,
+    catalog,
 }
