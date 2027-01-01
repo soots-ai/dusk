@@ -19,7 +19,7 @@ use leptos_router::{
     path,
 };
 use page_area::{PageArea, Scrolling};
-use sign_in::AuthScreen;
+use sign_in::{AuthScreen, Unreachable};
 
 /// Whether a page was already on screen: every page after the first one is a page change.
 #[derive(Clone, Copy)]
@@ -44,7 +44,7 @@ fn App() -> impl IntoView {
     match sign_in::screen(&path, &location.search().unwrap_or_default()) {
         Some(screen) => view! { <AuthScreen screen=screen/> }.into_any(),
         None => {
-            sign_in::require_session();
+            provide_context(sign_in::require_session());
             view! { <Workspace/> }.into_any()
         }
     }
@@ -169,6 +169,7 @@ fn Page(title: String) -> impl IntoView {
         <h1 node_ref=heading class="page-title" tabindex="-1" data-test="title">
             {title}
         </h1>
+        <Unreachable/>
     }
 }
 

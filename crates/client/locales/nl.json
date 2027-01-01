@@ -417,5 +417,7 @@
   "signed-out.expired.title": "Je sessie is verlopen",
   "signed-out.expired.description": "Voor je veiligheid eindigen sessies na 12 uur. Meld je opnieuw aan om verder te gaan waar je was.",
   "signed-out.suspended.title": "Je toegang is geschorst",
-  "signed-out.suspended.description": "Je kunt je nu niet aanmelden bij je organisatie. Vraag het een beheerder van je organisatie."
+  "signed-out.suspended.description": "Je kunt je nu niet aanmelden bij je organisatie. Vraag het een beheerder van je organisatie.",
+  "unreachable.title": "Kan de server niet bereiken",
+  "unreachable.retry": "Opnieuw proberen"
 }

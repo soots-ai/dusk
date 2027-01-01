@@ -1,5 +1,5 @@
-//! A banner: a message that stays in the page until it is closed. Its states are described in
-//! `docs/components.md`.
+//! A banner: a message that stays in the page until its caller hides it. Its states are described
+//! in `docs/components.md`.
 
 use leptos::{prelude::*, text_prop::TextProp};
 
@@ -10,7 +10,10 @@ use crate::icons::Icon;
 #[derive(Clone, Copy, Default)]
 pub enum MessageKind {
     Error,
+    // No screen shows these two yet.
+    #[cfg(any(feature = "gallery", test))]
     Success,
+    #[cfg(any(feature = "gallery", test))]
     Warning,
     #[default]
     Info,
@@ -21,7 +24,9 @@ impl MessageKind {
     fn name(self) -> &'static str {
         match self {
             Self::Error => "error",
+            #[cfg(any(feature = "gallery", test))]
             Self::Success => "success",
+            #[cfg(any(feature = "gallery", test))]
             Self::Warning => "warning",
             Self::Info => "info",
         }
@@ -30,24 +35,27 @@ impl MessageKind {
     fn role(self) -> &'static str {
         match self {
             Self::Error => "alert",
-            Self::Success | Self::Warning | Self::Info => "status",
+            _ => "status",
         }
     }
 }
 
-/// A message in the page, with a button to close it.
+/// A message in the page, with one button: to close it, or for what the caller offers to do.
 #[component]
 pub fn Banner(
     /// The visible message.
     #[prop(into)]
     text: TextProp,
     #[prop(into, optional)] kind: Signal<MessageKind>,
-    /// The text of the close button, which is also its accessible name.
+    /// The text of the button, which is also its accessible name.
     #[prop(into)]
     close_label: TextProp,
-    /// Runs when the person closes it. The caller then hides or removes it.
+    /// Runs when the person presses the button. To close the banner, the caller hides it.
     #[prop(into)]
     on_close: Callback<()>,
+    /// What the button asked for is running: the button is busy and does not activate.
+    #[prop(into, optional)]
+    loading: Signal<bool>,
     /// A picture before the text, in the colour of the kind, hidden from assistive software.
     #[prop(optional)]
     icon: Option<Icon>,
@@ -55,7 +63,8 @@ pub fn Banner(
     #[prop(into, optional)]
     hidden: Signal<bool>,
 ) -> impl IntoView {
-    message("banner", icon, text, kind, close_label, on_close, hidden)
+    let button = (on_close, loading);
+    message("banner", icon, text, kind, close_label, button, hidden)
 }
 
 /// What a banner and a toast have in common: their role, the text and the close button.
@@ -65,7 +74,8 @@ pub(super) fn message(
     text: TextProp,
     kind: Signal<MessageKind>,
     close_label: TextProp,
-    on_close: Callback<()>,
+    // What the button does, and whether that is running.
+    (on_close, loading): (Callback<()>, Signal<bool>),
     hidden: Signal<bool>,
 ) -> impl IntoView {
     move || {
@@ -85,6 +95,7 @@ pub(super) fn message(
                     <Button
                         label=close_label
                         on_press=on_close
+                        loading=loading
                         kind=ButtonKind::Outlined
                         small=true
                     />
@@ -158,6 +169,17 @@ mod tests {
         assert!(html.contains(r#"aria-hidden="true""#), "{html}");
         assert!(html.find("<svg") < html.find("Saved"), "{html}");
         assert!(!render(MessageKind::Error, false).contains("<svg"));
+    }
+
+    #[test]
+    fn banner_loading_says_on_its_button_that_it_is_busy() {
+        let owner = Owner::new();
+        let html = owner.with(|| {
+            view! { <Banner text="Saved" close_label="Retry" on_close=|()| {} loading=true/> }
+                .to_html()
+        });
+        assert!(html.contains(r#"aria-busy="true""#), "{html}");
+        assert!(!render(MessageKind::Info, false).contains("aria-busy"));
     }
 
     #[test]

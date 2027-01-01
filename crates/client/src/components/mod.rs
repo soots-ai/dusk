@@ -3,7 +3,6 @@
 // No screen uses these yet: only the gallery and the tests build them.
 #[cfg(any(feature = "gallery", test))]
 pub mod badge;
-#[cfg(any(feature = "gallery", test))]
 pub mod banner;
 pub mod button;
 #[cfg(any(feature = "gallery", test))]

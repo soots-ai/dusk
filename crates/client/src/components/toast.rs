@@ -29,7 +29,9 @@ pub fn Toast(
     #[prop(into, optional)]
     hidden: Signal<bool>,
 ) -> impl IntoView {
-    message("toast", None, text, kind, close_label, on_close, hidden)
+    // Closing takes no time, so the button is never busy.
+    let button = (on_close, false.into());
+    message("toast", None, text, kind, close_label, button, hidden)
 }
 
 #[cfg(test)]

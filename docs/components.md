@@ -510,13 +510,14 @@ button. They are no actions, and the component has none of them.
 |---|---|
 | `text` | The visible message |
 | `kind` | Optional. `MessageKind::Info` (the default), `Success`, `Warning` or `Error`: the colours and the role |
-| `close_label` | The text of the close button, which is also its accessible name |
-| `on_close` | Runs when the person closes it. The caller then hides or removes it |
+| `close_label` | The text of its button, which is also its accessible name. The button closes the banner, or does what this text says, such as try again |
+| `on_close` | Runs when the person presses the button. To close the banner, the caller hides or removes it |
+| `loading` | Optional. What the button asked for is running: it is busy, as a [button](#button) is, and does not activate |
 | `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text in the colour of the kind and hidden from assistive software |
 | `hidden` | Optional. Not rendered at all |
 
 The role is `alert` for an error and `status` for the other kinds. The colours only repeat the
-kind, so the text has to say what happened. The close button is a small outlined [button](#button). Where there
+kind, so the text has to say what happened. The button is a small outlined [button](#button). Where there
 is no room for it beside the text, it moves below. The icon, the text and the button stand at
 the top.
 
@@ -526,9 +527,9 @@ of `.alert` and `.btn.sm` are taken.
 | State | Applies | Behaviour, or why not |
 |---|---|---|
 | Empty | No | A banner is its text, which the caller always gives it. With nothing to say, hide it |
-| Loading | No | What holds the banner says that it is loading. A message is shown once there is one |
+| Loading | Yes | The button is busy while `loading`: what it asked for is running. What loads in place of a message is said by what holds the banner |
 | Error | Yes | The kind `Error`: an alert |
-| Disabled | No | A message cannot be unavailable, and it can always be closed |
+| Disabled | No | A message cannot be unavailable, and its button is never disabled |
 | Read only | No | A banner holds no value that could be changed |
 
 ## Toast
@@ -537,7 +538,8 @@ of `.alert` and `.btn.sm` are taken.
 `crates/client/style.css`. It stands in a `components::toast::ToastStack`, which keeps toasts at
 the lower edge of the window, one over the other. A screen has one stack.
 
-The inputs, the roles and the close button are those of the [banner](#banner), without the icon.
+The inputs, the roles and the close button are those of the [banner](#banner), without the icon
+and `loading`.
 
 The mockup has no red toast and no close button in a toast: of these, only the sizes of `.toast`
 and `.btn.sm` are taken. With its button, a toast is higher than the mockup's.

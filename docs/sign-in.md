@@ -127,9 +127,16 @@ docker exec dusk psql -c "UPDATE session SET expires_at = now() - interval '1 mi
 | 401 | `{"reason": "expired"}` | The session is older than 12 hours | goes to `/signed-out?reason=expired` |
 | 403 | `{"reason": "revoked"}` | The session was ended, for example by a refused renewal, or the person or account may not come in | goes to `/signed-out?reason=revoked` |
 | 403 | `{"reason": "suspended"}` | The person is suspended | goes to `/signed-out?reason=suspended` |
-| 503 | | The database or the identity provider cannot be asked | stays in the workspace, without data |
+| 503 | | The database or the identity provider cannot be asked | stays on the page, without data, and says [that the server can't be reached](#when-the-server-cannot-check) |
 
 The pages `/signin` and `/signed-out` need neither the database nor the identity provider.
+
+### When the server cannot check
+
+When the web client gets no usable answer, it shows Can't reach the server below the heading of the
+page, with a button Try again. That is so for a 503, for any other answer that is not in the table,
+for a request that fails and when there is no answer within 15 seconds. The button asks again and
+goes where the answer says.
 
 ## Joining
 
