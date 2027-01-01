@@ -1,5 +1,8 @@
-//! The Dusk web client: the side navigation and the pages beside it.
+//! The Dusk web client: the side navigation and the pages beside it. What they hold comes from
+//! the areas.
 
+mod account;
+mod areas;
 mod components;
 #[cfg(feature = "gallery")]
 mod gallery;
@@ -9,17 +12,19 @@ mod page_area;
 mod sign_in;
 mod theme;
 
+use areas::Link;
 use components::nav_link::NavLink;
 use i18n::{t, t_with};
-use icons::Icon;
-use leptos::{ev::MouseEvent, html::H1, prelude::*, wasm_bindgen::JsCast, web_sys::Element};
+use leptos::{
+    ev::MouseEvent, html::H1, prelude::*, tachys::view::iterators::StaticVec, wasm_bindgen::JsCast,
+    web_sys::Element,
+};
 use leptos_router::{
-    components::{Route, Router, Routes},
+    components::{Router, Routes},
     hooks::use_location,
-    path,
 };
 use page_area::{PageArea, Scrolling};
-use sign_in::{AuthScreen, Unreachable};
+use sign_in::Unreachable;
 
 /// Whether a page was already on screen: every page after the first one is a page change.
 #[derive(Clone, Copy)]
@@ -41,8 +46,12 @@ fn App() -> impl IntoView {
     let location = window().location();
     // Fails only outside a page, where nothing runs this.
     let path = location.pathname().unwrap_or_default();
-    match sign_in::screen(&path, &location.search().unwrap_or_default()) {
-        Some(screen) => view! { <AuthScreen screen=screen/> }.into_any(),
+    let search = location.search().unwrap_or_default();
+    match areas::ALL
+        .iter()
+        .find_map(|area| (area.screen)(&path, &search))
+    {
+        Some(screen) => screen,
         None => {
             provide_context(sign_in::require_session());
             view! { <Workspace/> }.into_any()
@@ -56,6 +65,11 @@ fn Workspace() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
     let scrolling = Scrolling::new();
     provide_context(scrolling);
+    let pages: StaticVec<_> = areas::ALL
+        .iter()
+        .flat_map(|area| (area.pages)())
+        .collect::<Vec<_>>()
+        .into();
 
     view! {
         <Router>
@@ -72,15 +86,7 @@ fn Workspace() -> impl IntoView {
             <div class="page">
                 <div class="bar" data-test="bar" data-mask=""></div>
                 <PageArea>
-                    <Routes fallback=not_found>
-                        <Route path=path!("/") view=|| view! { <Page title=t("nav.overview")/> }/>
-                        <Route path=path!("/procedures") view=|| view! { <Page title=t("nav.procedures")/> }/>
-                        <Route path=path!("/registers") view=|| view! { <Page title=t("nav.registers")/> }/>
-                        <Route path=path!("/tasks") view=|| view! { <Page title=t("nav.tasks")/> }/>
-                        <Route path=path!("/reports") view=|| view! { <Page title=t("nav.reports")/> }/>
-                        <Route path=path!("/settings") view=|| view! { <Page title=t("nav.settings")/> }/>
-                        <Route path=path!("/gallery") view=gallery_page/>
-                    </Routes>
+                    <Routes fallback=not_found children=ToChildren::to_children(move || pages)/>
                 </PageArea>
             </div>
         </Router>
@@ -91,7 +97,7 @@ fn Workspace() -> impl IntoView {
 #[component]
 fn Navigation() -> impl IntoView {
     let path = use_location().pathname;
-    let link = move |href: &'static str, label: &'static str, icon: Icon| {
+    let link = move |Link { href, label, icon }: Link| {
         let current = Signal::derive(move || is_current(href, &path.read()));
         // "nav.tasks" is found as "nav-tasks".
         let hook = label.replace('.', "-");
@@ -113,12 +119,7 @@ fn Navigation() -> impl IntoView {
 
     view! {
         <nav aria-label=t("nav.label") on:click=followed>
-            {link("/", "nav.overview", Icon::House)}
-            {link("/procedures", "nav.procedures", Icon::ListChecks)}
-            {link("/registers", "nav.registers", Icon::Library)}
-            {link("/tasks", "nav.tasks", Icon::CircleCheck)}
-            {link("/reports", "nav.reports", Icon::FileText)}
-            {link("/settings", "nav.settings", Icon::Settings)}
+            {areas::ALL.iter().filter_map(|area| area.link).map(link).collect_view()}
         </nav>
     }
 }
@@ -131,17 +132,6 @@ fn is_current(href: &str, path: &str) -> bool {
 
 fn not_found() -> impl IntoView {
     view! { <Page title=t("not-found.title")/> }
-}
-
-#[cfg(feature = "gallery")]
-fn gallery_page() -> impl IntoView {
-    view! { <gallery::Gallery/> }
-}
-
-/// Without the feature the address is like any other unknown one.
-#[cfg(not(feature = "gallery"))]
-fn gallery_page() -> impl IntoView {
-    not_found()
 }
 
 /// A page with its heading, which takes the focus when the page changes.

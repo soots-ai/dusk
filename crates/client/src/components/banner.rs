@@ -1,5 +1,5 @@
-//! A banner: a message that stays in the page until its caller hides it. Its states are described
-//! in `docs/components.md`.
+//! A banner: a message that stays in the page until its caller hides it. Also the notice, which
+//! has no button. Their states are described in `docs/components.md`.
 
 use leptos::{prelude::*, text_prop::TextProp};
 
@@ -65,6 +65,21 @@ pub fn Banner(
 ) -> impl IntoView {
     let button = (on_close, loading);
     message("banner", icon, text, kind, close_label, button, hidden)
+}
+
+/// A short message about what just happened, which stays for as long as the page does. It has no
+/// button.
+#[component]
+pub fn Notice(
+    /// The visible message.
+    #[prop(into)]
+    text: TextProp,
+) -> impl IntoView {
+    view! {
+        <p class="notice" role="status">
+            {move || text.get()}
+        </p>
+    }
 }
 
 /// What a banner and a toast have in common: their role, the text and the close button.

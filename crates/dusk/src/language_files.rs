@@ -1,14 +1,60 @@
-//! Checks that the two language files of the web client agree. See docs/languages.md.
+//! Checks that the language files of the web client agree. See docs/languages.md.
 
-use std::{collections::BTreeMap, env, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env, fs,
+    path::{Path, PathBuf},
+};
 
-const FILES: [&str; 2] = ["locales/en.json", "locales/nl.json"];
+const FILES: [&str; 2] = ["en.json", "nl.json"];
 
-fn texts(file: &str) -> BTreeMap<String, String> {
+pub type Texts = BTreeMap<String, String>;
+
+fn client() -> PathBuf {
     let server = env::var("CARGO_MANIFEST_DIR").expect("cargo names the package folder");
-    let path = Path::new(&server).join("../client").join(file);
-    let text = fs::read_to_string(path).expect("a language file can be read");
+    Path::new(&server).join("../client")
+}
+
+/// `locales` of the client, which holds the shared files, and the folder of each area in it.
+fn folders() -> Vec<PathBuf> {
+    let shared = client().join("locales");
+    let mut folders: Vec<PathBuf> = fs::read_dir(&shared)
+        .expect("the language folder can be listed")
+        .map(|entry| entry.expect("the language folder can be listed").path())
+        .filter(|path| path.is_dir())
+        .collect();
+    folders.sort();
+    folders.insert(0, shared);
+    folders
+}
+
+/// The path as it is named in a message.
+fn named(path: &Path) -> String {
+    let path = path.strip_prefix(client()).unwrap_or(path);
+    format!("crates/client/{}", path.display())
+}
+
+fn texts(path: &Path) -> Texts {
+    let file = named(path);
+    let text = fs::read_to_string(path).unwrap_or_else(|error| panic!("{file}: {error}"));
     serde_json::from_str(&text).unwrap_or_else(|error| panic!("{file}: {error}"))
+}
+
+/// The English and the Dutch texts of every folder together. A key belongs to one folder.
+pub fn all_texts() -> [Texts; 2] {
+    FILES.map(|file| {
+        let mut all = Texts::new();
+        let mut from = BTreeMap::new();
+        for path in folders().iter().map(|folder| folder.join(file)) {
+            for (key, text) in texts(&path) {
+                if let Some(other) = from.insert(key.clone(), named(&path)) {
+                    panic!("{key} is in both {other} and {}", named(&path));
+                }
+                all.insert(key, text);
+            }
+        }
+        all
+    })
 }
 
 /// The `{name}` placeholders of a text, in order of name.
@@ -24,20 +70,26 @@ fn placeholders(text: &str) -> Vec<&str> {
 
 #[test]
 fn both_language_files_hold_the_same_keys() {
-    let [english, dutch] = FILES.map(texts);
-    let mut missing = Vec::new();
-    for (file, has, other) in [(FILES[0], &english, &dutch), (FILES[1], &dutch, &english)] {
-        for key in other.keys().filter(|key| !has.contains_key(*key)) {
-            missing.push(format!("crates/client/{file} lacks {key}"));
+    // Refuses a key that two folders use.
+    let [all, _] = all_texts();
+    let mut missing = BTreeSet::new();
+    for folder in folders() {
+        let paths = FILES.map(|file| folder.join(file));
+        let [english, dutch] = [texts(&paths[0]), texts(&paths[1])];
+        for (path, has, other) in [(&paths[0], &english, &dutch), (&paths[1], &dutch, &english)] {
+            for key in other.keys().filter(|key| !has.contains_key(*key)) {
+                missing.insert(format!("{} lacks {key}", named(path)));
+            }
         }
     }
-    assert!(!english.is_empty(), "no text was checked");
+    let missing: Vec<_> = missing.into_iter().collect();
+    assert!(!all.is_empty(), "no text was checked");
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
 #[test]
 fn a_text_has_the_same_placeholders_in_both_languages() {
-    let [english, dutch] = FILES.map(texts);
+    let [english, dutch] = all_texts();
     let mut different = Vec::new();
     for (key, text) in &english {
         let Some(other) = dutch.get(key) else {

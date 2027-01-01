@@ -43,6 +43,58 @@ The server checks on **every request** that the person is active and still linke
 and that the identity provider still has the account, enabled. A session that fails this once is
 ended and does not come back.
 
+### Sign out
+
+A person signs out with **Sign out** in the account card of **Settings**. The browser then shows the
+sign in page, which says that they have been signed out. Only this session ends: the sessions of the
+same person in other browsers go on.
+
+The button sends `POST /api/sign-out`. The server
+
+1. records the end of the session, with the reason `signed_out`. From then on the old cookie gets
+   401, also when it is sent again by hand;
+2. ends the identity provider's own session of this sign in, which revokes its refresh tokens, and
+   revokes the refresh token it holds. The next sign in in that browser asks for the passkey again;
+3. removes the cookie.
+
+The answer is 204. It is 403 when the request does not come from a page of Dusk, so that another
+website cannot sign a person out: the browser must say `Sec-Fetch-Site: same-origin`, or, when it
+sends no such header, name the public address of Dusk in `Origin`. It is 503 when the database
+cannot record the end. The session then goes on, and the page says that the person is not signed
+out.
+
+When the identity provider does not answer, the session in Dusk ends all the same, at once. The
+server keeps in the database what is still to be done and tries again every few seconds, also
+after a restart, so the provider's end follows when it answers again.
+
+The identity provider is set to revoke the refresh tokens of a session at every logout
+(`token_revoke_on_logout`), also when a person logs out on its own pages.
+
+#### Try a sign out
+
+The refresh token of a session is in the column `refresh_token` of its row in the table `session`.
+The row is found by the SHA-256 hash of the cookie's value: copy the value of
+`__Host-dusk_session` from the browser, and **before** you sign out take the token (without a
+container, [sign in with psql](migrations.md#sign-in-with-psql)):
+
+```sh
+docker exec dusk psql -At -c "SELECT refresh_token FROM session WHERE token_hash = sha256('<cookie value>')"
+```
+
+Sign out, then send the token to the identity provider with Dusk's own client. Use the public
+address of your deployment, and `$DUSK_DATA_DIR/identity/keys/dusk-client` for the secret without
+a container:
+
+```sh
+curl -w ' %{http_code}\n' https://dusk.example.org/auth/v1/oidc/token \
+  -d grant_type=refresh_token -d client_id=dusk \
+  -d refresh_token='<refresh token>' \
+  -d client_secret="$(docker exec dusk cat /var/lib/dusk/identity/keys/dusk-client)"
+```
+
+The identity provider refuses it with a 4xx status. A refresh token works once: one that the
+identity provider accepted cannot be tried again.
+
 ### Renewal
 
 An access token lasts 30 minutes. A session is due for renewal a minute before that. At the next
@@ -87,13 +139,15 @@ The table `session` holds one row for each session:
 | `provider_session` | The identity provider's own session: the `sid` claim of the ID token |
 | `ended_at` | When the session ended; empty while it has not |
 | `end_reason` | Why it ended, as below; empty while it has not |
+| `provider_end_due` | Whether the identity provider is still to end a signed out session |
 
-An end is recorded at the first request that finds it. A row is deleted at a sign in, once it is a
-day past `expires_at`.
+A sign out is recorded when the person signs out; any other end at the first request that finds it.
+A row is deleted at a sign in, once it is a day past `expires_at`.
 
 | `end_reason` | The session ended because |
 |---|---|
 | `expired` | it reached `expires_at` |
+| `signed_out` | the person signed out |
 | `refresh_refused` | the identity provider refused to renew it, or there was no refresh token to renew it with |
 | `account_unavailable` | the account is disabled at the identity provider, or deleted there |
 | `person_suspended` | the person is suspended |
@@ -123,7 +177,7 @@ docker exec dusk psql -c "UPDATE session SET expires_at = now() - interval '1 mi
 | Status | Body | Meaning | The web client |
 |---|---|---|---|
 | 200 | `{"id": …, "email": …}` | The person who is signed in | shows the workspace |
-| 401 | `{"reason": "none"}` | No session | goes to `/signin` |
+| 401 | `{"reason": "none"}` | No session, also after a [sign out](#sign-out) | goes to `/signin` |
 | 401 | `{"reason": "expired"}` | The session is older than 12 hours | goes to `/signed-out?reason=expired` |
 | 403 | `{"reason": "revoked"}` | The session was ended, for example by a refused renewal, or the person or account may not come in | goes to `/signed-out?reason=revoked` |
 | 403 | `{"reason": "suspended"}` | The person is suspended | goes to `/signed-out?reason=suspended` |
