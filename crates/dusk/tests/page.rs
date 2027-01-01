@@ -148,10 +148,12 @@ fn without_a_database_the_session_is_neither_confirmed_nor_denied() {
 
 #[test]
 fn an_unknown_address_under_api_is_not_found() {
-    let _turn = turn();
-    let (listen, _server) = start(
-        Command::new(env!("CARGO_BIN_EXE_dusk")).args(["--identity-provider", "127.0.0.1:9"]),
-    );
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
+        command.args(["--identity-provider", "127.0.0.1:9"]);
+        command
+    });
     // Not the page, which every other unknown address gets.
     for path in ["/api", "/api/", "/api/no-such-address", "/api/no/such"] {
         let answer = get(listen, path);
@@ -166,17 +168,17 @@ fn every_address_has_its_status_and_body_and_a_line_in_the_log() {
     const NOT_FOUND: &str = "Not found.\n";
     const NO_PROVIDER: &str = "The identity provider is not reachable.\n";
     const PAGE: &str = "<!doctype html>\n";
-    let _turn = turn();
-    let log = tempfile::NamedTempFile::new().unwrap();
     // Nothing answers on port 1.
-    let (listen, _server) = start(
-        Command::new(env!("CARGO_BIN_EXE_dusk"))
+    let (listen, server) = common::start("127.0.0.1", WAIT, None, |listen| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
+        command
             .args(["--identity-provider", "127.0.0.1:1"])
             .args(["--database", "postgres://someone:kept-out@127.0.0.1:1/dusk"])
             .env_remove("DUSK_PUBLIC_URL")
-            .env_remove("DUSK_LOG_LEVEL")
-            .stdout(log.reopen().unwrap()),
-    );
+            .env_remove("DUSK_LOG_LEVEL");
+        command
+    });
     let mut lines = vec![format!("INFO listening on {listen}")];
     for (method, path, status, start_of_body, event) in [
         ("GET", "/", 200, PAGE, ""),
@@ -247,7 +249,7 @@ fn every_address_has_its_status_and_body_and_a_line_in_the_log() {
         lines.push(format!("INFO {method} {path} {status}"));
     }
 
-    let log = std::fs::read_to_string(log.path()).unwrap();
+    let log = server.log();
     let logged: Vec<&str> = log
         .lines()
         .map(|line| {
