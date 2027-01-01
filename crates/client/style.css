@@ -1610,6 +1610,8 @@ main:focus-visible,
 
 .passkeys > b {
   flex: 0 0 29.2%;
+  /* A card breaks words anywhere, which the name does not need. */
+  min-width: max-content;
 }
 
 .passkeys > div {
