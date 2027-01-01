@@ -5,6 +5,8 @@
 [access]
 # A refresh token is good from its issue, not only shortly before the access token expires.
 disable_refresh_token_nbf = true
+# A logout revokes the refresh tokens of the session.
+token_revoke_on_logout = true
 
 [bootstrap]
 # Read at the first start only: the API keys that image/start.sh creates.

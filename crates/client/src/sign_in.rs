@@ -5,12 +5,12 @@ use std::pin::pin;
 
 use futures::future::{select, Either};
 use gloo_timers::future::TimeoutFuture;
-use leptos::{prelude::*, task::spawn_local};
+use leptos::{ev, prelude::*, task::spawn_local};
 use serde::Deserialize;
 
 use crate::{
     components::{
-        banner::{Banner, MessageKind},
+        banner::{Banner, MessageKind, Notice},
         button::Button,
     },
     i18n::t,
@@ -18,11 +18,15 @@ use crate::{
 
 /// Where the sign in starts: the server sends the browser on to the identity provider.
 const START: &str = "/api/sign-in";
+/// The sign in page as a person sees it who just signed out.
+const SIGNED_OUT: &str = "/signin?signed-out";
 
 /// A page for a person who is not signed in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Screen {
     SignIn,
+    /// The sign in page, saying that the person signed out.
+    SignedOut,
     Revoked,
     Expired,
     Suspended,
@@ -31,7 +35,17 @@ pub enum Screen {
 /// The screen at the address `path` with the query `search`. `None`: a page of the workspace.
 pub fn screen(path: &str, search: &str) -> Option<Screen> {
     match path {
-        "/signin" => Some(Screen::SignIn),
+        "/signin" => Some(
+            if search
+                .trim_start_matches('?')
+                .split('&')
+                .any(|part| part == "signed-out")
+            {
+                Screen::SignedOut
+            } else {
+                Screen::SignIn
+            },
+        ),
         "/signed-out" => Some(
             search
                 .trim_start_matches('?')
@@ -55,7 +69,7 @@ struct Reply {
 }
 
 /// Where a refusal sends the browser. Only a clear "no" does.
-fn destination(status: u16, reason: &str) -> Option<&'static str> {
+pub fn destination(status: u16, reason: &str) -> Option<&'static str> {
     if status != 401 && status != 403 {
         return None;
     }
@@ -69,7 +83,7 @@ fn destination(status: u16, reason: &str) -> Option<&'static str> {
 }
 
 /// How long the client waits for an answer: longer than the server takes to give up.
-const LIMIT_MS: u32 = 15_000;
+pub const LIMIT_MS: u32 = 15_000;
 
 /// What the question about the session led to.
 enum Answer {
@@ -135,7 +149,29 @@ pub fn require_session() -> SessionCheck {
         asking: RwSignal::new(false),
     };
     check.ask();
+    // A page that the browser kept for Back shows what it showed then: ask again.
+    window_event_listener(ev::pageshow, move |event| {
+        if event.persisted() {
+            check.ask();
+        }
+    });
     check
+}
+
+/// Asks the server to end the session, and then leaves for the sign in page, which says so.
+/// `false`: the server did not confirm it, so the person may still be signed in.
+pub async fn sign_out() -> bool {
+    let request = pin!(gloo_net::http::Request::post("/api/sign-out").send());
+    let confirmed = matches!(
+        select(request, TimeoutFuture::new(LIMIT_MS)).await,
+        Either::Left((Ok(response), _)) if response.status() == 204
+    );
+    if confirmed {
+        // Back does not return to the page that was signed out. Fails only for an address that
+        // is none, which this is not.
+        let _ = window().location().replace(SIGNED_OUT);
+    }
+    confirmed
 }
 
 /// What a page says while the server cannot be reached, with the way to ask again.
@@ -165,7 +201,7 @@ fn go(address: &str) {
 #[component]
 pub fn AuthScreen(screen: Screen) -> impl IntoView {
     let (title, text) = match screen {
-        Screen::SignIn => ("sign-in.title", "sign-in.description"),
+        Screen::SignIn | Screen::SignedOut => ("sign-in.title", "sign-in.description"),
         Screen::Revoked => ("signed-out.revoked.title", "signed-out.revoked.description"),
         Screen::Expired => ("signed-out.expired.title", "signed-out.expired.description"),
         Screen::Suspended => (
@@ -176,17 +212,23 @@ pub fn AuthScreen(screen: Screen) -> impl IntoView {
     let title = t(title);
     document().set_title(&title);
     let action = match screen {
-        Screen::SignIn => Some((t("sign-in.action"), START)),
+        Screen::SignIn | Screen::SignedOut => Some((t("sign-in.action"), START)),
         Screen::Revoked | Screen::Expired => Some((t("signed-out.action"), "/signin")),
         Screen::Suspended => None,
     };
-    let sign_in = screen == Screen::SignIn;
+    let sign_in = matches!(screen, Screen::SignIn | Screen::SignedOut);
 
     view! {
         <div class="auth">
             <div class="auth-column">
                 <div class="auth-logo" role="img" aria-label=t("app.name") data-test="auth-logo"></div>
                 <div class="auth-card">
+                    {(screen == Screen::SignedOut)
+                        .then(|| {
+                            view! {
+                                <Notice text=t("sign-in.signed-out")/>
+                            }
+                        })}
                     <h1 class="auth-title" data-test="auth-title">
                         {title}
                     </h1>

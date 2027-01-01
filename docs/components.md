@@ -532,6 +532,12 @@ of `.alert` and `.btn.sm` are taken.
 | Disabled | No | A message cannot be unavailable, and its button is never disabled |
 | Read only | No | A banner holds no value that could be changed |
 
+### Notice
+
+`components::banner::Notice` is a short message about what just happened, such as on the sign in
+page after a sign out. It takes only `text`, has the role `status`, has no button and stays for as
+long as the page does. It is styled by `.notice`, from `#auth .warn` of the mockup.
+
 ## Toast
 
 `components::toast::Toast`, a short message above the page, styled by `.toast` in

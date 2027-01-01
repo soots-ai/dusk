@@ -44,6 +44,8 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--color-banner-warning-border` | `--tbd-fde68a` | `#fde68a` | `#6f612a` |
 | `--color-banner-info` | `--tbg-eff6ff` | `#eff6ff` | `#16273b` |
 | `--color-banner-info-border` | `--tbd-bfdbfe` | `#bfdbfe` | `#2a496f` |
+| `--color-notice` | `#auth .warn` background | `#fffaeb` | `#2a2412` |
+| `--color-notice-border` | `#auth .warn` border | `#f1dca0` | `#5a4a1c` |
 | `--color-toast` | `--pri`, behind `.toast` | `#190f2e` | `#c51b61` |
 | `--color-toast-text` | `--onpri`, in `.toast` | `#ffffff` | `#ffffff` |
 | `--color-shadow` | shadow of `.toast` and `.modal` | `rgb(0 0 0 / 0.2)` | `rgb(0 0 0 / 0.2)` |

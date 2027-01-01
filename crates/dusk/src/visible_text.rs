@@ -4,6 +4,8 @@
 
 use std::{collections::BTreeSet, env, fs, path::Path};
 
+use crate::language_files;
+
 /// Strings of the client's Rust code that are never shown: names that the browser reads, and names
 /// of placeholders.
 const NOT_TEXT: [&str; 30] = [
@@ -456,10 +458,13 @@ fn in_style(code: &str) -> Vec<String> {
         .collect()
 }
 
+/// `keys` are those of all language files. `shell` are those of the shared files, the only ones
+/// that the server fills into a page.
 fn check(
     client: &Path,
     folder: &Path,
     keys: &BTreeSet<String>,
+    shell: &BTreeSet<String>,
     checked: &mut usize,
     found: &mut Vec<String>,
 ) {
@@ -467,7 +472,7 @@ fn check(
         let path = entry.expect("the client folder can be listed").path();
         if path.is_dir() {
             if path != client.join("target") {
-                check(client, &path, keys, checked, found);
+                check(client, &path, keys, shell, checked, found);
             }
             continue;
         }
@@ -488,7 +493,7 @@ fn check(
             "css" => found.extend(in_style(&code).iter().map(|t| format!("{name}: {t:?}"))),
             "js" => found.push(format!("{name}: this check cannot read JavaScript")),
             _ => found.extend(
-                in_markup(&code, keys)
+                in_markup(&code, shell)
                     .iter()
                     .map(|t| format!("{name}: {t:?}")),
             ),
@@ -503,9 +508,11 @@ fn no_visible_text_is_written_outside_the_language_files() {
     let english = fs::read_to_string(client.join("locales/en.json")).expect("the English file");
     let english: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(&english).expect("the English file is read");
-    let keys = english.keys().cloned().collect();
+    let shell = english.keys().cloned().collect();
+    let [all, _] = language_files::all_texts();
+    let keys = all.into_keys().collect();
     let (mut checked, mut found) = (0, Vec::new());
-    check(&client, &client, &keys, &mut checked, &mut found);
+    check(&client, &client, &keys, &shell, &mut checked, &mut found);
     assert!(checked > 0, "no client file was checked");
     assert!(
         found.is_empty(),

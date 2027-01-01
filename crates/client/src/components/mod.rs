@@ -5,13 +5,12 @@
 pub mod badge;
 pub mod banner;
 pub mod button;
-#[cfg(any(feature = "gallery", test))]
 pub mod card;
 #[cfg(any(feature = "gallery", test))]
 pub mod checkbox;
 #[cfg(any(feature = "gallery", test))]
 pub mod date_field;
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 pub mod dialog;
 #[cfg(any(feature = "gallery", test))]
 pub mod empty_state;
@@ -96,23 +95,23 @@ fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
     }
 }
 
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 use leptos::prelude::*;
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 use wasm_bindgen::{JsCast, JsValue};
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 use web_sys::{Element, HtmlElement, NodeList};
 
 /// Whether a key is the repeat of an Enter that is held down. It must do nothing: the press that
 /// opened a dialog or a panel would otherwise press its first control. In a textarea it still adds
 /// lines.
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn held_enter(key: &str, repeat: bool, in_textarea: bool) -> bool {
     key == "Enter" && repeat && !in_textarea
 }
 
 /// What a key press in a dialog or a panel leaves to do.
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 #[derive(Debug, PartialEq)]
 enum Left {
     /// The browser does what it always does.
@@ -125,7 +124,7 @@ enum Left {
 
 /// Tab goes round within `count` controls. `at` is the place of the focused control, if one of
 /// them has the focus.
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn tab_key(key: &str, shift: bool, at: Option<usize>, count: usize) -> Left {
     if key != "Tab" || count == 0 {
         return Left::ToBrowser;
@@ -140,14 +139,14 @@ fn tab_key(key: &str, shift: bool, at: Option<usize>, count: usize) -> Left {
     }
 }
 
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn focused() -> Option<Element> {
     document().active_element()
 }
 
 /// The controls that Tab reaches in `within`, in their order. A body that scrolls, marked
 /// `data-scrolls`, is one of them while it overflows and has no control to scroll it from.
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn controls(within: &Element) -> Vec<HtmlElement> {
     for body in elements(within.query_selector_all("[data-scrolls]")) {
         let overflows = body.scroll_height() > body.client_height()
@@ -159,7 +158,7 @@ fn controls(within: &Element) -> Vec<HtmlElement> {
 }
 
 /// The elements in `within` that are in the Tab order by themselves or by their `tabindex`.
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn tab_stops(within: &Element) -> Vec<HtmlElement> {
     let found =
         within.query_selector_all("a[href], button, input, select, textarea, summary, [tabindex]");
@@ -175,7 +174,7 @@ fn tab_stops(within: &Element) -> Vec<HtmlElement> {
 }
 
 /// The elements that a lookup in the page found, in their order.
-#[cfg(any(feature = "gallery", test))]
+#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn elements(found: Result<NodeList, JsValue>) -> Vec<HtmlElement> {
     let Ok(found) = found else {
         return Vec::new();

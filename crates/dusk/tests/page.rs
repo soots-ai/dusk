@@ -83,11 +83,16 @@ fn the_page_loads_only_from_its_own_server() {
 
 /// The answer to `GET <path>`.
 fn get(address: SocketAddr, path: &str) -> String {
+    request(address, "GET", path)
+}
+
+/// The answer to a request without a body.
+fn request(address: SocketAddr, method: &str, path: &str) -> String {
     let mut client = connect(address);
     client.set_read_timeout(Some(WAIT)).unwrap();
     write!(
         client,
-        "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
     let mut answer = String::new();
@@ -139,4 +144,120 @@ fn without_a_database_the_session_is_neither_confirmed_nor_denied() {
     let answer = get(listen, "/api/session");
     assert!(answer.starts_with("HTTP/1.1 503"), "{answer}");
     assert_eq!(answer.split_once("\r\n\r\n").unwrap().1, "");
+}
+
+#[test]
+fn an_unknown_address_under_api_is_not_found() {
+    let _turn = turn();
+    let (listen, _server) = start(
+        Command::new(env!("CARGO_BIN_EXE_dusk")).args(["--identity-provider", "127.0.0.1:9"]),
+    );
+    // Not the page, which every other unknown address gets.
+    for path in ["/api", "/api/", "/api/no-such-address", "/api/no/such"] {
+        let answer = get(listen, path);
+        assert!(answer.starts_with("HTTP/1.1 404"), "{path}: {answer}");
+        let body = answer.split_once("\r\n\r\n").unwrap().1;
+        assert_eq!(body, "Not found.\n", "{path}");
+    }
+}
+
+#[test]
+fn every_address_has_its_status_and_body_and_a_line_in_the_log() {
+    const NOT_FOUND: &str = "Not found.\n";
+    const NO_PROVIDER: &str = "The identity provider is not reachable.\n";
+    const PAGE: &str = "<!doctype html>\n";
+    let _turn = turn();
+    let log = tempfile::NamedTempFile::new().unwrap();
+    // Nothing answers on port 1.
+    let (listen, _server) = start(
+        Command::new(env!("CARGO_BIN_EXE_dusk"))
+            .args(["--identity-provider", "127.0.0.1:1"])
+            .args(["--database", "postgres://someone:kept-out@127.0.0.1:1/dusk"])
+            .env_remove("DUSK_PUBLIC_URL")
+            .env_remove("DUSK_LOG_LEVEL")
+            .stdout(log.reopen().unwrap()),
+    );
+    let mut lines = vec![format!("INFO listening on {listen}")];
+    for (method, path, status, start_of_body, event) in [
+        ("GET", "/", 200, PAGE, ""),
+        ("GET", "/procedures", 200, PAGE, ""),
+        ("GET", "/signin", 200, PAGE, ""),
+        ("GET", "/signed-out", 200, PAGE, ""),
+        ("GET", "/nowhere", 200, PAGE, ""),
+        (
+            "GET",
+            "/ready",
+            503,
+            "not ready: database, identity provider\n",
+            "",
+        ),
+        (
+            "GET",
+            "/api/session",
+            503,
+            "",
+            "WARN a session could not be checked: the database could not be used",
+        ),
+        (
+            "GET",
+            "/api/sign-in",
+            503,
+            "Dusk cannot sign you in right now. Try again later.\n",
+            "WARN sign in: DUSK_PUBLIC_URL is not set",
+        ),
+        (
+            "GET",
+            "/api/sign-in/callback",
+            303,
+            "",
+            "WARN sign in: the state does not match a sign in of this browser",
+        ),
+        ("GET", "/api", 404, NOT_FOUND, ""),
+        ("GET", "/api/nothing", 404, NOT_FOUND, ""),
+        ("GET", "/assets", 404, NOT_FOUND, ""),
+        ("GET", "/assets/nothing", 404, NOT_FOUND, ""),
+        (
+            "GET",
+            "/auth/v1/nothing",
+            502,
+            NO_PROVIDER,
+            "ERROR the identity provider did not answer: client error (Connect)",
+        ),
+        ("POST", "/", 405, "", ""),
+        ("POST", "/ready", 405, "", ""),
+        ("POST", "/api/session", 405, "", ""),
+        ("POST", "/api/nothing", 404, NOT_FOUND, ""),
+    ] {
+        let answer = request(listen, method, path);
+        let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+        let wanted = format!("HTTP/1.1 {status} ");
+        assert!(head.starts_with(&wanted), "{method} {path}: {answer}");
+        let same = match start_of_body {
+            PAGE => body.starts_with(PAGE),
+            whole => body == whole,
+        };
+        assert!(same, "{method} {path}: {answer}");
+        if path == "/api/sign-in/callback" {
+            let head = head.to_ascii_lowercase();
+            assert!(head.contains("\r\nlocation: /signin"), "{answer}");
+        }
+        if !event.is_empty() {
+            lines.push(event.to_string());
+        }
+        lines.push(format!("INFO {method} {path} {status}"));
+    }
+
+    let log = std::fs::read_to_string(log.path()).unwrap();
+    let logged: Vec<&str> = log
+        .lines()
+        .map(|line| {
+            // `dusk: <time> <level> <message>`, and for a request the milliseconds at the end.
+            let line = line.strip_prefix("dusk: ").expect("the line names dusk");
+            let line = line.split_once(' ').expect("a time").1;
+            line.rsplit_once(' ')
+                .filter(|(_, last)| last.ends_with("ms"))
+                .map_or(line, |(line, _)| line)
+        })
+        .collect();
+    assert_eq!(logged, lines);
 }

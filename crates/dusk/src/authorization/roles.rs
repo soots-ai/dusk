@@ -73,17 +73,21 @@ pub(crate) fn table() -> &'static [(&'static str, &'static [&'static str])] {
     TABLE
 }
 
+/// Every capability of the table, each once, without the names of the roles.
+pub(crate) fn capabilities() -> BTreeSet<&'static str> {
+    TABLE
+        .iter()
+        .flat_map(|(_, capabilities)| capabilities.iter().copied())
+        .collect()
+}
+
 /// The policy interface with the policies the server ships: a person may do in the organization,
 /// and on any record, what the table gives to their role.
 ///
 /// The schema is strict: a type of record that registers an attribute of its own has to declare
 /// it on `Record`, as an optional one.
 pub(crate) fn authorization() -> anyhow::Result<Authorization> {
-    let capabilities: BTreeSet<&str> = TABLE
-        .iter()
-        .flat_map(|(_, capabilities)| capabilities.iter().copied())
-        .collect();
-    let capabilities: Vec<&str> = capabilities.into_iter().collect();
+    let capabilities = Vec::from_iter(capabilities());
     let schema = format!(
         "entity Organization; \
          entity Role; \

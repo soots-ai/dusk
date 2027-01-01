@@ -1,0 +1,20 @@
+{
+  "sign-in.title": "Aanmelden bij Dusk",
+  "sign-in.description": "Je gaat naar de aanmeldpagina van je organisatie en komt hier terug als je klaar bent.",
+  "sign-in.action": "Doorgaan naar aanmelden",
+  "sign-in.note": "Aanmelden gebeurt op de aanmeldpagina, nooit in Dusk.",
+  "sign-in.signed-out": "Je bent uitgelogd.",
+  "recent-sign-in.title": "Bevestig dat jij het bent",
+  "recent-sign-in.text": "Voor deze actie moet je kort geleden zijn aangemeld. Meld je opnieuw aan om door te gaan.",
+  "recent-sign-in.action": "Opnieuw aanmelden",
+  "recent-sign-in.cancel": "Annuleren",
+  "signed-out.action": "Aanmelden",
+  "signed-out.revoked.title": "Je sessie is beëindigd",
+  "signed-out.revoked.description": "Een beheerder heeft deze sessie beëindigd. Meld je opnieuw aan om door te gaan.",
+  "signed-out.expired.title": "Je sessie is verlopen",
+  "signed-out.expired.description": "Voor je veiligheid eindigen sessies na 12 uur. Meld je opnieuw aan om verder te gaan waar je was.",
+  "signed-out.suspended.title": "Je toegang is geschorst",
+  "signed-out.suspended.description": "Je kunt je nu niet aanmelden bij je organisatie. Vraag het een beheerder van je organisatie.",
+  "unreachable.title": "Kan de server niet bereiken",
+  "unreachable.retry": "Opnieuw proberen"
+}
