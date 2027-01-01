@@ -111,7 +111,8 @@ add_key() {
 }
 
 # Creates Dusk's own client at the identity provider: its secret, and its entry for the identity
-# provider. It is confidential, asks for MFA and has the authorization code flow only.
+# provider. It is confidential, asks for MFA and has the authorization code flow, and refresh
+# tokens to renew its sessions with.
 add_client() {
   local value
   # The identity provider takes exactly 64 characters.
@@ -122,7 +123,7 @@ add_client() {
     exit 1
   fi
   printf '%s\n' "$value" > "$client_secret"
-  printf '[{"id":"dusk","name":"Dusk","secret":{"Plain":"%s"},"redirect_uris":["%s/api/sign-in/callback"],"enabled":true,"flows_enabled":["authorization_code"],"access_token_alg":"EdDSA","id_token_alg":"EdDSA","auth_code_lifetime":60,"access_token_lifetime":1800,"scopes":["openid","email"],"default_scopes":["openid"],"challenges":["S256"],"force_mfa":true}]\n' \
+  printf '[{"id":"dusk","name":"Dusk","secret":{"Plain":"%s"},"redirect_uris":["%s/api/sign-in/callback"],"enabled":true,"flows_enabled":["authorization_code","refresh_token"],"access_token_alg":"EdDSA","id_token_alg":"EdDSA","auth_code_lifetime":60,"access_token_lifetime":1800,"scopes":["openid","email"],"default_scopes":["openid"],"challenges":["S256"],"force_mfa":true}]\n' \
     "$value" "$public_url" > "$bootstrap/clients.json"
 }
 

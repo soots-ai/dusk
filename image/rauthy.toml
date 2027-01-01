@@ -2,6 +2,10 @@
 # forwards /auth/v1/ to it. Its keys and secrets are created at first start and are
 # not in this file. The server fills in the public web address at every start.
 
+[access]
+# A refresh token is good from its issue, not only shortly before the access token expires.
+disable_refresh_token_nbf = true
+
 [bootstrap]
 # Read at the first start only: the API keys that image/start.sh creates.
 bootstrap_dir = "bootstrap"
@@ -28,6 +32,9 @@ force_mfa = true
 
 [lifetimes]
 session_renew_mfa = true
+# In seconds, after the access token expires: 12 hours, so that a session of Dusk, which ends 12
+# hours after the sign in, can be renewed for as long as it lasts.
+refresh_token_lifetime = 43200
 # In seconds: the link that sets up a new account lives 3 days, as long as an invitation.
 magic_link_pwd_first = 259200
 
