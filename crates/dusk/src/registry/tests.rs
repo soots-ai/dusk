@@ -44,7 +44,7 @@ const CAROL: Uuid = Uuid::from_u128(3);
 const WORKSPACE: Uuid = Uuid::from_u128(10);
 
 /// A PostgreSQL in a folder of its own, on 127.0.0.1, until it is dropped.
-struct Postgres17 {
+pub(crate) struct Postgres17 {
     folder: tempfile::TempDir,
     server: Child,
     database: Database,
@@ -62,7 +62,7 @@ fn program(name: &str) -> Command {
 
 impl Postgres17 {
     /// Starts one with the migrations of the program and the tables of the two record types.
-    async fn start() -> Self {
+    pub(crate) async fn start() -> Self {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let data = folder.path().join("data");
         let initdb = program("initdb")
@@ -132,7 +132,7 @@ impl Postgres17 {
         }
     }
 
-    async fn connect(&self) -> PgConnection {
+    pub(crate) async fn connect(&self) -> PgConnection {
         self.database.connect().await.expect("a connection")
     }
 }
@@ -482,4 +482,33 @@ async fn a_broken_or_circular_chain_of_parents_is_denied() {
         .await
         .unwrap();
     assert_eq!(listed, Vec::new());
+}
+
+#[tokio::test]
+async fn the_shipped_policies_link_a_record_for_a_person_with_a_role_only() {
+    let postgres = Postgres17::start().await;
+    let mut connection = postgres.connect().await;
+    let shipped = roles::authorization().expect("the shipped policies load");
+    sqlx::query("INSERT INTO person (id, email, status) VALUES ($1, 'bob@example.test', 'active')")
+        .bind(BOB)
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO role_assignment (person_id, role) VALUES ($1, 'viewer')")
+        .bind(BOB)
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    create(&mut connection, &registration(&FOLDER, 1, BOB), "folder").await;
+    let note = inside(registration(&NOTE, 100, ANN), &FOLDER, 1);
+    create(&mut connection, &note, "one").await;
+
+    for (person, seen) in [(BOB, Some("one")), (CAROL, None)] {
+        let found = title(&mut connection, &shipped, person, &NOTE, 100).await;
+        assert_eq!(found.as_deref(), seen);
+        let counted = count(&mut connection, &shipped, person, &NOTE, WORKSPACE)
+            .await
+            .unwrap();
+        assert_eq!(counted, usize::from(seen.is_some()));
+    }
 }

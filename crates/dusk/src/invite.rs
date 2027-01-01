@@ -23,6 +23,7 @@ use tokio::{
 };
 
 use crate::{
+    authorization::roles,
     config,
     identity_setup::{self, Provider},
     mail_drop,
@@ -128,7 +129,8 @@ pub async fn run(
 
 /// Makes the person invited at `email` active, with the account `account` at the identity
 /// provider `issuer`, when that is the account the invitation was made for. The caller has seen
-/// that the account has `passkeys` passkeys, at least one.
+/// that the account has `passkeys` passkeys, at least one. The first administrator gets that
+/// role.
 ///
 /// It is one statement, so an invitation joins once, also when `dusk invite` and a sign in come
 /// here at the same moment. `accepted` is how an earlier version marked an invitation of a person
@@ -145,7 +147,7 @@ pub async fn join(
              UPDATE invitation SET status = 'joined' \
              WHERE email = $1 AND status IN ('pending', 'accepted') \
                  AND (account IS NULL OR account = $2) \
-             RETURNING id\
+             RETURNING id, becomes_first_administrator\
          ), waiting AS (\
              DELETE FROM pending_person WHERE invitation_id IN (SELECT id FROM joined)\
          ), new AS (\
@@ -154,6 +156,10 @@ pub async fn join(
                  SELECT FROM person_identity WHERE issuer = $3 AND subject = $2\
              ) \
              RETURNING id\
+         ), assigned AS (\
+             INSERT INTO role_assignment (person_id, role) \
+             SELECT id, $5 FROM new \
+             WHERE EXISTS (SELECT FROM joined WHERE becomes_first_administrator)\
          ) \
          INSERT INTO person_identity (issuer, subject, person_id) \
          SELECT $3, $2, id FROM new",
@@ -162,6 +168,7 @@ pub async fn join(
     .bind(account)
     .bind(issuer)
     .bind(passkeys)
+    .bind(roles::ADMINISTRATOR)
     .execute(connection)
     .await?;
     Ok(())

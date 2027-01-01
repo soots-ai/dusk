@@ -9,7 +9,8 @@
 //! What the policies see:
 //!
 //! - The action is `view`, of a `Person` on a `Record`, with an empty context.
-//! - A `Person` has the person's id as its id, and no attributes.
+//! - A `Person` has the person's id as its id, and no attributes. The person who asks is in the
+//!   `Role` that is active for them, when there is one.
 //! - A `Record` of any type has the id `<type>:<id>`, such as `note:0190…`, and the attributes
 //!   `type` (a `String`), `workspace` (the workspace's id, a `String`), `owner` (a `Person`) and,
 //!   when it has one, `parent` (a `Record`). The attributes it was registered with come on top,
@@ -34,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{types::Json, AssertSqlSafe, PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
-use crate::authorization::{Authorization, Entity, EntityRef, Question, Value};
+use crate::authorization::{roles, Authorization, Entity, EntityRef, Question, Value};
 
 /// The action that a link, a list and a count ask for.
 const VIEW: &str = "view";
@@ -188,9 +189,10 @@ pub(crate) async fn resolve(
     record_type: &RecordType,
     id: Uuid,
 ) -> Result<Option<Link>, Error> {
+    let person = roles::person(connection, person).await?;
     let rows = load(connection, record_type, Wanted::One(id)).await?;
     let record = RecordRef::new(record_type.name, id);
-    Ok(link(authorization, person, &rows, &record).await)
+    Ok(link(authorization, &person, &rows, &record).await)
 }
 
 /// The records of a type in a workspace that `person` may view, ordered by id.
@@ -201,6 +203,7 @@ pub(crate) async fn list(
     record_type: &RecordType,
     workspace: Uuid,
 ) -> Result<Vec<Link>, Error> {
+    let person = roles::person(connection, person).await?;
     let rows = load(connection, record_type, Wanted::Workspace(workspace)).await?;
     // The parents that were loaded along can be of the same type, but of another workspace.
     let mut records: Vec<&RecordRef> = rows
@@ -213,7 +216,7 @@ pub(crate) async fn list(
     records.sort();
     let mut links = Vec::new();
     for record in records {
-        links.extend(link(authorization, person, &rows, record).await);
+        links.extend(link(authorization, &person, &rows, record).await);
     }
     Ok(links)
 }
@@ -314,7 +317,7 @@ async fn load(
 /// The link to `record`, when it is there and `person` may view it.
 async fn link(
     authorization: &Authorization,
-    person: Uuid,
+    person: &[Entity],
     rows: &HashMap<RecordRef, Row>,
     record: &RecordRef,
 ) -> Option<Link> {
@@ -327,10 +330,15 @@ async fn link(
     })
 }
 
-/// May `person` view `record`? `None` when its chain of parents is broken or runs in a circle.
-fn question(person: Uuid, rows: &HashMap<RecordRef, Row>, record: &RecordRef) -> Option<Question> {
-    let principal = EntityRef::new("Person", person.to_string());
-    let mut people = HashSet::from([principal.clone()]);
+/// May `person` view `record`? The first entity of `person` is the person. `None` when the
+/// record's chain of parents is broken or runs in a circle.
+fn question(
+    person: &[Entity],
+    rows: &HashMap<RecordRef, Row>,
+    record: &RecordRef,
+) -> Option<Question> {
+    let principal = person.first()?.uid.clone();
+    let mut owners = HashSet::new();
     let mut entities = Vec::new();
     let mut seen = HashSet::new();
     let mut next = Some(record);
@@ -340,7 +348,7 @@ fn question(person: Uuid, rows: &HashMap<RecordRef, Row>, record: &RecordRef) ->
         }
         let row = rows.get(record)?;
         let owner = EntityRef::new("Person", row.owner.to_string());
-        people.insert(owner.clone());
+        owners.insert(owner.clone());
         let mut attributes: BTreeMap<String, Value> = row
             .attributes
             .iter()
@@ -367,11 +375,14 @@ fn question(person: Uuid, rows: &HashMap<RecordRef, Row>, record: &RecordRef) ->
         });
         next = row.parent.as_ref();
     }
-    entities.extend(people.into_iter().map(|uid| Entity {
+    // The person who asks can own a record too, and is given once.
+    owners.remove(&principal);
+    entities.extend(owners.into_iter().map(|uid| Entity {
         uid,
         parents: Vec::new(),
         attributes: BTreeMap::new(),
     }));
+    entities.extend_from_slice(person);
     Some(Question {
         principal,
         action: VIEW.to_string(),
@@ -382,4 +393,4 @@ fn question(person: Uuid, rows: &HashMap<RecordRef, Row>, record: &RecordRef) ->
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

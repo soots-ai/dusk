@@ -142,6 +142,8 @@ The person becomes active once the identity provider shows a passkey of the acco
 - while `dusk invite` waits, the command records it;
 - otherwise the next sign in does, also after the command ended and after the link expired.
 
+The first administrator gets the role `administrator` when they join.
+
 The invitation is then `joined` and its link no longer works. It joins once, and only with the
 account that was made for it. A person who is later suspended or removed, or whose account link is
 deleted, does not join again. An invitation that an earlier version of Dusk marked `accepted` joins
@@ -153,6 +155,26 @@ at the next sign in.
 |---|---|---|
 | `person` | `id`, `email`, `status`, `passkey_count` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access. `passkey_count` is how many passkeys the account had when the person joined |
 | `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in |
+| `role_assignment` | see [Roles](#roles) | The roles of persons |
+
+### Roles
+
+A person holds at most one active role: `administrator`, `owner`, `member` or `viewer`. A person
+without an active role may do nothing. What each role may do is in one table, in
+`crates/dusk/src/authorization/roles.rs`.
+
+The table `role_assignment` holds the roles of persons:
+
+| Column | Holds |
+|---|---|
+| `person_id` | The person |
+| `role` | The role |
+| `assigned_at` | When the person got it |
+| `ended_at` | When it ended; empty while it is active |
+
+A role ends when `ended_at` is set. The database refuses a second active role for a person, so end
+the active one before giving another. Upgrading from a version without roles gives `administrator`
+to the first administrator who joined, and no role to anybody else.
 
 ### Suspend a person
 
