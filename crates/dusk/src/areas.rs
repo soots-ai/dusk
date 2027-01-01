@@ -85,4 +85,5 @@ areas! {
     invitations,
     test_action,
     catalog,
+    packs,
 }

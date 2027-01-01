@@ -14,6 +14,7 @@ mod language_files;
 mod logging;
 mod mail_drop;
 mod migrations;
+mod pack;
 mod proxy;
 #[cfg(test)]
 mod raw_colour;
@@ -25,6 +26,7 @@ mod recent_sign_in;
 mod registry;
 #[cfg(test)]
 mod second_component;
+mod security_events;
 mod session;
 #[cfg(test)]
 mod settings_docs;
