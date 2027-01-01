@@ -81,8 +81,13 @@ It prints a one time link to set up the account, and when the link expires. Give
 person. No mail is sent. The link is printed only there and is in no log.
 
 - The invitation lasts 3 days.
+- The person picks Passkey. After the passkey the page goes on to the sign in of Dusk.
+- The person [becomes active](sign-in.md#joining) once the identity provider shows a passkey. The
+  invitation is then `joined` and its link no longer works. The person's number of passkeys is in
+  the column `passkey_count` of the table `person`.
 - The command then waits for the person. Once the person has made a passkey, it says so and ends
   with status 0, within a few seconds. An account without a passkey does not count.
+- A person who finishes after the command ended becomes active at their next sign in.
 - Without a passkey it waits at most 30 minutes, then ends with a non zero status. The invitation
   stays pending after that, and also when you stop the command with Ctrl-C. A shorter wait can be
   set with [`DUSK_INVITE_WAIT_SECONDS`](configuration.md).
@@ -91,6 +96,8 @@ person. No mail is sent. The link is printed only there and is in no log.
 - While an invitation is pending, every other address is refused.
 - After the person finished, every address is refused, the same one included. This also holds when
   the person finished after the command had ended.
+
+To try all of this with a passkey on a real device, follow the [manual checks](manual-checks.md).
 
 ## Logs
 

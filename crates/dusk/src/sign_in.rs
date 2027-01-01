@@ -37,6 +37,7 @@ use tokio::{
 
 use crate::{
     identity_setup::{self, Provider},
+    invite::{self, Accounts},
     ready::Database,
     session::{self, Person, Refusal, Tokens},
 };
@@ -184,29 +185,63 @@ impl SignIn {
 
     /// Whether the identity provider still has the account, and it is enabled.
     async fn has_account(&self, subject: &str) -> Result<bool, Unavailable> {
+        Ok(self.account(subject).await?.is_some())
+    }
+
+    /// The account at the identity provider, when it still has it and it is enabled.
+    async fn account(&self, subject: &str) -> Result<Option<Value>, Unavailable> {
         // It becomes a part of an address.
         if subject.is_empty() || !subject.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return Ok(false);
+            return Ok(None);
         }
-        let identity = self.identity()?;
-        let key = identity_setup::key(&identity.join("keys/dusk"))
-            .map_err(|_| Unavailable("the key of the identity provider cannot be read"))?;
+        let accounts = self.accounts()?;
         let path = format!("/auth/v1/users/{subject}");
-        let provider = Provider::new(self.identity_provider.clone());
-        match provider
-            .send(axum::http::Method::GET, &path, Some(&key), "")
+        match accounts
+            .provider
+            .send(axum::http::Method::GET, &path, Some(&accounts.key), "")
             .await
         {
             Some((StatusCode::OK, user)) => {
                 let user: Value = serde_json::from_slice(&user)
                     .map_err(|_| Unavailable("the identity provider gave no account"))?;
-                Ok(user["enabled"] == true)
+                Ok((user["enabled"] == true).then_some(user))
             }
-            Some((StatusCode::NOT_FOUND, _)) => Ok(false),
+            Some((StatusCode::NOT_FOUND, _)) => Ok(None),
             _ => Err(Unavailable(
                 "the identity provider did not look up an account",
             )),
         }
+    }
+
+    /// The identity provider, with the key to ask it about accounts.
+    fn accounts(&self) -> Result<Accounts, Unavailable> {
+        let key = identity_setup::key(&self.identity()?.join("keys/dusk"))
+            .map_err(|_| Unavailable("the key of the identity provider cannot be read"))?;
+        let provider = Provider::new(self.identity_provider.clone());
+        Ok(Accounts { provider, key })
+    }
+
+    /// Makes an invited person active who did not join yet, once the identity provider shows a
+    /// passkey of the account.
+    async fn join(
+        &self,
+        connection: &mut PgConnection,
+        issuer: &str,
+        subject: &str,
+    ) -> Result<(), Unavailable> {
+        let Some(account) = self.account(subject).await? else {
+            return Ok(());
+        };
+        let Some(email) = account["email"].as_str() else {
+            return Err(Unavailable("the identity provider gave no address"));
+        };
+        let passkeys = self.accounts()?.passkeys(subject).await;
+        let passkeys =
+            passkeys.map_err(|_| Unavailable("the identity provider did not list the passkeys"))?;
+        if passkeys == 0 {
+            return Ok(());
+        }
+        Ok(invite::join(connection, issuer, email, subject, passkeys).await?)
     }
 
     fn identity(&self) -> Result<&PathBuf, Unavailable> {
@@ -285,7 +320,14 @@ impl SignIn {
         let (_turn, mut connection) = self.connect().await?;
         let issuer = claims.issuer().as_str();
         let subject = claims.subject().as_str();
-        let session = session::create(&mut connection, issuer, subject, &tokens).await?;
+        let mut session = session::create(&mut connection, issuer, subject, &tokens).await?;
+        // An invited person is not a person yet at the first sign in, unless `dusk invite` saw
+        // the passkey. Looked again even when nothing was joined here: the command can have done
+        // it just now.
+        if session == Err(Refusal::Revoked) {
+            self.join(&mut connection, issuer, subject).await?;
+            session = session::create(&mut connection, issuer, subject, &tokens).await?;
+        }
         let _ = connection.close().await;
         Ok(session)
     }

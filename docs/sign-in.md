@@ -12,15 +12,16 @@ client never gets a token: the browser holds one cookie.
 3. The person signs in there. The identity provider sends the browser back to
    `/api/sign-in/callback`, the only address it accepts for Dusk.
 4. The server exchanges the code for tokens, checks them, and makes a session when an active
-   person is linked to the account. Otherwise the person lands on `/signed-out`.
+   person is linked to the account. An invited person [joins](#joining) here when that has not
+   happened yet. Otherwise the person lands on `/signed-out`.
 
 When a sign in cannot be finished, for example because the identity provider does not accept the
 code, the callback answers 503 and says so. An answer with an error, or one that is not for a sign
 in that this browser began, leads back to `/signin`. Neither makes a session, and the log has a line
 for each.
 
-A person is found by **issuer and subject together**, never by email address. Signing in adds and
-changes no person.
+A person is found by **issuer and subject together**, never by email address. Apart from
+[joining](#joining), signing in adds and changes no person.
 
 Dusk is the client `dusk` at the identity provider. It is confidential, asks for MFA and has the
 authorization code flow only. The identity provider gets it at its first start. A data folder that
@@ -53,42 +54,35 @@ ended and does not come back.
 
 The pages `/signin` and `/signed-out` need neither the database nor the identity provider.
 
+## Joining
+
+An invited person opens the link from [`dusk invite`](image.md#invite-the-first-administrator) and
+picks Passkey. After the passkey, that page goes on to the sign in of Dusk: the person enters the
+invited email address, uses the passkey and is signed in.
+
+The person becomes active once the identity provider shows a passkey of the account, never before:
+
+- while `dusk invite` waits, the command records it;
+- otherwise the next sign in does, also after the command ended and after the link expired.
+
+The invitation is then `joined` and its link no longer works. It joins once, and only with the
+account that was made for it. A person who is later suspended or removed, or whose account link is
+deleted, does not join again. An invitation that an earlier version of Dusk marked `accepted` joins
+at the next sign in.
+
 ## Persons
 
 | Table | Columns | Holds |
 |---|---|---|
-| `person` | `id`, `email`, `status` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access |
+| `person` | `id`, `email`, `status`, `passkey_count` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access. `passkey_count` is how many passkeys the account had when the person joined |
 | `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in |
 
 The table `session` holds the sessions.
 
-### Make a person active by hand
+### Suspend a person
 
-Accepting an invitation does not make a person yet. Until it does, add one with psql, for an
-account that exists, such as the one made with [`dusk invite`](image.md#invite-the-first-administrator).
-
-The issuer is `DUSK_PUBLIC_URL` followed by `/auth/v1/`, as `issuer` in
-`/auth/v1/.well-known/openid-configuration` gives it. The subject is the `id` of the account in the
-list of users, which the [day to day key](image.md#api-keys) may read:
-
-```sh
-key="$(docker exec dusk cat /var/lib/dusk/identity/keys/dusk)"
-curl -s -H "Authorization: API-Key $key" http://127.0.0.1:8080/auth/v1/users
-```
-
-Then, with that `id` as `subject` (without a container, [sign in with psql](migrations.md#sign-in-with-psql)):
-
-```sh
-docker exec -i dusk psql -v subject=THE_ID <<'SQL'
-WITH new AS (
-    INSERT INTO person (email, status) VALUES ('first@example.org', 'active') RETURNING id
-)
-INSERT INTO person_identity (issuer, subject, person_id)
-SELECT 'https://dusk.example.org/auth/v1/', :'subject', id FROM new;
-SQL
-```
-
-To suspend that person, or to make them active again:
+To suspend a person, or to make them active again (without a container,
+[sign in with psql](migrations.md#sign-in-with-psql)):
 
 ```sh
 docker exec dusk psql -c "UPDATE person SET status = 'suspended' WHERE email = 'first@example.org'"
