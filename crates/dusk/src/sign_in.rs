@@ -53,6 +53,7 @@ use crate::{
     identity_setup::{self, Provider},
     invite::{self, Accounts},
     ready::Database,
+    refusal::Guard,
     session::{self, Due, End, Person, Refusal, Renewed, SignedIn},
     sign_out,
 };
@@ -210,13 +211,17 @@ pub struct SignIn {
 }
 
 /// `GET /api/sign-in` sends the browser to the identity provider, which sends it back to
-/// `/api/sign-in/callback`. `GET /api/session` is for a signed in person only, and
+/// `/api/sign-in/callback`. `GET /api/session` is for a signed in person only and says what they
+/// may do, and
 /// `POST /api/sign-out` ends their session. It must be called inside the runtime: what a sign out
 /// still has to do at the identity provider runs beside the requests.
 pub fn router(sign_in: Arc<SignIn>) -> Router {
     tokio::spawn(sign_out::run(Arc::clone(&sign_in)));
-    Router::new()
+    let session = Router::new()
         .route("/api/session", get(who))
+        .with_state(Guard::shipped(Arc::clone(&sign_in)));
+    Router::new()
+        .merge(session)
         .route("/api/sign-in", get(start))
         .route("/api/sign-in/callback", get(finish))
         .route("/api/sign-out", post(sign_out::answer))
@@ -865,11 +870,14 @@ fn cannot_sign_in(why: &str) -> Response {
 
 /// `GET /api/session`: who is signed in. 401 or 403 with the reason when nobody is, and 503 when
 /// that cannot be checked.
-async fn who(State(sign_in): State<Arc<SignIn>>, jar: CookieJar) -> Response {
-    match sign_in.signed_in(&jar).await {
-        Ok(person) => private(Json(json!({ "id": person.id, "email": person.email }))),
-        Err(refused) => refused,
-    }
+async fn who(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Response> {
+    let person = guard.sign_in.signed_in(&jar).await?;
+    let capabilities = guard.capabilities(person.id).await?;
+    Ok(private(Json(json!({
+        "id": person.id,
+        "email": person.email,
+        "capabilities": capabilities,
+    }))))
 }
 
 /// What a sign in is asked with.

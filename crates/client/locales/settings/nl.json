@@ -1,7 +1,21 @@
 {
   "nav.settings": "Instellingen",
+  "settings.group.personal": "Persoonlijk",
+  "settings.group.workspace": "Werkruimte",
+  "settings.group.security": "Beveiliging",
+  "settings.group.reference": "Naslag",
   "settings.account.title": "Account",
   "settings.account.sign-out": "Uitloggen",
   "settings.account.sign-out-failed": "Uitloggen is niet gelukt.",
-  "settings.account.sign-out-retry": "Opnieuw proberen"
+  "settings.account.sign-out-retry": "Opnieuw proberen",
+  "settings.appearance.title": "Weergave",
+  "settings.language.title": "Taal",
+  "settings.organization.title": "Organisatie",
+  "settings.people.title": "Mensen",
+  "settings.invites.title": "Uitnodigingen",
+  "settings.procedures.title": "Procedurepakketten",
+  "settings.security.title": "Beveiliging van de organisatie",
+  "settings.events.title": "Beveiligingsgebeurtenissen",
+  "settings.glossary.title": "Woordenlijst",
+  "settings.about.title": "Over"
 }

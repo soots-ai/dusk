@@ -10,7 +10,7 @@ use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::{
-    authorization::{roles, Authorization},
+    authorization::{roles, Authorization, Question},
     registry::{self, Access, Link, RecordType},
     security_events::{self, Event},
     sign_in::{self, SignIn, Unavailable},
@@ -25,6 +25,38 @@ pub(crate) struct Guard {
 }
 
 impl Guard {
+    /// The guard with the policies the server ships, without which it does not start.
+    pub(crate) fn shipped(sign_in: Arc<SignIn>) -> Self {
+        let authorization = roles::authorization()
+            .unwrap_or_else(|error| crate::refuse(&format!("the policies do not load: {error:#}")));
+        Self {
+            sign_in,
+            authorization: Arc::new(authorization),
+        }
+    }
+
+    /// Every capability that `person` has in the organization now, as [`Guard::require`] would
+    /// decide it. Nothing is refused here, so nothing is recorded. 503 when it cannot be checked.
+    pub(crate) async fn capabilities(&self, person: Uuid) -> Result<Vec<&'static str>, Response> {
+        checked(async {
+            let (_turn, mut connection) = self.sign_in.connect().await?;
+            let question = roles::question(&mut connection, person, "view").await?;
+            let _ = connection.close().await;
+            let mut held = Vec::new();
+            for capability in roles::capabilities() {
+                let question = Question {
+                    action: capability.to_string(),
+                    ..question.clone()
+                };
+                if self.authorization.decide(question).await.is_allowed() {
+                    held.push(capability);
+                }
+            }
+            Ok(held)
+        })
+        .await
+    }
+
     /// May `person` do `capability` in the organization? When not, the answer is 403 and says
     /// which roles can. 503 when that cannot be checked.
     pub(crate) async fn require(
