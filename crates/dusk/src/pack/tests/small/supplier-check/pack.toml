@@ -1,0 +1,7 @@
+schema = 1
+name = "Supplier check"
+version = "1.0.0"
+author = "Dusk"
+description = "pack.description"
+default_language = "en"
+signature = ""

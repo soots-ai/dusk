@@ -1,0 +1,9 @@
+Onderwerp: Wie bellen we als er iets misgaat?
+
+Beste,
+
+{{organization_name}} is afhankelijk van uw dienst. Stuur ons de contactpersoon die we bij een
+incident bellen, en laat weten binnen hoeveel uur u een incident bij ons meldt.
+
+Met dank,
+{{current_person_name}}, {{today}}

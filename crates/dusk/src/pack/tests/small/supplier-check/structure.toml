@@ -1,0 +1,19 @@
+[[work_area]]
+id = "suppliers"
+title = "area.suppliers.title"
+text = "area.suppliers.text"
+kind = "supplier_sheet"
+capability = "edit_records"
+done_when = "suppliers_ready"
+record_type = "supplier"
+fields = ["name", "service", "incident_contact", "notice_hours"]
+relations = ["contracts", "risks"]
+templates = ["supplier_email"]
+
+[[work_area]]
+id = "sign_off"
+title = "area.sign_off.title"
+kind = "questions"
+capability = "manage_procedure"
+done_when = "signed_off"
+questions = ["second_step"]

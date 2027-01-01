@@ -1,0 +1,9 @@
+Subject: Who do we call when something goes wrong?
+
+Hello,
+
+{{organization_name}} relies on your service. Please send us the contact we call during an
+incident, and tell us within how many hours you report one to us.
+
+Thank you,
+{{current_person_name}}, {{today}}
