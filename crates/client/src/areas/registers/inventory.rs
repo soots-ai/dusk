@@ -150,10 +150,11 @@ async fn ask<T: DeserializeOwned>(request: Result<Request, gloo_net::Error>) -> 
         if response.ok() {
             return response.json::<T>().await.map_err(|_| Failure::Unusable);
         }
+        // Read also when there is no reason in it: until then the request stays open.
+        let refusal = response.json::<Refusal>().await;
         if status == 404 {
             return Err(Failure::NotFound);
         }
-        let refusal = response.json::<Refusal>().await;
         let reason = refusal.map(|refusal| refusal.reason).unwrap_or_default();
         if let Some(address) = sign_in::destination(status, &reason) {
             // Fails only for an address that is none, which these are not.
@@ -194,7 +195,7 @@ where
     });
     Effect::new(move |_| {
         let answered = person.allows(Some(Capability::EditRecords)).is_some();
-        let failed = into.with_untracked(|into| matches!(into, Some(Err(_))));
+        let failed = into.with_untracked(|into| matches!(into, Some(Err(Failure::Unusable))));
         if let Some(address) = address.get_untracked().filter(|_| answered && failed) {
             fetch(address);
         }
