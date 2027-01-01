@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value as Json;
 use toml::{Table, Value};
 
-use super::{text, Checked, Refusal};
+use super::{nesting, text, Checked, Refusal};
 use crate::catalog;
 
 const SCHEMA: i64 = 1;
@@ -323,6 +323,13 @@ fn is_language(code: &str) -> bool {
 }
 
 fn parse(file: &str, content: &str) -> Result<Table, Refusal> {
+    // Before parsing: the parser itself would overflow the stack.
+    if let Some(line) = nesting::too_deep(content) {
+        return Err(Refusal::new(
+            file,
+            format!("line {line}: brackets and dotted keys are nested too deeply"),
+        ));
+    }
     toml::from_str(content).map_err(|error: toml::de::Error| {
         let at = error.span().map_or(0, |span| span.start);
         let before = content.get(..at).unwrap_or_default();

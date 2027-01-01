@@ -317,3 +317,57 @@ fn a_broken_zip_is_refused_without_a_crash() {
     assert!(message.to_string().starts_with("pack.toml:"), "{message}");
     assert_eq!(printable("a\x1b[31m\u{202e}b"), "a\\u{1b}[31m\\u{202e}b");
 }
+
+#[test]
+fn deep_nesting_is_refused_without_using_up_a_small_stack() {
+    // Each level and each part of a key is within the parser's own limits.
+    let key = ["a"; 79].join(".");
+    let nested = |before: &str, levels: usize| {
+        let open = format!("{key} = {{{before}").repeat(levels);
+        format!("{open}b = \"x\"{}", "}".repeat(levels))
+    };
+    let contents = [
+        nested("", 40),
+        nested("", 78),
+        // Brackets that close nothing, and quotes that start no text.
+        nested("y = ],", 40),
+        nested("y = x\",", 40),
+        format!("[{key}]\n{}", nested("", 40)),
+    ];
+    // The stack of a thread of the server.
+    let checked = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(move || {
+            for file in ["intake.toml", "languages/en/texts.toml"] {
+                for content in &contents {
+                    let files = with(&format!("supplier-check/{file}"), content.as_bytes());
+                    let message = check(&zipped_with(&files, CompressionMethod::Stored))
+                        .unwrap_err()
+                        .to_string();
+                    assert!(
+                        message.starts_with(&format!("{file}: line "))
+                            && message.ends_with("nested too deeply"),
+                        "{message}"
+                    );
+                }
+            }
+        })
+        .unwrap();
+    checked.join().unwrap();
+}
+
+#[test]
+fn brackets_and_dots_in_texts_and_comments_do_not_nest() {
+    let many = "[{.".repeat(100);
+    let intake = format!(
+        "# {many}\nquestions = [\n  \"uses_suppliers\", # {many}\n]\nprefill = [\"supplier\"]\n"
+    );
+    let files = with("supplier-check/intake.toml", intake.as_bytes());
+    assert!(check(&zipped_with(&files, CompressionMethod::Stored)).is_ok());
+    let line = "\"area.suppliers.title\" = \"Suppliers\"";
+    for text in ["\"\"\"\n\\\"\"\" {{today}} [{.\"\"\"\"", "'{{today}} [{.'"] {
+        let text = format!("\"area.suppliers.title\" = {text}");
+        let files = replaced(ENGLISH, line, &text);
+        assert!(check(&zipped(&files)).is_ok(), "{text}");
+    }
+}

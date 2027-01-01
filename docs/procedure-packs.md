@@ -51,6 +51,7 @@ needs a `texts.toml` of its language.
 | One file, unpacked | 2 MB |
 | Unpacked size of all files over the size of the zip | 20 to 1 |
 | One text or template body | 10,000 characters |
+| Nesting in one TOML statement: open brackets and dots outside texts, together | 32 |
 
 Refused too: nested archives, links, absolute paths, paths to a parent folder, two entries with
 one name, encrypted entries, compression other than deflate, and a folder or file name with

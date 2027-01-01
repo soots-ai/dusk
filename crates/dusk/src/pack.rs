@@ -3,6 +3,7 @@
 
 mod archive;
 mod format;
+mod nesting;
 mod text;
 
 use std::{fs, io::Read, path::Path};
