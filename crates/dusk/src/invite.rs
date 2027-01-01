@@ -27,6 +27,7 @@ use crate::{
     identity_setup::{self, Provider},
     mail_drop,
     ready::Database,
+    security_events::{self, Event},
 };
 
 /// How long the database and the mail drop have to answer.
@@ -110,7 +111,7 @@ pub async fn run(
     })?;
     // The person has finished, whether or not that can be recorded now: their sign in records it
     // when it is not.
-    if let Ok(mut connection) = within(LIMIT, database.connect()).await {
+    if let Ok(mut connection) = within(LIMIT, database.connect_as_application()).await {
         if let Ok(issuer) = accounts.issuer().await {
             let joined = join(
                 &mut connection,
@@ -184,7 +185,7 @@ async fn invite(
     let language = config::default_language_from_environment()?.unwrap_or("en");
     let (mut catcher, accounts) = reach(&identity, identity_provider).await?;
 
-    let mut connection = within(LIMIT, database.connect()).await?;
+    let mut connection = within(LIMIT, database.connect_as_application()).await?;
     let invitation = record(&mut connection, &accounts, &mut catcher, email, language).await?;
     // The invitation is in; how the goodbye goes does not change that.
     let _ = timeout(LIMIT, connection.close()).await;
@@ -321,6 +322,13 @@ async fn record(
                 within(LIMIT, new.fetch_one(&mut *transaction)).await?
             }
         };
+        let sent = Event {
+            action: security_events::INVITATION_SENT,
+            actor: None,
+            initiator: None,
+            payload: json!({ "account": user }),
+        };
+        within(LIMIT, security_events::write(&mut transaction, sent)).await?;
         within(LIMIT, transaction.commit()).await?;
         Ok(Invitation { link, expires })
     }
