@@ -16,6 +16,9 @@ mod proxy;
 #[cfg(test)]
 mod raw_colour;
 mod ready;
+// Nothing the server serves links or lists a record yet.
+#[allow(dead_code)]
+mod registry;
 #[cfg(test)]
 mod second_component;
 #[cfg(test)]
