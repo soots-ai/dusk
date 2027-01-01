@@ -22,10 +22,8 @@ mod raw_colour;
 mod ready;
 #[cfg(feature = "test-action")]
 mod recent_sign_in;
-// Only the test routes ask about a record so far.
-#[allow(dead_code)]
 mod refusal;
-// Nothing the server serves links or lists a record yet.
+// Parts of it only tests use so far.
 #[allow(dead_code)]
 mod registry;
 #[cfg(test)]
