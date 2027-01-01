@@ -32,6 +32,20 @@ yours was first started with an earlier version of Dusk:
 - with a client that has no refresh tokens, a person can sign in, but the session ends at its
   first renewal, about half an hour later, with the reason `refresh_refused`.
 
+## MFA
+
+Every session needs MFA. At the sign in and at every [renewal](#renewal), the `amr` claim of the ID
+token must be a list of texts that holds `mfa`. Otherwise the server refuses: also when the claim
+is missing or cannot be read, and when a renewal gives no ID token. A refused sign in makes no
+session and leads to `/signed-out?reason=revoked`. A refused renewal ends the session with
+`mfa_missing`, and the next request gets 403. Nothing that the browser sends changes this, and no
+setting turns it off.
+
+The identity provider fills `amr` from the account at the moment it hands out tokens: a code that
+it gave before the account had a passkey says `mfa` when it is exchanged after one was enrolled.
+So the client `dusk` must keep asking for MFA (`force_mfa`), which keeps a session without it
+from getting any code.
+
 ## The session
 
 The cookie is `__Host-dusk_session`: HTTP only, secure and `SameSite=Lax`. It holds a random value,
@@ -105,6 +119,7 @@ is finished also when the browser no longer waits for it. A person who made no r
 is renewed in the same way, until the session ends.
 
 - When the identity provider **refuses** the refresh token (it answers 400), the session ends.
+- When its answer does not say that [MFA](#mfa) was used, the session ends.
 - When it does **not answer** within 8 seconds, or answers with anything else, such as a server
   error, the request gets 503 without data. The session does not end: a later request tries again.
 
@@ -150,6 +165,7 @@ A row is deleted at a sign in, once it is a day past `expires_at`.
 | `expired` | it reached `expires_at` |
 | `signed_out` | the person signed out |
 | `refresh_refused` | the identity provider refused to renew it, or there was no refresh token to renew it with |
+| `mfa_missing` | a renewal did not say that [MFA](#mfa) was used |
 | `account_unavailable` | the account is disabled at the identity provider, or deleted there |
 | `person_suspended` | the person is suspended |
 | `person_removed` | the person is removed |
