@@ -7,7 +7,7 @@ use std::pin::pin;
 use futures::future::{select, Either};
 use gloo_net::http::RequestBuilder;
 use gloo_timers::future::TimeoutFuture;
-use leptos::{html::A, prelude::*, task::spawn_local};
+use leptos::{prelude::*, task::spawn_local};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
@@ -24,7 +24,6 @@ use crate::{
         select::Select,
         table::{Direction, SearchField, Sort, Table},
         toast::{Toast, ToastStack},
-        SaveLink,
     },
     i18n::{t, t_with},
     icons::Icon,
@@ -169,10 +168,10 @@ struct Checkpoint {
 }
 
 /// Saves the checkpoint as a file. `false`: it could not.
-fn download(link: NodeRef<A>, checkpoint: &Checkpoint) -> bool {
+fn download(checkpoint: &Checkpoint) -> bool {
     let name = format!("dusk-checkpoint-{}.json", checkpoint.sequence);
     serde_json::to_string_pretty(checkpoint)
-        .is_ok_and(|file| save_json(link, &name, &format!("{file}\n")))
+        .is_ok_and(|file| save_json(&name, &format!("{file}\n")))
 }
 
 /// What a request led to.
@@ -546,7 +545,6 @@ fn List() -> impl IntoView {
     });
 
     let exporting = RwSignal::new(false);
-    let link = NodeRef::<A>::new();
     let export = Callback::new(move |()| {
         exporting.set(true);
         said.set(None);
@@ -560,7 +558,7 @@ fn List() -> impl IntoView {
             exporting.set(false);
             match answer {
                 Answer::Got(checkpoint) => {
-                    if download(link, &checkpoint) {
+                    if download(&checkpoint) {
                         say(Said::Exported);
                     } else {
                         say(Said::NotExported);
@@ -791,7 +789,6 @@ fn List() -> impl IntoView {
                         capability=Capability::ReadSecurityEvents
                         on_press=export
                     />
-                    <SaveLink node=link/>
                 </div>
             </div>
             <p class="events-description">{t("events.description")}</p>

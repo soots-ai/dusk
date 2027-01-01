@@ -81,19 +81,15 @@ fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
     }
 }
 
-use leptos::{html::A, prelude::*};
+use leptos::{html::A, prelude::*, tachys::html::element::ElementType, web_sys::HtmlAnchorElement};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Element, HtmlElement, NodeList};
 
-/// A link that is never on screen, through which [`save_json`] has the browser save a file.
-#[component]
-pub fn SaveLink(node: NodeRef<A>) -> impl IntoView {
-    view! { <a node_ref=node hidden></a> }
-}
-
-/// Saves `text` as the JSON file `name`. `false`: the link is not there.
-pub fn save_json(link: NodeRef<A>, name: &str, text: &str) -> bool {
-    let Some(link) = link.get_untracked() else {
+/// Has the browser save `text` as the JSON file `name`, through a link that is never on the
+/// page. `false`: the link could not be made.
+pub fn save_json(name: &str, text: &str) -> bool {
+    let link = document().create_element(A::TAG).ok();
+    let Some(link) = link.and_then(|link| link.dyn_into::<HtmlAnchorElement>().ok()) else {
         return false;
     };
     let data = js_sys::encode_uri_component(text);
