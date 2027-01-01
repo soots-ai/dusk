@@ -656,6 +656,9 @@ body then starts at its top again.
 
 An Enter that is held down counts once, as in a [dialog](#dialog).
 
+A double click that opens the panel leaves it open: its second click, which lands in the panel or
+on the dimmed page, does nothing.
+
 Opening moves the focus to the first control, the close button. When new content removes the
 control that has the focus, the focus goes there too. Closing gives it back to what had it before,
 which is normally the control that opened the panel.

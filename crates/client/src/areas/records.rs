@@ -249,7 +249,9 @@ pub fn RecordPage(
                     }
                 }
             />
-            <div class="record-card">{body(terms, detail)}</div>
+            <div class="record-card">
+                <div class="record-card-body">{body(terms, detail)}</div>
+            </div>
         }
         .into_any(),
     }

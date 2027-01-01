@@ -1592,10 +1592,13 @@ main:focus-visible,
 }
 
 .record-card {
-  max-width: var(--width-record);
-  padding: var(--space-md) var(--space-lg) var(--space-lg);
   border: var(--width-border) solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+
+.record-card-body {
+  max-width: var(--width-record);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
 }
 
 .record-meta {
