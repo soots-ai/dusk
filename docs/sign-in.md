@@ -32,6 +32,20 @@ yours was first started with an earlier version of Dusk:
 - with a client that has no refresh tokens, a person can sign in, but the session ends at its
   first renewal, about half an hour later, with the reason `refresh_refused`.
 
+## MFA
+
+Every session needs MFA. At the sign in and at every [renewal](#renewal), the `amr` claim of the ID
+token must be a list of texts that holds `mfa`. Otherwise the server refuses: also when the claim
+is missing or cannot be read, and when a renewal gives no ID token. A refused sign in makes no
+session and leads to `/signed-out?reason=revoked`. A refused renewal ends the session with
+`mfa_missing`, and the next request gets 403. Nothing that the browser sends changes this, and no
+setting turns it off.
+
+The identity provider fills `amr` from the account at the moment it hands out tokens: a code that
+it gave before the account had a passkey says `mfa` when it is exchanged after one was enrolled.
+So the client `dusk` must keep asking for MFA (`force_mfa`), which keeps a session without it
+from getting any code.
+
 ## The session
 
 The cookie is `__Host-dusk_session`: HTTP only, secure and `SameSite=Lax`. It holds a random value,
@@ -105,6 +119,7 @@ is finished also when the browser no longer waits for it. A person who made no r
 is renewed in the same way, until the session ends.
 
 - When the identity provider **refuses** the refresh token (it answers 400), the session ends.
+- When its answer does not say that [MFA](#mfa) was used, the session ends.
 - When it does **not answer** within 8 seconds, or answers with anything else, such as a server
   error, the request gets 503 without data. The session does not end: a later request tries again.
 
@@ -132,6 +147,7 @@ The table `session` holds one row for each session:
 | `person_id` | The person |
 | `access_token`, `id_token`, `refresh_token` | The tokens of the identity provider, never sent to the browser or logged |
 | `issued_at` | When the person signed in |
+| `passkey_at` | When the person used the passkey in that sign in; empty when they did not. See [Recent sign in](#recent-sign-in) |
 | `expires_at` | When the session ends at the latest: 12 hours after `issued_at` |
 | `last_seen_at` | The last request that the database allowed |
 | `renew_at` | From when the next request renews the session |
@@ -149,6 +165,7 @@ A row is deleted at a sign in, once it is a day past `expires_at`.
 | `expired` | it reached `expires_at` |
 | `signed_out` | the person signed out |
 | `refresh_refused` | the identity provider refused to renew it, or there was no refresh token to renew it with |
+| `mfa_missing` | a renewal did not say that [MFA](#mfa) was used |
 | `account_unavailable` | the account is disabled at the identity provider, or deleted there |
 | `person_suspended` | the person is suspended |
 | `person_removed` | the person is removed |
@@ -191,6 +208,54 @@ When the web client gets no usable answer, it shows Can't reach the server below
 page, with a button Try again. That is so for a 503, for any other answer that is not in the table,
 for a request that fails and when there is no answer within 15 seconds. The button asks again and
 goes where the answer says.
+
+## Recent sign in
+
+Someone who finds an open browser must not be able to do a sensitive action. So an endpoint can ask
+for a recent sign in: one in which the person used the passkey, no longer ago than
+[`DUSK_RECENT_SIGN_IN_MINUTES`](configuration.md), 15 minutes when that is not set.
+
+Such an endpoint answers without a session as [the protected endpoint](#the-protected-endpoint)
+does. A signed in person whose sign in is not recent gets **403** with
+`{"reason": "sign_in_not_recent"}`. The session goes on: everything else still answers.
+
+Only a sign in with the passkey counts. The server takes that from the identity provider: the ID
+token names MFA, and the account has a passkey that was used since the sign in began. A
+[renewal](#renewal) changes nothing about it, and neither does a return from the identity provider
+on a session that it still has, unless the person used the passkey again. A session that an earlier
+version of Dusk made has no recent sign in.
+
+The web client then asks the person to confirm that it is them. **Sign in again** leads to
+`/api/sign-in?again=<path of the page>`, which asks the identity provider to sign the person in anew
+(`prompt=login`), and the browser comes back to that page. The path must be one of Dusk itself. The
+sign in makes a new session for whoever signs in: somebody else gets their own, and the session of
+the first person stays as it was.
+
+For a developer: an endpoint asks for a recent sign in by taking `RecentlySignedIn` from
+`crates/dusk/src/recent_sign_in.rs`, with a `Window` as the state of its router. On the client,
+`crates/client/src/recent_sign_in.rs` reads the refusal and shows the prompt. No real action asks
+yet, so both are built only with the feature `test-action`, and so is the dialog of the prompt. The
+first real action takes that condition away.
+
+### Try a recent sign in
+
+No real action asks for a recent sign in yet. A **test build** has one, which does nothing. It is
+built with the Cargo feature `test-action`, which is off by default; never release a build that has
+it. With what [the build](build.md) needs:
+
+```sh
+cargo build --release --locked --offline --package dusk --features test-action
+```
+
+Start that `dusk` as usual, sign in, open `/test-action` and press **Run the test action**. The
+button sends `POST /api/test-action`, which answers 200 when the sign in is recent.
+
+To make the sign in of every running session 16 minutes old, without waiting (without a container,
+[sign in with psql](migrations.md#sign-in-with-psql)):
+
+```sh
+docker exec dusk psql -c "UPDATE session SET passkey_at = now() - interval '16 minutes' WHERE ended_at IS NULL AND passkey_at IS NOT NULL"
+```
 
 ## Joining
 

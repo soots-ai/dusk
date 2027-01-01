@@ -8,6 +8,8 @@ publish.workspace = true
 [features]
 # The page at /gallery that shows every component. For development, never for a release.
 gallery = []
+# The page at /test-action, whose action asks for a recent sign in. For tests, never for a release.
+test-action = []
 
 [dependencies]
 console_error_panic_hook.workspace = true

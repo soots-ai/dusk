@@ -41,9 +41,15 @@ fn build_client() -> Result<(), String> {
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env_remove("RUSTC_WORKSPACE_WRAPPER");
-    // The server has no gallery itself: its feature of that name is for the client.
-    if env::var_os("CARGO_FEATURE_GALLERY").is_some() {
-        cargo.args(["--features", "gallery"]);
+    // The client has these features too: a build with one of the server's has the client's.
+    let features = [
+        ("CARGO_FEATURE_GALLERY", "gallery"),
+        ("CARGO_FEATURE_TEST_ACTION", "test-action"),
+    ];
+    for (variable, feature) in features {
+        if env::var_os(variable).is_some() {
+            cargo.args(["--features", feature]);
+        }
     }
     let cargo = cargo.status();
     succeeded("cargo build of dusk-client", cargo)?;
