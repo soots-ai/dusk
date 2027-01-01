@@ -105,12 +105,12 @@ fn count() -> ReadSignal<Count> {
 
 /// The way to the page where a passkey is added. Back returns from there.
 #[component]
-fn AddPasskey() -> impl IntoView {
+fn AddPasskey(kind: ButtonKind) -> impl IntoView {
     view! {
         <Button
             label=t("passkeys.add")
             icon=Icon::KeyRound
-            kind=ButtonKind::Outlined
+            kind=kind
             small=true
             on_press=move |()| {
                 // Fails only for an address that is none, which this is not.
@@ -141,7 +141,7 @@ pub fn Attention() -> impl IntoView {
                                     <b>{t("passkeys.backup.title")}</b>
                                     <span>{t("passkeys.backup.text")}</span>
                                 </div>
-                                <AddPasskey/>
+                                <AddPasskey kind=ButtonKind::Outlined/>
                             </div>
                         </div>
                     </Card>
@@ -164,8 +164,10 @@ pub fn Passkeys() -> impl IntoView {
     view! {
         <div class="passkeys">
             <b>{t("passkeys.label")}</b>
-            <span data-test="passkey-count">{value}</span>
-            <AddPasskey/>
+            <div>
+                <span data-test="passkey-count">{value}</span>
+                <AddPasskey kind=ButtonKind::Quiet/>
+            </div>
         </div>
     }
 }

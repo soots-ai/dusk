@@ -1592,12 +1592,30 @@ main:focus-visible,
   max-width: 100%;
 }
 
-/* The passkeys in the account: their number and the way to add one, beside their name. */
+/* The passkeys in the account, as a table row under a line: their name, then their number and the
+   way to add one. The name takes its share of the width in the mockup, and in a narrow window the
+   rest goes below it. */
 .passkeys {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm) var(--space-md);
-  margin-bottom: var(--space-card-top);
+  margin: var(--space-header) 0 var(--space-card-top);
+  border-top: var(--width-border) solid var(--color-border);
   font-size: var(--font-size-sm);
+}
+
+.passkeys > * {
+  padding: var(--space-cell) var(--space-md);
+}
+
+.passkeys > b {
+  flex: 0 0 29.2%;
+}
+
+.passkeys > div {
+  display: flex;
+  flex: 1 1 var(--width-message-text);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
 }
