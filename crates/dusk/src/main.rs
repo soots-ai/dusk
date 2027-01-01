@@ -38,6 +38,8 @@ use std::{
     os::unix::{fs::DirBuilderExt, process::CommandExt},
     path::{self, PathBuf},
     process,
+    sync::Arc,
+    time::Duration,
 };
 
 use anyhow::Context;
@@ -47,6 +49,7 @@ use clap::{CommandFactory, FromArgMatches, Parser};
 use config::Settings;
 use hyper::http::uri::Authority;
 use ready::Database;
+use sign_in::SignIn;
 use tokio::net::TcpListener;
 
 /// Runs PostgreSQL, the identity provider and the server, and stops them together.
@@ -126,11 +129,16 @@ async fn main() {
         Ok(language) => language,
         Err(message) => refuse(&message),
     };
+    let recent_sign_in = match config::recent_sign_in_from_environment() {
+        Ok(minutes) => Duration::from_secs(u64::from(minutes) * 60),
+        Err(message) => refuse(&message),
+    };
     let served = serve(
         listen.as_str(),
         identity_provider,
         database,
         default_language,
+        recent_sign_in,
         args.bundled_identity,
     );
     if let Err(error) = served.await {
@@ -150,6 +158,7 @@ async fn serve(
     identity_provider: Authority,
     database: Database,
     default_language: Option<&str>,
+    recent_sign_in: Duration,
     bundled_identity: Option<PathBuf>,
 ) -> anyhow::Result<()> {
     if let Some(folder) = bundled_identity {
@@ -157,9 +166,17 @@ async fn serve(
         tokio::spawn(mail_drop::run(folder.clone()));
         tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
     }
+    let sign_in = SignIn::new(
+        database.clone(),
+        identity_provider.clone(),
+        config::public_url_from_environment().map(|url| format!("https://{}", url.authority())),
+        config::data_dir_from_environment().map(|data| data.join("identity")),
+        recent_sign_in,
+    );
     let server = Server {
         database: database.clone(),
         identity_provider,
+        sign_in: Arc::new(sign_in),
     };
     let app = areas::ALL
         .iter()
@@ -199,6 +216,7 @@ fn start() -> String {
         .arg(settings.log_level.to_string())
         .arg(settings.default_language)
         .arg(format!("https://{}", settings.public_url.authority()))
+        .arg(settings.recent_sign_in_minutes.to_string())
         .env_clear()
         .envs(
             std::env::vars_os()

@@ -72,6 +72,9 @@ pub struct Person {
     pub subject: String,
     /// Whether the session is to be renewed at the identity provider before it gives access.
     pub renewal_due: bool,
+    /// How long ago the person used the passkey to sign in. `None`: the sign in of this session
+    /// did not use it.
+    pub passkey_age: Option<Duration>,
 }
 
 /// What the identity provider gave at sign in.
@@ -85,6 +88,8 @@ pub struct SignedIn {
     pub methods: Vec<String>,
     /// The identity provider's own session.
     pub provider_session: Option<String>,
+    /// Whether the person used the passkey in this very sign in.
+    pub with_passkey: bool,
 }
 
 /// What renewing a session takes.
@@ -114,7 +119,7 @@ fn new_value() -> String {
     hex(&rand::random::<[u8; 32]>())
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -156,9 +161,9 @@ pub async fn create(
     sqlx::query(
         "INSERT INTO session (token_hash, issuer, subject, person_id, access_token, id_token, \
          refresh_token, issued_at, expires_at, last_seen_at, renew_at, auth_methods, \
-         provider_session) \
+         provider_session, passkey_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now() + interval '12 hours', now(), \
-         now() + make_interval(secs => $8), $9, $10)",
+         now() + make_interval(secs => $8), $9, $10, CASE WHEN $11 THEN now() END)",
     )
     .bind(hash(&value))
     .bind(issuer)
@@ -170,6 +175,7 @@ pub async fn create(
     .bind(signed_in.renew_after.as_secs_f64())
     .bind(&signed_in.methods)
     .bind(&signed_in.provider_session)
+    .bind(signed_in.with_passkey)
     .execute(&mut *transaction)
     .await?;
     transaction.commit().await?;
@@ -191,12 +197,14 @@ pub async fn check(
         Option<Uuid>,
         Option<String>,
         Option<String>,
+        Option<f64>,
     );
     let session = hash(value.unwrap_or_default());
     let row = sqlx::query_as::<_, Row>(
         "SELECT session.end_reason, session.expires_at <= clock_timestamp(), \
          session.renew_at <= clock_timestamp(), session.subject, \
-         person.id, person.email, person.status FROM session \
+         person.id, person.email, person.status, \
+         EXTRACT(EPOCH FROM clock_timestamp() - session.passkey_at)::float8 FROM session \
          LEFT JOIN person_identity AS link ON link.issuer = session.issuer \
              AND link.subject = session.subject AND link.person_id = session.person_id \
          LEFT JOIN person ON person.id = link.person_id \
@@ -205,7 +213,7 @@ pub async fn check(
     .bind(&session)
     .fetch_optional(&mut *connection)
     .await?;
-    let Some((ended, expired, renewal_due, subject, id, email, status)) = row else {
+    let Some((ended, expired, renewal_due, subject, id, email, status, passkey_age)) = row else {
         return Ok(Err(Refusal::NoSession));
     };
     // After a sign out the cookie is worth nothing, whatever is true of its person.
@@ -231,6 +239,8 @@ pub async fn check(
                     email,
                     subject,
                     renewal_due,
+                    // The database's clock can have been set back since the sign in.
+                    passkey_age: passkey_age.map(|age| Duration::from_secs_f64(age.max(0.0))),
                 }));
             }
         },

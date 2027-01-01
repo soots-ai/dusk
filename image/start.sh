@@ -1,7 +1,7 @@
 # Process 1 of the image: runs PostgreSQL, Rauthy and the Dusk server, and stops them together.
 # The Dusk server runs this with bash, once it has checked the settings.
 # Arguments: the data folder, the listen port, the Dusk server program, the log level, the default
-# language and the public web address.
+# language, the public web address and the minutes for which a sign in is recent.
 set -euo pipefail
 # Job control: a background job must not ignore SIGINT, which stops PostgreSQL even while it starts.
 set -m
@@ -20,6 +20,7 @@ server="$3"
 log_level="$4"
 language="$5"
 public_url="$6"
+recent_sign_in="$7"
 # The secret of Dusk's own client at the identity provider, kept for the life of the deployment.
 client_secret="$identity/keys/dusk-client"
 
@@ -200,7 +201,7 @@ postgres_pid=$!
 rauthy_pid=$!
 
 # Its log lines are on standard output already; only a panic or the like comes through standard error.
-DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" DUSK_PUBLIC_URL="$public_url" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
+DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" DUSK_PUBLIC_URL="$public_url" DUSK_RECENT_SIGN_IN_MINUTES="$recent_sign_in" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
 dusk_pid=$!
 
 # A signal sent just after a service started can be lost, so it is repeated until all have exited.

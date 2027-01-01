@@ -77,4 +77,5 @@ areas! {
     settings,
     sign_in,
     gallery,
+    test_action,
 }

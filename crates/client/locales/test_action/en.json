@@ -1,0 +1,6 @@
+{
+  "test-action.title": "Test action",
+  "test-action.run": "Run the test action",
+  "test-action.accepted": "The action was accepted.",
+  "test-action.failed": "The action was not done. Try again."
+}

@@ -9,14 +9,15 @@ use std::{
     path::PathBuf,
     pin::Pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use axum::{
     body::{to_bytes, Body},
-    extract::{Query, State},
+    extract::{FromRequestParts, Query, State},
     http::{
         header,
+        request::Parts,
         uri::{Authority, PathAndQuery, Scheme},
         StatusCode, Uri,
     },
@@ -31,8 +32,8 @@ use hyper_util::{
 };
 use openidconnect::{
     core::{
-        CoreAuthenticationFlow, CoreClient, CoreGenderClaim, CoreJweContentEncryptionAlgorithm,
-        CoreJwsSigningAlgorithm, CoreProviderMetadata,
+        CoreAuthPrompt, CoreAuthenticationFlow, CoreClient, CoreGenderClaim,
+        CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm, CoreProviderMetadata,
     },
     AdditionalClaims, AuthorizationCode, ClientId, ClientSecret, CsrfToken, EndpointMaybeSet,
     EndpointNotSet, EndpointSet, HttpRequest, HttpResponse, IdToken, IdTokenClaims,
@@ -41,6 +42,7 @@ use openidconnect::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection};
 use tokio::{
     sync::{watch, Semaphore, SemaphorePermit},
@@ -62,6 +64,8 @@ pub const SESSION_COOKIE: &str = "__Host-dusk_session";
 const SIGN_IN_COOKIE: &str = "__Host-dusk_sign_in";
 /// How long a person has at the identity provider.
 const SIGN_IN_MINUTES: i64 = 10;
+/// The reason of a refusal because the sign in is not recent. The session goes on.
+const NOT_RECENT: &str = "sign_in_not_recent";
 /// Dusk's own client at the identity provider, created by image/start.sh.
 pub const CLIENT_ID: &str = "dusk";
 /// How long the database and the identity provider together have for one request.
@@ -194,6 +198,8 @@ pub struct SignIn {
     identity: Option<PathBuf>,
     client: Client<HttpConnector, Body>,
     connections: Semaphore,
+    /// How old a sign in may be to count as recent.
+    recent: Duration,
     /// The renewals under way, each by the hash of its refresh token.
     renewals: Mutex<HashMap<Vec<u8>, Renewal>>,
 }
@@ -202,8 +208,7 @@ pub struct SignIn {
 /// `/api/sign-in/callback`. `GET /api/session` is for a signed in person only, and
 /// `POST /api/sign-out` ends their session. It must be called inside the runtime: what a sign out
 /// still has to do at the identity provider runs beside the requests.
-pub fn router(sign_in: SignIn) -> Router {
-    let sign_in = Arc::new(sign_in);
+pub fn router(sign_in: Arc<SignIn>) -> Router {
     tokio::spawn(sign_out::run(Arc::clone(&sign_in)));
     Router::new()
         .route("/api/session", get(who))
@@ -219,6 +224,7 @@ impl SignIn {
         identity_provider: Authority,
         public_url: Option<String>,
         identity: Option<PathBuf>,
+        recent: Duration,
     ) -> Self {
         Self {
             database,
@@ -230,6 +236,7 @@ impl SignIn {
                 .pool_max_idle_per_host(0)
                 .build_http(),
             connections: Semaphore::new(CONNECTIONS),
+            recent,
             renewals: Mutex::default(),
         }
     }
@@ -238,6 +245,65 @@ impl SignIn {
         let turn = self.connections.acquire().await;
         let turn = turn.map_err(|_| Unavailable("the server is stopping"))?;
         Ok((turn, self.database.connect().await?))
+    }
+
+    /// The person of the request's session, or the answer that turns the request down: 401 or 403
+    /// with the reason when nobody is signed in, and 503 when that cannot be checked.
+    async fn signed_in(self: &Arc<Self>, jar: &CookieJar) -> Result<Person, Response> {
+        let value = jar.get(SESSION_COOKIE).map(Cookie::value);
+        let checked = timeout(LIMIT, self.person(value)).await;
+        match checked.unwrap_or(Err(Unavailable("the check took too long"))) {
+            Ok(Ok(person)) => Ok(person),
+            Ok(Err(refusal)) => {
+                let status = match refusal {
+                    Refusal::NoSession | Refusal::Expired => StatusCode::UNAUTHORIZED,
+                    Refusal::Revoked | Refusal::Suspended => StatusCode::FORBIDDEN,
+                };
+                let reason = Json(json!({ "reason": refusal.reason() }));
+                Err(private((status, reason)))
+            }
+            Err(why) => {
+                tracing::warn!("a session could not be checked: {why}");
+                Err(private(StatusCode::SERVICE_UNAVAILABLE))
+            }
+        }
+    }
+
+    /// As [`SignIn::signed_in`], and only when the passkey was used within the time that counts
+    /// as recent: 403 with the reason `sign_in_not_recent` otherwise. The session goes on.
+    // Without the test action no endpoint asks yet.
+    #[allow(dead_code)]
+    async fn recently_signed_in(self: &Arc<Self>, jar: &CookieJar) -> Result<Person, Response> {
+        let person = self.signed_in(jar).await?;
+        if person.passkey_age.is_some_and(|age| age <= self.recent) {
+            Ok(person)
+        } else {
+            let reason = Json(json!({ "reason": NOT_RECENT }));
+            Err(private((StatusCode::FORBIDDEN, reason)))
+        }
+    }
+
+    /// Whether the person used the passkey in the sign in `attempt`. The identity provider says
+    /// so: the ID token names MFA, and the account has a passkey that was used since the sign in
+    /// began. A return without the passkey, on a session that it still has, uses none.
+    async fn used_passkey(
+        &self,
+        subject: &str,
+        methods: &[String],
+        attempt: &Attempt,
+    ) -> Result<bool, Unavailable> {
+        if !methods.iter().any(|method| method == "mfa") || !plain(subject) {
+            return Ok(false);
+        }
+        let Some(started) = started(&self.client_secret()?, &attempt.state, &attempt.nonce) else {
+            return Ok(false);
+        };
+        // No longer ago than a sign in may take.
+        let since = started.max(now().saturating_sub(SIGN_IN_MINUTES.unsigned_abs() * 60));
+        let used = self.accounts()?.passkey_last_used(subject).await;
+        let used =
+            used.map_err(|_| Unavailable("the identity provider did not list the passkeys"))?;
+        Ok(used.is_some_and(|used| used >= since))
     }
 
     /// The person of the session with the cookie value `value`, when there is access now. A
@@ -464,8 +530,7 @@ impl SignIn {
 
     /// The account at the identity provider, when it still has it and it is enabled.
     async fn account(&self, subject: &str) -> Result<Option<Value>, Unavailable> {
-        // It becomes a part of an address.
-        if subject.is_empty() || !subject.chars().all(|c| c.is_ascii_alphanumeric()) {
+        if !plain(subject) {
             return Ok(None);
         }
         let accounts = self.accounts()?;
@@ -577,7 +642,7 @@ impl SignIn {
         let exchange = client
             .exchange_code(AuthorizationCode::new(code))
             .map_err(|_| Unavailable("the identity provider takes no codes"))?
-            .set_pkce_verifier(PkceCodeVerifier::new(attempt.verifier))
+            .set_pkce_verifier(PkceCodeVerifier::new(attempt.verifier.clone()))
             .request_async(&http)
             .await;
         // The error is left out of the log: it can quote the answer.
@@ -590,19 +655,22 @@ impl SignIn {
         let verifier = client
             .id_token_verifier()
             .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
-        let claims = claims(&id_token, &verifier, &Nonce::new(attempt.nonce))?;
+        let claims = claims(&id_token, &verifier, &Nonce::new(attempt.nonce.clone()))?;
         let methods = claims.auth_method_refs().into_iter().flatten();
+        let methods: Vec<String> = methods.map(|method| method.to_string()).collect();
+        let subject = claims.subject().as_str();
+        let with_passkey = self.used_passkey(subject, &methods, &attempt).await?;
         let signed_in = SignedIn {
             access_token: answer.access_token().secret().clone(),
             refresh_token: answer.refresh_token().map(|token| token.secret().clone()),
             renew_after: renew_after(answer.expires_in()),
-            methods: methods.map(|method| method.to_string()).collect(),
+            methods,
+            with_passkey,
             provider_session: claims.additional_claims().sid.clone(),
             id_token,
         };
         let (_turn, mut connection) = self.connect().await?;
         let issuer = claims.issuer().as_str();
-        let subject = claims.subject().as_str();
         let mut session = session::create(&mut connection, issuer, subject, &signed_in).await?;
         // An invited person is not a person yet at the first sign in, unless `dusk invite` saw
         // the passkey. Looked again even when nothing was joined here: the command can have done
@@ -614,6 +682,78 @@ impl SignIn {
         let _ = connection.close().await;
         Ok(session)
     }
+}
+
+/// A person who used the passkey to sign in within the time that counts as recent. An endpoint
+/// for a sensitive action takes this, with `Server::sign_in` as its state. Without a session it
+/// answers as `GET /api/session` does. A signed in person whose sign in is older gets 403 with
+/// the reason `sign_in_not_recent`, and stays signed in.
+// Only the test action takes it so far, and it does not ask who the person is.
+#[allow(dead_code)]
+pub struct RecentlySignedIn(pub Person);
+
+impl FromRequestParts<Arc<SignIn>> for RecentlySignedIn {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        sign_in: &Arc<SignIn>,
+    ) -> Result<Self, Response> {
+        let jar = CookieJar::from_headers(&parts.headers);
+        sign_in.recently_signed_in(&jar).await.map(Self)
+    }
+}
+
+/// Whether the account's identifier can be a part of an address.
+fn plain(subject: &str) -> bool {
+    !subject.is_empty() && subject.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// Whether `path` is a path of Dusk itself, to go back to after a sign in: never an address of
+/// another website.
+fn own_path(path: &str) -> bool {
+    // No backslash, which a browser reads as a slash, and nothing that it drops or that a cookie
+    // cannot hold.
+    let usual = |c: char| c.is_ascii_alphanumeric() || "/-_.~%?=&".contains(c);
+    path.starts_with('/') && !path.starts_with("//") && path.len() <= 512 && path.chars().all(usual)
+}
+
+/// Now, in seconds since 1970.
+fn now() -> u64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.unwrap_or_default().as_secs()
+}
+
+/// HMAC-SHA256 (RFC 2104).
+fn hmac(key: &[u8], message: &[u8]) -> [u8; 32] {
+    let mut block = [0; 64];
+    if key.len() > block.len() {
+        block[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+    let inner = Sha256::new()
+        .chain_update(block.map(|byte| byte ^ 0x36))
+        .chain_update(message)
+        .finalize();
+    Sha256::new()
+        .chain_update(block.map(|byte| byte ^ 0x5c))
+        .chain_update(inner)
+        .finalize()
+        .into()
+}
+
+/// The nonce of the sign in with `state` that began at `started`. Only this server can make it,
+/// so the ID token says when its sign in began, whatever the browser did with it.
+fn nonce_of(secret: &str, state: &str, started: u64) -> String {
+    let mac = hmac(secret.as_bytes(), format!("{state}.{started}").as_bytes());
+    format!("{started}-{}", session::hex(&mac))
+}
+
+/// When the sign in with `state` began, when `nonce` is the one this server made for it.
+fn started(secret: &str, state: &str, nonce: &str) -> Option<u64> {
+    let started = nonce.split_once('-')?.0.parse().ok()?;
+    (nonce_of(secret, state, started) == nonce).then_some(started)
 }
 
 /// The claims of `id_token`, when it is one of the identity provider for Dusk.
@@ -639,22 +779,28 @@ struct Attempt {
     state: String,
     nonce: String,
     verifier: String,
+    /// The page to go back to. `None`: the start page.
+    back: Option<String>,
 }
 
 impl Attempt {
-    /// The parts are base64url text, so a dot separates them.
+    /// The first parts have no dot, so a dot separates them. The page, which can, comes last.
     fn cookie_value(&self) -> String {
-        format!("{}.{}.{}", self.state, self.nonce, self.verifier)
+        let value = format!("{}.{}.{}", self.state, self.nonce, self.verifier);
+        match &self.back {
+            Some(back) => format!("{value}.{back}"),
+            None => value,
+        }
     }
 
     fn from_cookie_value(value: &str) -> Option<Self> {
-        let mut parts = value.split('.').map(str::to_string);
-        let attempt = Self {
+        let mut parts = value.splitn(4, '.').map(str::to_string);
+        Some(Self {
             state: parts.next()?,
             nonce: parts.next()?,
             verifier: parts.next()?,
-        };
-        parts.next().is_none().then_some(attempt)
+            back: parts.next().filter(|back| own_path(back)),
+        })
     }
 }
 
@@ -690,26 +836,26 @@ fn cannot_sign_in(why: &str) -> Response {
 /// `GET /api/session`: who is signed in. 401 or 403 with the reason when nobody is, and 503 when
 /// that cannot be checked.
 async fn who(State(sign_in): State<Arc<SignIn>>, jar: CookieJar) -> Response {
-    let value = jar.get(SESSION_COOKIE).map(Cookie::value);
-    let checked = timeout(LIMIT, sign_in.person(value)).await;
-    match checked.unwrap_or(Err(Unavailable("the check took too long"))) {
-        Ok(Ok(person)) => private(Json(json!({ "id": person.id, "email": person.email }))),
-        Ok(Err(refusal)) => {
-            let status = match refusal {
-                Refusal::NoSession | Refusal::Expired => StatusCode::UNAUTHORIZED,
-                Refusal::Revoked | Refusal::Suspended => StatusCode::FORBIDDEN,
-            };
-            private((status, Json(json!({ "reason": refusal.reason() }))))
-        }
-        Err(why) => {
-            tracing::warn!("a session could not be checked: {why}");
-            private(StatusCode::SERVICE_UNAVAILABLE)
-        }
+    match sign_in.signed_in(&jar).await {
+        Ok(person) => private(Json(json!({ "id": person.id, "email": person.email }))),
+        Err(refused) => refused,
     }
 }
 
-/// `GET /api/sign-in`: to the identity provider.
-async fn start(State(sign_in): State<Arc<SignIn>>, jar: CookieJar) -> Response {
+/// What a sign in is asked with.
+#[derive(Deserialize)]
+struct Begin {
+    /// Set by a person who is to sign in again: the path of the page to go back to.
+    again: Option<String>,
+}
+
+/// `GET /api/sign-in`: to the identity provider. With `again=<path>` it is asked to have the
+/// person sign in anew, and the browser comes back to that page.
+async fn start(
+    State(sign_in): State<Arc<SignIn>>,
+    Query(begin): Query<Begin>,
+    jar: CookieJar,
+) -> Response {
     // The identity provider's session of a person who signed out must not let this browser in.
     // What fails here is done again later.
     let _ = timeout(SIGN_OUT_WAIT, sign_out::finish_pending(&sign_in)).await;
@@ -718,20 +864,30 @@ async fn start(State(sign_in): State<Arc<SignIn>>, jar: CookieJar) -> Response {
         Ok(client) => client,
         Err(why) => return cannot_sign_in(why.0),
     };
+    let secret = match sign_in.client_secret() {
+        Ok(secret) => secret,
+        Err(why) => return cannot_sign_in(why.0),
+    };
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (address, state, nonce) = client
+    let state = CsrfToken::new_random();
+    let nonce = Nonce::new(nonce_of(&secret, state.secret(), now()));
+    let mut request = client
         .authorize_url(
             CoreAuthenticationFlow::AuthorizationCode,
-            CsrfToken::new_random,
-            Nonce::new_random,
+            || state,
+            || nonce,
         )
         .add_scope(Scope::new("email".to_string()))
-        .set_pkce_challenge(challenge)
-        .url();
+        .set_pkce_challenge(challenge);
+    if begin.again.is_some() {
+        request = request.add_prompt(CoreAuthPrompt::Login);
+    }
+    let (address, state, nonce) = request.url();
     let attempt = Attempt {
         state: state.secret().clone(),
         nonce: nonce.secret().clone(),
         verifier: verifier.secret().clone(),
+        back: begin.again.filter(|path| own_path(path)),
     };
     let mut binding = cookie(SIGN_IN_COOKIE, attempt.cookie_value());
     binding.set_max_age(time::Duration::minutes(SIGN_IN_MINUTES));
@@ -752,8 +908,8 @@ fn back_to_sign_in(jar: CookieJar, why: &str) -> Response {
     private((jar, Redirect::to("/signin")))
 }
 
-/// `GET /api/sign-in/callback`: back from the identity provider. Ends at the start page with a
-/// session, or at a page without one.
+/// `GET /api/sign-in/callback`: back from the identity provider. Ends with a session at the start
+/// page, or at the page where the person was asked to sign in again; or at a page without one.
 async fn finish(
     State(sign_in): State<Arc<SignIn>>,
     jar: CookieJar,
@@ -773,11 +929,12 @@ async fn finish(
         (_, None, _) => return back_to_sign_in(jar, "the identity provider returned no code"),
         (Some(attempt), Some(code), None) => (attempt, code),
     };
+    let back = attempt.back.clone();
     let completed = timeout(LIMIT, sign_in.complete(code, attempt)).await;
     match completed.unwrap_or(Err(Unavailable("it took too long"))) {
         Ok(Ok(value)) => {
             let jar = jar.add(cookie(SESSION_COOKIE, value));
-            private((jar, Redirect::to("/")))
+            private((jar, Redirect::to(back.as_deref().unwrap_or("/"))))
         }
         Ok(Err(refusal)) => {
             // Whoever was signed in here before is not the one at the browser now.

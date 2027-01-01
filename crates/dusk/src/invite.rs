@@ -369,15 +369,27 @@ impl Accounts {
 
     /// How many passkeys the account `id` has.
     pub async fn passkeys(&self, id: &str) -> Result<i32, String> {
+        i32::try_from(self.passkey_list(id).await?.len())
+            .map_err(|_| "the identity provider gave no list of passkeys".into())
+    }
+
+    /// When the account `id` last used one of its passkeys, in seconds since 1970.
+    pub async fn passkey_last_used(&self, id: &str) -> Result<Option<u64>, String> {
+        let passkeys = self.passkey_list(id).await?;
+        let used = passkeys
+            .iter()
+            .filter_map(|passkey| passkey["last_used"].as_u64());
+        Ok(used.max())
+    }
+
+    async fn passkey_list(&self, id: &str) -> Result<Vec<Value>, String> {
         let path = format!("/auth/v1/users/{id}/webauthn");
         let (status, passkeys) = self.send(Method::GET, &path, "").await?;
         if status != StatusCode::OK {
             return Err(refused("list the passkeys", status));
         }
-        serde_json::from_slice::<Vec<Value>>(&passkeys)
-            .ok()
-            .and_then(|passkeys| i32::try_from(passkeys.len()).ok())
-            .ok_or_else(|| "the identity provider gave no list of passkeys".into())
+        serde_json::from_slice(&passkeys)
+            .map_err(|_| "the identity provider gave no list of passkeys".into())
     }
 
     /// The name the identity provider gives itself, as it stands in a sign in.
