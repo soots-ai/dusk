@@ -1,9 +1,11 @@
 //! The one place that decides whether an action is allowed. The server asks [`Authorization`];
 //! the engine behind it can be swapped. Everything that goes wrong is a deny.
 //!
-//! An action is a capability, such as `view` or `invite_person`, never the name of a role.
+//! An action is a capability, such as `view` or `invite_person`, never the name of a role. Which
+//! role has which capability is in [`roles`].
 
 mod cedar;
+pub(crate) mod roles;
 
 use std::{
     collections::{BTreeMap, HashSet},
