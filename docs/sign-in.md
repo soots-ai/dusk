@@ -14,6 +14,11 @@ client never gets a token: the browser holds one cookie.
 4. The server exchanges the code for tokens, checks them, and makes a session when an active
    person is linked to the account. Otherwise the person lands on `/signed-out`.
 
+When a sign in cannot be finished, for example because the identity provider does not accept the
+code, the callback answers 503 and says so. An answer with an error, or one that is not for a sign
+in that this browser began, leads back to `/signin`. Neither makes a session, and the log has a line
+for each.
+
 A person is found by **issuer and subject together**, never by email address. Signing in adds and
 changes no person.
 

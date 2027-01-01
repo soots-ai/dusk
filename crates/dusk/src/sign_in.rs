@@ -65,7 +65,7 @@ type OidcClient = CoreClient<
     EndpointMaybeSet,
 >;
 
-/// The server cannot check: nobody gets anything.
+/// The server cannot check, or cannot finish a sign in: nobody gets anything.
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 struct Unavailable(&'static str);
@@ -251,12 +251,12 @@ impl SignIn {
     }
 
     /// Exchanges the code for tokens, checks who they name and makes the session. Returns the
-    /// value for its cookie, or why that person gets none. `None`: the code was not accepted.
+    /// value for its cookie, or why that person gets none.
     async fn complete(
         &self,
         code: String,
         attempt: Attempt,
-    ) -> Result<Option<Result<String, Refusal>>, Unavailable> {
+    ) -> Result<Result<String, Refusal>, Unavailable> {
         let client = self.oidc().await?;
         let http = self.direct()?.http();
         let exchange = client
@@ -266,21 +266,17 @@ impl SignIn {
             .request_async(&http)
             .await;
         // The error is left out of the log: it can quote the answer.
-        let Ok(answer) = exchange else {
-            tracing::warn!("sign in: the identity provider gave no tokens for a code");
-            return Ok(None);
-        };
-        let Some(id_token) = answer.id_token() else {
-            tracing::warn!("sign in: the identity provider gave no identity token");
-            return Ok(None);
-        };
+        let answer =
+            exchange.map_err(|_| Unavailable("the identity provider gave no tokens for a code"))?;
+        let id_token = answer
+            .id_token()
+            .ok_or(Unavailable("the identity provider gave no identity token"))?;
         let verifier = client
             .id_token_verifier()
             .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
-        let Ok(claims) = id_token.claims(&verifier, &Nonce::new(attempt.nonce)) else {
-            tracing::warn!("sign in: the identity token was not accepted");
-            return Ok(None);
-        };
+        let claims = id_token
+            .claims(&verifier, &Nonce::new(attempt.nonce))
+            .map_err(|_| Unavailable("the identity token was not accepted"))?;
         let tokens = Tokens {
             access_token: answer.access_token().secret().clone(),
             id_token: id_token.to_string(),
@@ -291,7 +287,7 @@ impl SignIn {
         let subject = claims.subject().as_str();
         let session = session::create(&mut connection, issuer, subject, &tokens).await?;
         let _ = connection.close().await;
-        Ok(Some(session))
+        Ok(session)
     }
 }
 
@@ -401,6 +397,13 @@ async fn start(State(sign_in): State<Arc<SignIn>>, jar: CookieJar) -> Response {
 struct Answer {
     code: Option<String>,
     state: Option<String>,
+    error: Option<String>,
+}
+
+/// An answer that no code is exchanged for. `why` names nothing of the request.
+fn back_to_sign_in(jar: CookieJar, why: &str) -> Response {
+    tracing::warn!("sign in: {why}");
+    private((jar, Redirect::to("/signin")))
 }
 
 /// `GET /api/sign-in/callback`: back from the identity provider. Ends at the start page with a
@@ -416,22 +419,26 @@ async fn finish(
         .filter(|attempt| answer.state.as_ref() == Some(&attempt.state));
     // One sign in, one answer.
     let jar = jar.add(removal(SIGN_IN_COOKIE));
-    let (Some(attempt), Some(code)) = (attempt, answer.code) else {
-        return private((jar, Redirect::to("/signin")));
+    let (attempt, code) = match (attempt, answer.code, answer.error) {
+        (_, _, Some(_)) => return back_to_sign_in(jar, "the identity provider returned an error"),
+        (None, ..) => {
+            return back_to_sign_in(jar, "the state does not match a sign in of this browser")
+        }
+        (_, None, _) => return back_to_sign_in(jar, "the identity provider returned no code"),
+        (Some(attempt), Some(code), None) => (attempt, code),
     };
     let completed = timeout(LIMIT, sign_in.complete(code, attempt)).await;
     match completed.unwrap_or(Err(Unavailable("it took too long"))) {
-        Ok(Some(Ok(value))) => {
+        Ok(Ok(value)) => {
             let jar = jar.add(cookie(SESSION_COOKIE, value));
             private((jar, Redirect::to("/")))
         }
-        Ok(Some(Err(refusal))) => {
+        Ok(Err(refusal)) => {
             // Whoever was signed in here before is not the one at the browser now.
             let jar = jar.add(removal(SESSION_COOKIE));
             let address = format!("/signed-out?reason={}", refusal.reason());
             private((jar, Redirect::to(&address)))
         }
-        Ok(None) => private((jar, Redirect::to("/signin"))),
         Err(why) => (jar, cannot_sign_in(why.0)).into_response(),
     }
 }
