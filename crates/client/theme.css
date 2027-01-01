@@ -44,6 +44,9 @@
   --color-banner-warning-border: #fde68a;
   --color-banner-info: #eff6ff;
   --color-banner-info-border: #bfdbfe;
+  /* A notice, as on the sign in page. */
+  --color-notice: #fffaeb;
+  --color-notice-border: #f1dca0;
   --color-toast: #190f2e;
   --color-toast-text: #ffffff;
   --color-shadow: rgb(0 0 0 / 0.2);
@@ -222,6 +225,8 @@
   --color-banner-warning-border: #6f612a;
   --color-banner-info: #16273b;
   --color-banner-info-border: #2a496f;
+  --color-notice: #2a2412;
+  --color-notice-border: #5a4a1c;
   --color-toast: #c51b61;
   --color-toast-text: #ffffff;
   --color-shadow: rgb(0 0 0 / 0.2);

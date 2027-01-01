@@ -1,9 +1,10 @@
 //! Settings.
 
+use leptos::prelude::view;
 use leptos_router::path;
 
-use super::{titled_page, Area, Link};
-use crate::icons::Icon;
+use super::{route, Area, Link};
+use crate::{account::Account, i18n::t, icons::Icon, Page};
 
 pub const AREA: Area = Area {
     texts: [
@@ -15,6 +16,13 @@ pub const AREA: Area = Area {
         label: "nav.settings",
         icon: Icon::Settings,
     }),
-    pages: || vec![titled_page(path!("/settings"), "nav.settings")],
+    pages: || {
+        vec![route(path!("/settings"), || {
+            view! {
+                <Page title=t("nav.settings")/>
+                <Account/>
+            }
+        })]
+    },
     ..Area::EMPTY
 };

@@ -289,6 +289,10 @@ h2 {
   font-size: var(--font-size-md);
 }
 
+.card-body > .banner {
+  margin-top: var(--space-md);
+}
+
 /* A table that is the only content reaches the edges of the card. */
 .card-body:has(> .table-scroll):not(:has(> :not(.table-scroll, .state))) {
   padding: var(--space-cell) 0 0;
@@ -1171,7 +1175,9 @@ main:focus-visible,
 }
 
 /* The room below a page heading, as below a page header. */
-.page-title + .banner {
+.page-title + .banner,
+.page-title + .card,
+.page-title + .banner + .card {
   margin-top: var(--space-header);
 }
 
@@ -1439,6 +1445,15 @@ main:focus-visible,
 .auth-note {
   font-size: var(--font-size-xs);
   color: var(--color-muted);
+}
+
+/* The notice of the banner component: a message without a button. */
+.notice {
+  padding: var(--space-cell) var(--space-md);
+  border: var(--width-border) solid var(--color-notice-border);
+  border-radius: var(--radius-input);
+  font-size: var(--font-size-sm);
+  background: var(--color-notice);
 }
 
 /* The one action is as wide as the card, and larger than a button in the workspace. */
