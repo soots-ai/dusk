@@ -24,20 +24,97 @@ A person is found by **issuer and subject together**, never by email address. Ap
 [joining](#joining), signing in adds and changes no person.
 
 Dusk is the client `dusk` at the identity provider. It is confidential, asks for MFA and has the
-authorization code flow only. The identity provider gets it at its first start. A data folder that
-was first started with an earlier version of Dusk has no such client: sign in answers 503 there,
-so start with a new data folder.
+authorization code flow, with refresh tokens to [renew a session](#renewal). The identity provider
+gets it at its first start, and Dusk does not change it later. So start with a new data folder when
+yours was first started with an earlier version of Dusk:
+
+- without the client, sign in answers 503;
+- with a client that has no refresh tokens, a person can sign in, but the session ends at its
+  first renewal, about half an hour later, with the reason `refresh_refused`.
 
 ## The session
 
 The cookie is `__Host-dusk_session`: HTTP only, secure and `SameSite=Lax`. It holds a random value,
-of which the database keeps only the hash. A session lasts 12 hours. A second cookie,
-`__Host-dusk_sign_in`, exists only while a sign in runs: it binds the answer of the identity
-provider to the browser that began it.
+of which the database keeps only the hash. A session ends **12 hours after the sign in**, whatever
+happens in between. A second cookie, `__Host-dusk_sign_in`, exists only while a sign in runs: it
+binds the answer of the identity provider to the browser that began it.
 
 The server checks on **every request** that the person is active and still linked to the account,
 and that the identity provider still has the account, enabled. A session that fails this once is
 ended and does not come back.
+
+### Renewal
+
+An access token lasts 30 minutes. A session is due for renewal a minute before that. At the next
+request the server asks the identity provider for new tokens with the refresh token, and then
+answers the request. The person notices nothing, the cookie stays the same and the end of the
+session does not move. Requests that arrive at the same time wait for one renewal, and a renewal
+is finished also when the browser no longer waits for it. A person who made no request for hours
+is renewed in the same way, until the session ends.
+
+- When the identity provider **refuses** the refresh token (it answers 400), the session ends.
+- When it does **not answer** within 8 seconds, or answers with anything else, such as a server
+  error, the request gets 503 without data. The session does not end: a later request tries again.
+
+While the identity provider cannot be asked about the account, every request gets 503 in the same
+way.
+
+A refresh token works once, so the server listens for an answer for 5 minutes, also after the
+requests that waited got their 503, and keeps new tokens that come late. A request that finds no
+answer after 8 seconds asks again. While one request has no answer, a refusal of another for the
+same token does not end the session.
+
+The new tokens can still be lost: the connection breaks after the identity provider used the
+refresh token, its answer takes more than 5 minutes, Dusk stops while it waits, or the database
+cannot store them. The next renewal is then refused, the session ends with `refresh_refused` and
+the person signs in again.
+
+### The session record
+
+The table `session` holds one row for each session:
+
+| Column | Holds |
+|---|---|
+| `token_hash` | The SHA-256 hash of the cookie's value |
+| `issuer`, `subject` | The account with which the person signed in |
+| `person_id` | The person |
+| `access_token`, `id_token`, `refresh_token` | The tokens of the identity provider, never sent to the browser or logged |
+| `issued_at` | When the person signed in |
+| `expires_at` | When the session ends at the latest: 12 hours after `issued_at` |
+| `last_seen_at` | The last request that the database allowed |
+| `renew_at` | From when the next request renews the session |
+| `auth_methods` | How the person signed in: the `amr` claim of the ID token |
+| `provider_session` | The identity provider's own session: the `sid` claim of the ID token |
+| `ended_at` | When the session ended; empty while it has not |
+| `end_reason` | Why it ended, as below; empty while it has not |
+
+An end is recorded at the first request that finds it. A row is deleted at a sign in, once it is a
+day past `expires_at`.
+
+| `end_reason` | The session ended because |
+|---|---|
+| `expired` | it reached `expires_at` |
+| `refresh_refused` | the identity provider refused to renew it, or there was no refresh token to renew it with |
+| `account_unavailable` | the account is disabled at the identity provider, or deleted there |
+| `person_suspended` | the person is suspended |
+| `person_removed` | the person is removed |
+| `link_removed` | the person is no longer linked to the account |
+| `earlier_version` | an earlier version of Dusk ended it and kept no reason |
+
+### Try it without waiting
+
+Make every running session due for renewal (without a container,
+[sign in with psql](migrations.md#sign-in-with-psql)):
+
+```sh
+docker exec dusk psql -c "UPDATE session SET renew_at = now() WHERE ended_at IS NULL"
+```
+
+Move every running session past its end:
+
+```sh
+docker exec dusk psql -c "UPDATE session SET expires_at = now() - interval '1 minute' WHERE ended_at IS NULL"
+```
 
 ## The protected endpoint
 
@@ -48,7 +125,7 @@ ended and does not come back.
 | 200 | `{"id": …, "email": …}` | The person who is signed in | shows the workspace |
 | 401 | `{"reason": "none"}` | No session | goes to `/signin` |
 | 401 | `{"reason": "expired"}` | The session is older than 12 hours | goes to `/signed-out?reason=expired` |
-| 403 | `{"reason": "revoked"}` | The session was ended, or the person or account may not come in | goes to `/signed-out?reason=revoked` |
+| 403 | `{"reason": "revoked"}` | The session was ended, for example by a refused renewal, or the person or account may not come in | goes to `/signed-out?reason=revoked` |
 | 403 | `{"reason": "suspended"}` | The person is suspended | goes to `/signed-out?reason=suspended` |
 | 503 | | The database or the identity provider cannot be asked | stays in the workspace, without data |
 
@@ -76,8 +153,6 @@ at the next sign in.
 |---|---|---|
 | `person` | `id`, `email`, `status`, `passkey_count` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access. `passkey_count` is how many passkeys the account had when the person joined |
 | `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in |
-
-The table `session` holds the sessions.
 
 ### Suspend a person
 

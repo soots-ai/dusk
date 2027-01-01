@@ -2,7 +2,15 @@
 //! exchanges the code, keeps the tokens and gives the browser one cookie for its session.
 //! No token, code or cookie is logged. See docs/sign-in.md.
 
-use std::{fs, future::Future, path::PathBuf, pin::Pin, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    fs,
+    future::Future,
+    path::PathBuf,
+    pin::Pin,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
+};
 
 use axum::{
     body::{to_bytes, Body},
@@ -22,24 +30,29 @@ use hyper_util::{
     rt::TokioExecutor,
 };
 use openidconnect::{
-    core::{CoreAuthenticationFlow, CoreClient, CoreJwsSigningAlgorithm, CoreProviderMetadata},
-    AuthorizationCode, ClientId, ClientSecret, CsrfToken, EndpointMaybeSet, EndpointNotSet,
-    EndpointSet, HttpRequest, HttpResponse, IssuerUrl, Nonce, OAuth2TokenResponse,
-    PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
+    core::{
+        CoreAuthenticationFlow, CoreClient, CoreGenderClaim, CoreJweContentEncryptionAlgorithm,
+        CoreJwsSigningAlgorithm, CoreProviderMetadata,
+    },
+    AdditionalClaims, AuthorizationCode, ClientId, ClientSecret, CsrfToken, EndpointMaybeSet,
+    EndpointNotSet, EndpointSet, HttpRequest, HttpResponse, IdToken, IdTokenClaims,
+    IdTokenVerifier, IssuerUrl, Nonce, NonceVerifier, OAuth2TokenResponse, PkceCodeChallenge,
+    PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::{Connection, PgConnection};
 use tokio::{
-    sync::{Semaphore, SemaphorePermit},
+    sync::{watch, Semaphore, SemaphorePermit},
     time::timeout,
 };
+use url::form_urlencoded;
 
 use crate::{
     identity_setup::{self, Provider},
     invite::{self, Accounts},
     ready::Database,
-    session::{self, Person, Refusal, Tokens},
+    session::{self, Due, End, Person, Refusal, Renewed, SignedIn},
 };
 
 /// Holds the session. `__Host-`: only this host can set it, and only over HTTPS.
@@ -52,6 +65,14 @@ const SIGN_IN_MINUTES: i64 = 10;
 const CLIENT_ID: &str = "dusk";
 /// How long the database and the identity provider together have for one request.
 const LIMIT: Duration = Duration::from_secs(10);
+/// How long a request waits for a renewal. Less than it has in all, so that a request after one
+/// that got no answer asks anew.
+const RENEWAL_LIMIT: Duration = Duration::from_secs(8);
+/// How long the server listens for new tokens, also once no request waits for them: the refresh
+/// token is used up by then, so an answer that is lost costs the session.
+const ANSWER_WAIT: Duration = Duration::from_secs(5 * 60);
+/// How long before its access token expires a session is due for renewal.
+const RENEWAL_LEAD: Duration = Duration::from_secs(60);
 /// How many requests use the database at once.
 const CONNECTIONS: usize = 16;
 /// Far more than an answer of the identity provider needs.
@@ -66,8 +87,45 @@ type OidcClient = CoreClient<
     EndpointMaybeSet,
 >;
 
+/// The identity provider's session, which the ID token names.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct ProviderSession {
+    sid: Option<String>,
+}
+
+impl AdditionalClaims for ProviderSession {}
+
+type SessionIdToken = IdToken<
+    ProviderSession,
+    CoreGenderClaim,
+    CoreJweContentEncryptionAlgorithm,
+    CoreJwsSigningAlgorithm,
+>;
+type SessionClaims = IdTokenClaims<ProviderSession, CoreGenderClaim>;
+
+/// What the token endpoint answers a renewal with.
+#[derive(Deserialize)]
+struct TokenAnswer {
+    access_token: String,
+    id_token: Option<String>,
+    refresh_token: Option<String>,
+    /// In seconds.
+    expires_in: Option<u64>,
+}
+
+/// A renewal with one refresh token, while a request to the identity provider for it is under
+/// way.
+struct Renewal {
+    /// How many requests have no answer yet.
+    unanswered: usize,
+    /// When the newest of them began.
+    newest: Instant,
+    /// How it turned out, for the requests that wait. `Ok`: the session's row says.
+    outcome: watch::Sender<Option<Result<(), Unavailable>>>,
+}
+
 /// The server cannot check, or cannot finish a sign in: nobody gets anything.
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 #[error("{0}")]
 struct Unavailable(&'static str);
 
@@ -133,6 +191,8 @@ pub struct SignIn {
     identity: Option<PathBuf>,
     client: Client<HttpConnector, Body>,
     connections: Semaphore,
+    /// The renewals under way, each by the hash of its refresh token.
+    renewals: Mutex<HashMap<Vec<u8>, Renewal>>,
 }
 
 /// `GET /api/sign-in` sends the browser to the identity provider, which sends it back to
@@ -157,8 +217,12 @@ impl SignIn {
             identity_provider,
             public_url,
             identity,
-            client: Client::builder(TokioExecutor::new()).build_http(),
+            // No connection is kept: a request on one that the other side closed would fail.
+            client: Client::builder(TokioExecutor::new())
+                .pool_max_idle_per_host(0)
+                .build_http(),
             connections: Semaphore::new(CONNECTIONS),
+            renewals: Mutex::default(),
         }
     }
 
@@ -168,12 +232,28 @@ impl SignIn {
         Ok((turn, self.database.connect().await?))
     }
 
-    /// The person of the session with the cookie value `value`, when there is access now.
-    async fn person(&self, value: Option<&str>) -> Result<Result<Person, Refusal>, Unavailable> {
+    /// The person of the session with the cookie value `value`, when there is access now. A
+    /// session that is due is renewed first.
+    async fn person(
+        self: &Arc<Self>,
+        value: Option<&str>,
+    ) -> Result<Result<Person, Refusal>, Unavailable> {
+        let person = self.check(value).await?;
+        if !person.as_ref().is_ok_and(|person| person.renewal_due) {
+            return Ok(person);
+        }
+        self.renew(session::hash(value.unwrap_or_default())).await?;
+        // The renewal can have ended the session, and more can have happened while it ran.
+        self.check(value).await
+    }
+
+    /// Whether the database and the account at the identity provider allow the session now.
+    async fn check(&self, value: Option<&str>) -> Result<Result<Person, Refusal>, Unavailable> {
         let (_turn, mut connection) = self.connect().await?;
         let person = match session::check(&mut connection, value).await? {
-            Ok(person) if !self.has_account(&person.subject).await? => {
-                session::end(&mut connection, value.unwrap_or_default()).await?;
+            Ok(person) if self.account(&person.subject).await?.is_none() => {
+                let session = session::hash(value.unwrap_or_default());
+                session::end(&mut connection, &session, End::Account).await?;
                 Err(Refusal::Revoked)
             }
             checked => checked,
@@ -183,9 +263,195 @@ impl SignIn {
         Ok(person)
     }
 
-    /// Whether the identity provider still has the account, and it is enabled.
-    async fn has_account(&self, subject: &str) -> Result<bool, Unavailable> {
-        Ok(self.account(subject).await?.is_some())
+    fn renewals(&self) -> MutexGuard<'_, HashMap<Vec<u8>, Renewal>> {
+        // Nothing can panic while it is held, and the map is whole after every step.
+        self.renewals.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Renews `session`, which is due, or waits for that. The identity provider is asked in a
+    /// task of its own: what it gives is kept also when no request waits for it any more.
+    async fn renew(self: &Arc<Self>, session: Vec<u8>) -> Result<(), Unavailable> {
+        let Some(due) = self.due(&session).await? else {
+            return Ok(());
+        };
+        let Some(token) = due.refresh_token else {
+            return self.cannot_renew(&session).await;
+        };
+        let key = session::hash(&token);
+        let mut outcome = {
+            let mut renewals = self.renewals();
+            let first = !renewals.contains_key(&key);
+            let renewal = renewals.entry(key.clone()).or_insert_with(|| Renewal {
+                unanswered: 0,
+                newest: Instant::now(),
+                outcome: watch::Sender::new(None),
+            });
+            // A refresh token is used once, so one request asks. It is asked again only when
+            // that one is not done after the time a request waits.
+            if first || renewal.newest.elapsed() >= RENEWAL_LIMIT {
+                renewal.unanswered += 1;
+                renewal.newest = Instant::now();
+                let sign_in = Arc::clone(self);
+                tokio::spawn(async move { sign_in.ask(session, key, token, due.subject).await });
+            }
+            renewal.outcome.subscribe()
+        };
+        let waited = timeout(RENEWAL_LIMIT, outcome.wait_for(Option::is_some)).await;
+        let Ok(told) = waited else {
+            return Err(Unavailable(
+                "the identity provider did not answer a renewal in time",
+            ));
+        };
+        match told.ok().and_then(|outcome| outcome.clone()) {
+            Some(outcome) => outcome,
+            None => Err(Unavailable("a renewal did not finish")),
+        }
+    }
+
+    /// Asks the identity provider once for new tokens for `token`, and does what its answer says.
+    async fn ask(&self, session: Vec<u8>, key: Vec<u8>, token: String, subject: String) {
+        // Another request may have settled it since this one saw it due.
+        let answer = match self.due(&session).await {
+            Ok(Some(due)) if due.refresh_token.as_ref() == Some(&token) => {
+                self.refresh(&token, &subject).await.map(Some)
+            }
+            Ok(_) => Ok(None),
+            Err(why) => Err(why),
+        };
+        let outcome = match answer {
+            Ok(None) => {
+                self.answered(&key);
+                Ok(())
+            }
+            Ok(Some(Some(renewed))) => {
+                // Stored first: until then a refusal of the same token must not end it.
+                let stored = self.store(&session, &renewed).await;
+                self.answered(&key);
+                stored
+            }
+            Ok(Some(None)) => match self.answered(&key) {
+                0 => self.refused(&session, &token).await,
+                // Another request for the same token can be the one that used it up.
+                _ => Err(Unavailable(
+                    "a renewal was refused while another request for it has no answer",
+                )),
+            },
+            Err(why) => {
+                self.answered(&key);
+                Err(why)
+            }
+        };
+        self.tell(&key, outcome);
+    }
+
+    /// Counts one request of a renewal as answered. Returns how many still have no answer.
+    fn answered(&self, key: &[u8]) -> usize {
+        self.renewals().get_mut(key).map_or(0, |renewal| {
+            renewal.unanswered = renewal.unanswered.saturating_sub(1);
+            renewal.unanswered
+        })
+    }
+
+    /// Tells the waiting requests how a renewal turned out, once it is settled or no request of
+    /// it is left. Then it is forgotten.
+    fn tell(&self, key: &[u8], outcome: Result<(), Unavailable>) {
+        let mut renewals = self.renewals();
+        let Some(renewal) = renewals.get(key) else {
+            return;
+        };
+        let over = renewal.unanswered == 0;
+        if over || outcome.is_ok() {
+            renewal.outcome.send_replace(Some(outcome));
+        }
+        if over {
+            renewals.remove(key);
+        }
+    }
+
+    /// What renewing `session` takes, when it is still to be renewed.
+    async fn due(&self, session: &[u8]) -> Result<Option<Due>, Unavailable> {
+        let (_turn, mut connection) = self.connect().await?;
+        let due = session::due(&mut connection, session).await?;
+        let _ = connection.close().await;
+        Ok(due)
+    }
+
+    async fn store(&self, session: &[u8], renewed: &Renewed) -> Result<(), Unavailable> {
+        let (_turn, mut connection) = self.connect().await?;
+        session::renew(&mut connection, session, renewed).await?;
+        let _ = connection.close().await;
+        Ok(())
+    }
+
+    /// The identity provider refused `token`. That ends the session, unless the session has
+    /// newer tokens by now.
+    async fn refused(&self, session: &[u8], token: &str) -> Result<(), Unavailable> {
+        match self.due(session).await? {
+            Some(due) if due.refresh_token.as_deref() == Some(token) => {
+                self.cannot_renew(session).await
+            }
+            _ => Ok(()),
+        }
+    }
+
+    async fn cannot_renew(&self, session: &[u8]) -> Result<(), Unavailable> {
+        let (_turn, mut connection) = self.connect().await?;
+        tracing::info!("a session ends: it cannot be renewed");
+        session::end(&mut connection, session, End::RefreshRefused).await?;
+        let _ = connection.close().await;
+        Ok(())
+    }
+
+    /// New tokens for `token`. `None`: the identity provider refuses it. The request is made here
+    /// because the sign in library does not tell the status of an answer.
+    async fn refresh(&self, token: &str, subject: &str) -> Result<Option<Renewed>, Unavailable> {
+        const NOT_RENEWED: Unavailable =
+            Unavailable("the identity provider did not renew a session");
+        let client = timeout(RENEWAL_LIMIT, self.oidc()).await;
+        let client = client.unwrap_or(Err(NOT_RENEWED))?;
+        let form = form_urlencoded::Serializer::new(String::new())
+            .append_pair("grant_type", "refresh_token")
+            .append_pair("refresh_token", token)
+            .append_pair("client_id", CLIENT_ID)
+            .append_pair("client_secret", &self.client_secret()?)
+            .finish();
+        let address = client.token_uri().ok_or(NOT_RENEWED)?.as_str();
+        let request = axum::http::Request::post(address)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header(header::ACCEPT, "application/json")
+            .body(form.into_bytes())
+            .map_err(|_| NOT_RENEWED)?;
+        let sent = Instant::now();
+        let answer = timeout(ANSWER_WAIT, self.direct()?.send(request)).await;
+        let answer = answer.map_err(|_| NOT_RENEWED)??;
+        match answer.status() {
+            StatusCode::OK => {}
+            // A clear "no" to this token (RFC 6749, 5.2).
+            StatusCode::BAD_REQUEST => return Ok(None),
+            // Anything else, such as a server error, "too many requests" or a secret of the
+            // client that it does not take, can be put right.
+            _ => return Err(NOT_RENEWED),
+        }
+        // The error is left out of the log: it can quote the answer.
+        let answer: TokenAnswer = serde_json::from_slice(answer.body()).map_err(|_| NOT_RENEWED)?;
+        if let Some(id_token) = &answer.id_token {
+            let verifier = client
+                .id_token_verifier()
+                .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
+            // A renewal has no nonce of its own.
+            let claims = claims(id_token, &verifier, |_: Option<&Nonce>| Ok(()))?;
+            if claims.subject().as_str() != subject {
+                return Ok(None);
+            }
+        }
+        // The access token's time runs from when it was made, which a late answer is long after.
+        let renew_after = renew_after(answer.expires_in.map(Duration::from_secs));
+        Ok(Some(Renewed {
+            access_token: answer.access_token,
+            id_token: answer.id_token,
+            refresh_token: answer.refresh_token,
+            renew_after: renew_after.saturating_sub(sent.elapsed()),
+        }))
     }
 
     /// The account at the identity provider, when it still has it and it is enabled.
@@ -264,11 +530,17 @@ impl SignIn {
             .ok_or(Unavailable("DUSK_PUBLIC_URL is not set"))
     }
 
+    /// The secret of Dusk's own client at the identity provider.
+    fn client_secret(&self) -> Result<String, Unavailable> {
+        let secret = fs::read_to_string(self.identity()?.join("keys/dusk-client"))
+            .map_err(|_| Unavailable("the secret of Dusk's client cannot be read"))?;
+        Ok(secret.trim().to_string())
+    }
+
     /// Dusk as a client of the identity provider, with what the provider says about itself now.
     async fn oidc(&self) -> Result<OidcClient, Unavailable> {
         let public_url = self.public_url()?;
-        let secret = fs::read_to_string(self.identity()?.join("keys/dusk-client"))
-            .map_err(|_| Unavailable("the secret of Dusk's client cannot be read"))?;
+        let secret = self.client_secret()?;
         let issuer = IssuerUrl::new(format!("{public_url}/auth/v1/"))
             .map_err(|_| Unavailable("DUSK_PUBLIC_URL is not a web address"))?;
         let redirect = RedirectUrl::new(format!("{public_url}/api/sign-in/callback"))
@@ -277,7 +549,7 @@ impl SignIn {
         let metadata = CoreProviderMetadata::discover_async(issuer, &http)
             .await
             .map_err(|_| Unavailable("the identity provider did not say how to sign in"))?;
-        let secret = ClientSecret::new(secret.trim().to_string());
+        let secret = ClientSecret::new(secret);
         let id = ClientId::new(CLIENT_ID.to_string());
         Ok(
             CoreClient::from_provider_metadata(metadata, id, Some(secret))
@@ -305,32 +577,53 @@ impl SignIn {
             exchange.map_err(|_| Unavailable("the identity provider gave no tokens for a code"))?;
         let id_token = answer
             .id_token()
-            .ok_or(Unavailable("the identity provider gave no identity token"))?;
+            .ok_or(Unavailable("the identity provider gave no identity token"))?
+            .to_string();
         let verifier = client
             .id_token_verifier()
             .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
-        let claims = id_token
-            .claims(&verifier, &Nonce::new(attempt.nonce))
-            .map_err(|_| Unavailable("the identity token was not accepted"))?;
-        let tokens = Tokens {
+        let claims = claims(&id_token, &verifier, &Nonce::new(attempt.nonce))?;
+        let methods = claims.auth_method_refs().into_iter().flatten();
+        let signed_in = SignedIn {
             access_token: answer.access_token().secret().clone(),
-            id_token: id_token.to_string(),
             refresh_token: answer.refresh_token().map(|token| token.secret().clone()),
+            renew_after: renew_after(answer.expires_in()),
+            methods: methods.map(|method| method.to_string()).collect(),
+            provider_session: claims.additional_claims().sid.clone(),
+            id_token,
         };
         let (_turn, mut connection) = self.connect().await?;
         let issuer = claims.issuer().as_str();
         let subject = claims.subject().as_str();
-        let mut session = session::create(&mut connection, issuer, subject, &tokens).await?;
+        let mut session = session::create(&mut connection, issuer, subject, &signed_in).await?;
         // An invited person is not a person yet at the first sign in, unless `dusk invite` saw
         // the passkey. Looked again even when nothing was joined here: the command can have done
         // it just now.
         if session == Err(Refusal::Revoked) {
             self.join(&mut connection, issuer, subject).await?;
-            session = session::create(&mut connection, issuer, subject, &tokens).await?;
+            session = session::create(&mut connection, issuer, subject, &signed_in).await?;
         }
         let _ = connection.close().await;
         Ok(session)
     }
+}
+
+/// The claims of `id_token`, when it is one of the identity provider for Dusk.
+fn claims(
+    id_token: &str,
+    verifier: &IdTokenVerifier<'_, openidconnect::core::CoreJsonWebKey>,
+    nonce: impl NonceVerifier,
+) -> Result<SessionClaims, Unavailable> {
+    const REFUSED: Unavailable = Unavailable("the identity token was not accepted");
+    let id_token: SessionIdToken = id_token.parse().map_err(|_| REFUSED)?;
+    id_token.into_claims(verifier, nonce).map_err(|_| REFUSED)
+}
+
+/// How long until a session is due, whose access token expires `lifetime` from now: before it
+/// expires. An unknown lifetime is renewed at once.
+fn renew_after(lifetime: Option<Duration>) -> Duration {
+    let lifetime = lifetime.unwrap_or_default();
+    lifetime.saturating_sub(RENEWAL_LEAD).max(lifetime / 2)
 }
 
 /// What one sign in has to come back with, as the sign in cookie holds it.
