@@ -164,3 +164,18 @@ fn without_a_database_the_session_is_neither_confirmed_nor_denied() {
     assert!(answer.starts_with("HTTP/1.1 503"), "{answer}");
     assert_eq!(answer.split_once("\r\n\r\n").unwrap().1, "");
 }
+
+#[test]
+fn an_unknown_address_under_api_is_not_found() {
+    let _turn = turn();
+    let (listen, _server) = start(
+        Command::new(env!("CARGO_BIN_EXE_dusk")).args(["--identity-provider", "127.0.0.1:9"]),
+    );
+    // Not the page, which every other unknown address gets.
+    for path in ["/api", "/api/", "/api/no-such-address", "/api/no/such"] {
+        let answer = get(listen, path);
+        assert!(answer.starts_with("HTTP/1.1 404"), "{path}: {answer}");
+        let body = answer.split_once("\r\n\r\n").unwrap().1;
+        assert_eq!(body, "Not found.\n", "{path}");
+    }
+}
