@@ -26,6 +26,7 @@ mod session;
 #[cfg(test)]
 mod settings_docs;
 mod sign_in;
+mod sign_out;
 #[cfg(test)]
 mod theme_doc;
 #[cfg(test)]

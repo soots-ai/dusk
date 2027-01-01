@@ -21,6 +21,7 @@ pub enum Icon {
     CircleCheck,
     FileText,
     Settings,
+    LogOut,
     #[cfg(any(feature = "gallery", test))]
     Package,
     #[cfg(any(feature = "gallery", test))]
@@ -85,6 +86,11 @@ impl Icon {
                 Path("M4 4v16"),
             ],
             Self::CircleCheck => &[Circle("10"), Path("m9 12 2 2 4-4")],
+            Self::LogOut => &[
+                Path("m16 17 5-5-5-5"),
+                Path("M21 12H9"),
+                Path("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"),
+            ],
             #[cfg(any(feature = "gallery", test))]
             Self::Check => &[Path("M20 6 9 17l-5-5")],
             #[cfg(any(feature = "gallery", test))]
