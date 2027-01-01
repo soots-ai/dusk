@@ -1,5 +1,7 @@
 //! Only a session with MFA is accepted, at sign in and at every renewal.
 
+mod common;
+
 use deployment::{Database, Deployment, Dusk, EMAIL};
 use rauthy::{Browser, Rauthy};
 use serde_json::{json, Value};
@@ -33,6 +35,8 @@ mod deployment {
     use sqlx::{Connection, PgConnection};
 
     pub const WAIT: Duration = Duration::from_secs(60);
+    /// For one request of those that are repeated until the answer is there.
+    pub const REQUEST: Duration = Duration::from_secs(5);
     const PUBLIC_URL: &str = "https://dusk.example.test";
     const SUBJECT: &str = "person1";
     pub const EMAIL: &str = "first@example.test";
@@ -224,8 +228,10 @@ mod deployment {
                 .output()
                 .expect("this test needs PostgreSQL 17: initdb runs");
             assert!(made.status.success(), "{made:?}");
+            let log = folder.join("postgres.log");
+            let read = || fs::read_to_string(&log).unwrap_or_default();
             // Another program can take a free port first, and the one it was for then ends.
-            loop {
+            for _ in 0..5 {
                 let port = free_address().port();
                 let server = postgres_program("postgres")
                     .arg("-D")
@@ -233,7 +239,7 @@ mod deployment {
                     .args(["-p", &port.to_string(), "-c", "listen_addresses=127.0.0.1"])
                     .args(["-c", "unix_socket_directories=", "-c", "fsync=off"])
                     .stdout(Stdio::null())
-                    .stderr(Stdio::null())
+                    .stderr(fs::File::create(&log).unwrap())
                     .spawn()
                     .unwrap();
                 let mut database = Self {
@@ -243,16 +249,25 @@ mod deployment {
                 };
                 let start = Instant::now();
                 loop {
-                    if database.server.try_wait().unwrap().is_some() {
-                        break;
-                    }
-                    if PgConnection::connect(&database.url).await.is_ok() {
+                    // Its own log first: another PostgreSQL that took the port would answer too.
+                    if read().contains("ready to accept connections")
+                        && PgConnection::connect(&database.url).await.is_ok()
+                    {
                         return database;
                     }
-                    assert!(start.elapsed() < WAIT, "PostgreSQL does not answer");
+                    let ended = database.server.try_wait().unwrap();
+                    if ended.is_some() && read().contains("could not create any TCP/IP sockets") {
+                        break;
+                    }
+                    assert!(
+                        ended.is_none() && start.elapsed() < WAIT,
+                        "PostgreSQL does not answer: {}",
+                        read()
+                    );
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
             }
+            panic!("PostgreSQL did not start: each of 5 free ports was taken");
         }
 
         pub async fn connect(&self) -> PgConnection {
@@ -302,15 +317,8 @@ mod deployment {
 
     /// A running Dusk server.
     pub struct Dusk {
-        process: Child,
+        _server: crate::common::Server,
         address: SocketAddr,
-    }
-
-    impl Drop for Dusk {
-        fn drop(&mut self) {
-            let _ = self.process.kill();
-            let _ = self.process.wait();
-        }
     }
 
     impl Dusk {
@@ -321,36 +329,30 @@ mod deployment {
             identity_provider: &str,
             public_url: &str,
         ) -> Self {
-            loop {
-                let address = free_address();
-                let process = Command::new(env!("CARGO_BIN_EXE_dusk"))
-                    .args([
-                        "--listen",
-                        &address.to_string(),
-                        "--database",
-                        &database.url,
-                    ])
+            let (address, server) = crate::common::start("127.0.0.1", WAIT, None, |listen| {
+                let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+                command
+                    .args(["--listen", &listen.to_string(), "--database", &database.url])
                     .args(["--identity-provider", identity_provider])
                     .env("DUSK_PUBLIC_URL", public_url)
                     .env("DUSK_DATA_DIR", folder)
                     .env("DUSK_DEFAULT_LANGUAGE", "en")
-                    .env_remove("DUSK_LOG_LEVEL")
-                    .stdout(Stdio::null())
-                    .spawn()
-                    .unwrap();
-                let mut dusk = Self { process, address };
-                let start = Instant::now();
-                loop {
-                    if dusk.process.try_wait().unwrap().is_some() {
-                        break;
-                    }
-                    let ready = reqwest::get(format!("http://{address}/ready")).await;
-                    if ready.is_ok_and(|ready| ready.status() == 200) {
-                        return dusk;
-                    }
-                    assert!(start.elapsed() < WAIT, "Dusk is not ready");
-                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    .env_remove("DUSK_LOG_LEVEL");
+                command
+            });
+            let dusk = Self {
+                _server: server,
+                address,
+            };
+            let client = reqwest::Client::builder().timeout(REQUEST).build().unwrap();
+            let start = Instant::now();
+            loop {
+                let ready = client.get(format!("http://{address}/ready")).send().await;
+                if ready.is_ok_and(|ready| ready.status() == 200) {
+                    return dusk;
                 }
+                assert!(start.elapsed() < WAIT, "Dusk is not ready");
+                tokio::time::sleep(Duration::from_millis(50)).await;
             }
         }
 
@@ -553,7 +555,7 @@ mod rauthy {
     };
     use serde_json::{json, Value};
 
-    use super::deployment::{base64, free_address, STANDARD, WAIT};
+    use super::deployment::{base64, free_address, REQUEST, STANDARD, WAIT};
 
     /// The verifier and the challenge of RFC 7636, appendix B.
     const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
@@ -759,9 +761,10 @@ mod rauthy {
                     _folder: folder,
                 };
                 let health = format!("http://{}/auth/v1/health", rauthy.address);
+                let client = reqwest::Client::builder().timeout(REQUEST).build().unwrap();
                 let start = Instant::now();
                 while rauthy.process.try_wait().unwrap().is_none() {
-                    let answer = reqwest::get(&health).await;
+                    let answer = client.get(&health).send().await;
                     if answer.is_ok_and(|answer| answer.status() == 200) {
                         return rauthy;
                     }
