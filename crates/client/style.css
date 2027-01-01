@@ -177,6 +177,97 @@ pre {
   }
 }
 
+/* The list of security events, in the settings. */
+.events-title {
+  margin: 0 0 var(--space-sm);
+}
+
+.events-description,
+.events-muted {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.events-description {
+  margin-bottom: var(--space-cell);
+}
+
+/* The search field takes the width beside the button of the filters. */
+.events-tools,
+.events-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.events-tools {
+  margin-bottom: var(--space-cell);
+}
+
+.events-tools .field-input.table-search {
+  flex: 1 1 var(--width-message-text);
+  width: auto;
+  margin-bottom: 0;
+}
+
+.events-filters {
+  margin-bottom: var(--space-cell);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.events-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--width-message-text), 100%), 1fr));
+  gap: var(--space-section-group);
+  margin-bottom: var(--space-section-group);
+}
+
+.events-fields .field-input {
+  width: 100%;
+}
+
+/* What the list is filtered by, as wide as its words. */
+.events-filtered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: var(--space-md);
+  padding: var(--space-field) var(--space-field) var(--space-field) var(--space-md);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  background: var(--color-nav-highlight);
+  box-shadow: var(--shadow-current);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.events-filtered-icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.events-link .button[data-quiet] {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.events-hash {
+  font-size: var(--font-size-xs);
+}
+
+.events-filtered + .card,
+.events-tools ~ .card,
+.events-tools ~ .empty-state {
+  margin-top: var(--space-cell);
+}
+
 .page {
   display: flex;
   flex: 1;

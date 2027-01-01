@@ -89,4 +89,5 @@ areas! {
     packs,
     inventory,
     test_routes,
+    security_events,
 }
