@@ -29,7 +29,7 @@ LOGS = STATE / "logs"
 # Fixed by the product: the server's mail drop, which `dusk invite` needs.
 MAIL_PORT = 8025
 # The processes are stopped in this order.
-ORDER = ("invite", "dusk", "rauthy", "postgres")
+ORDER = ("dusk", "rauthy", "postgres")
 
 # As image/rauthy.toml, with free ports in place of the fixed ones.
 RAUTHY_CONFIG = """
@@ -216,7 +216,7 @@ def start(arguments):
             "works at a time. Stop the other one first."
         )
     STATE.mkdir(mode=0o700)
-    state = {"dusk": str(dusk), "processes": {}, "people": {}}
+    state = {"dusk": str(dusk), "processes": {}, "invites": [], "people": {}}
     try:
         save(state)
         LOGS.mkdir()
@@ -262,6 +262,8 @@ def start(arguments):
 
 
 def remove(state):
+    for waiting in state.get("invites", []):
+        services.end(waiting)
     for name in ORDER:
         if name in state.get("processes", {}):
             services.end(state["processes"][name])
@@ -291,19 +293,31 @@ def person(state, email):
 
 def invite(arguments):
     state = load()
-    if "invite" in state["processes"]:
-        services.end(state["processes"]["invite"])
     log = LOGS / f"invite-{len(os.listdir(LOGS))}.log"
     command = [*dusk_command(state), "invite", arguments.email]
     # It waits for the person, also after this command has ended.
     waiting = services.spawn(command, dusk_env(), log)
-    state["processes"]["invite"] = services.record(waiting)
+    new = services.record(waiting)
+    earlier = state["invites"]
+    state["invites"] = [*earlier, new]
     save(state)
     link = lambda: re.search(r"https://\S+/reset/\S+", log.read_text(errors="replace"))
-    services.wait_until("the invitation", lambda: link() or waiting.poll() is not None, limit=90)
-    found = link()
-    if not found:
-        raise Failed(services.tail(log))
+    try:
+        ended = lambda: link() or waiting.poll() is not None
+        services.wait_until("the invitation", ended, limit=90)
+        found = link()
+        if not found:
+            raise Failed(services.tail(log))
+    except BaseException:
+        # The person invited before is still waited for.
+        services.end(new)
+        state["invites"] = earlier
+        save(state)
+        raise
+    # The product has one invitation pending at a time, so this one takes the place of those.
+    for one in earlier:
+        services.end(one)
+    state["invites"] = [new]
     state["people"][arguments.email.lower()] = {"link": found.group(), "log": str(log)}
     save(state)
     print(log.read_text().rstrip())

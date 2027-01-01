@@ -3,6 +3,7 @@ server for it. Only the standard library: the certificate is made here and Chrom
 its DevTools pipe."""
 
 import base64
+import contextlib
 import hashlib
 import http.client
 import json
@@ -256,7 +257,9 @@ class Browser:
     def __exit__(self, *error):
         if self.process:
             one = record(self.process)
-            self.process.stdin.close()
+            # A message that a Chrome which died did not take cannot be sent any more.
+            with contextlib.suppress(OSError):
+                self.process.stdin.close()
             end(one)
             self.process.wait()
             self.process.stdout.close()
