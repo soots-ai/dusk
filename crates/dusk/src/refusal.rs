@@ -57,6 +57,45 @@ impl Guard {
         .await
     }
 
+    /// Whether `person` may do `action` on the record now, as [`Guard::require_on_record`] would
+    /// decide it. Nothing is refused here, so nothing is recorded. 503 when it cannot be checked.
+    pub(crate) async fn may_on_record(
+        &self,
+        person: Uuid,
+        record_type: &RecordType,
+        id: Uuid,
+        action: &str,
+    ) -> Result<bool, Response> {
+        let access = self.access(person, record_type, id, action).await?;
+        Ok(matches!(access, Access::Allowed(_)))
+    }
+
+    async fn access(
+        &self,
+        person: Uuid,
+        record_type: &RecordType,
+        id: Uuid,
+        action: &str,
+    ) -> Result<Access, Response> {
+        checked(async {
+            let (_turn, mut connection) = self.sign_in.connect().await?;
+            let authorization = &self.authorization;
+            let access = registry::access(
+                &mut connection,
+                authorization,
+                person,
+                record_type,
+                id,
+                action,
+            )
+            .await
+            .map_err(|_| Unavailable("the record could not be read"))?;
+            let _ = connection.close().await;
+            Ok(access)
+        })
+        .await
+    }
+
     /// May `person` do `capability` in the organization? When not, the answer is 403 and says
     /// which roles can. 503 when that cannot be checked.
     pub(crate) async fn require(
@@ -87,23 +126,7 @@ impl Guard {
         id: Uuid,
         capability: &'static str,
     ) -> Result<Link, Response> {
-        let access = checked(async {
-            let (_turn, mut connection) = self.sign_in.connect().await?;
-            let authorization = &self.authorization;
-            let access = registry::access(
-                &mut connection,
-                authorization,
-                person,
-                record_type,
-                id,
-                capability,
-            )
-            .await
-            .map_err(|_| Unavailable("the record could not be read"))?;
-            let _ = connection.close().await;
-            Ok(access)
-        })
-        .await?;
+        let access = self.access(person, record_type, id, capability).await?;
         let refused = match access {
             Access::Allowed(link) => return Ok(link),
             Access::Missing => return Err(not_found()),

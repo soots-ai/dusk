@@ -36,9 +36,11 @@ pub enum Icon {
     Plus,
     Pencil,
     ArrowLeft,
-    #[cfg(any(feature = "gallery", test))]
+    ArrowRight,
+    RotateCcw,
+    OctagonAlert,
+    Hand,
     Check,
-    #[cfg(any(feature = "gallery", test))]
     X,
     #[cfg(any(feature = "gallery", test))]
     CircleQuestionMark,
@@ -148,11 +150,25 @@ impl Icon {
                 Path("M12 7v14"),
                 Path("M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"),
             ],
-            #[cfg(any(feature = "gallery", test))]
             Self::Check => &[Path("M20 6 9 17l-5-5")],
-            #[cfg(any(feature = "gallery", test))]
             Self::X => &[Path("M18 6 6 18"), Path("m6 6 12 12")],
             Self::ArrowLeft => &[Path("m12 19-7-7 7-7"), Path("M19 12H5")],
+            Self::ArrowRight => &[Path("M5 12h14"), Path("m12 5 7 7-7 7")],
+            Self::RotateCcw => &[
+                Path("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"),
+                Path("M3 3v5h5"),
+            ],
+            Self::OctagonAlert => &[
+                Path("M12 16h.01"),
+                Path("M12 8v4"),
+                Path("M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"),
+            ],
+            Self::Hand => &[
+                Path("M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"),
+                Path("M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"),
+                Path("M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"),
+                Path("M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"),
+            ],
             #[cfg(any(feature = "gallery", test))]
             Self::CircleQuestionMark => &[
                 Circle("10"),

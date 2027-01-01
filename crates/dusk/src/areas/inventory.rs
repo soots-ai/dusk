@@ -20,7 +20,7 @@ use uuid::Uuid;
 use super::{Area, Server};
 use crate::{
     refusal::{self, Guard},
-    registry::{self, RecordRef, RecordType, Registration},
+    registry::{self, RecordRef, RecordType, Registration, WORKSPACE},
     sign_in::{self, Unavailable},
 };
 
@@ -29,8 +29,6 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-/// The one workspace of the deployment. There is no record of it yet.
-const WORKSPACE: Uuid = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0001);
 /// The most characters a name and a description can have.
 const NAME_LIMIT: usize = 200;
 const DESCRIPTION_LIMIT: usize = 10_000;

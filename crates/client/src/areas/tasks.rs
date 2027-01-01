@@ -1,9 +1,16 @@
-//! Tasks.
+//! Tasks: the list, the form that adds one, the drawer of one, and the blocked ones that the
+//! Overview shows. See docs/tasks.md.
 
+use leptos::prelude::view;
 use leptos_router::path;
 
-use super::{titled_page, Area, Link};
+use super::{route, Area, Link};
 use crate::icons::Icon;
+
+mod add;
+pub mod data;
+mod page;
+mod panel;
 
 pub const AREA: Area = Area {
     texts: [
@@ -15,6 +22,11 @@ pub const AREA: Area = Area {
         label: "nav.tasks",
         icon: Icon::CircleCheck,
     }),
-    pages: || vec![titled_page(path!("/tasks"), "nav.tasks")],
+    pages: || {
+        vec![
+            route(path!("/tasks"), || view! { <page::Tasks/> }),
+            route(path!("/tasks/:id"), || view! { <page::Tasks/> }),
+        ]
+    },
     ..Area::EMPTY
 };

@@ -40,6 +40,8 @@ use uuid::Uuid;
 
 use crate::authorization::{roles, Authorization, Entity, EntityRef, Question, Value};
 
+/// The one workspace of the deployment. There is no record of it yet.
+pub(crate) const WORKSPACE: Uuid = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0001);
 /// The action that a link, a list and a count ask for.
 const VIEW: &str = "view";
 /// The names the registry gives itself, which no other attribute can have.
