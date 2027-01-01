@@ -1,0 +1,15 @@
+{
+  "sign-in.title": "Sign in to Dusk",
+  "sign-in.description": "You will go to the sign-in page of your organization and come back here when you are done.",
+  "sign-in.action": "Continue to sign in",
+  "sign-in.note": "Signing in happens on the sign-in page, never in Dusk.",
+  "signed-out.action": "Sign in",
+  "signed-out.revoked.title": "Your session was ended",
+  "signed-out.revoked.description": "An administrator ended this session. Sign in again to continue.",
+  "signed-out.expired.title": "Your session has ended",
+  "signed-out.expired.description": "For your security, sessions end after 12 hours. Sign in again to continue where you were.",
+  "signed-out.suspended.title": "Your access is suspended",
+  "signed-out.suspended.description": "You cannot sign in to your organization right now. Ask an administrator of your organization.",
+  "unreachable.title": "Can't reach the server",
+  "unreachable.retry": "Try again"
+}

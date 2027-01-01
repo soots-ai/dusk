@@ -7,6 +7,8 @@ use std::{
 
 use leptos::prelude::{document, window};
 
+use crate::areas;
+
 /// Where the person's choice is stored: a language code, such as `nl`.
 const STORAGE_KEY: &str = "dusk.language";
 /// The attribute of the root element in which the server names the configured default.
@@ -14,8 +16,8 @@ const DEFAULT_ATTRIBUTE: &str = "data-default-language";
 
 type Texts = LazyLock<BTreeMap<String, String>>;
 
-static ENGLISH: Texts = LazyLock::new(|| parse(include_str!("../locales/en.json")));
-static DUTCH: Texts = LazyLock::new(|| parse(include_str!("../locales/nl.json")));
+static ENGLISH: Texts = LazyLock::new(|| texts(0, include_str!("../locales/en.json")));
+static DUTCH: Texts = LazyLock::new(|| texts(1, include_str!("../locales/nl.json")));
 /// The language of the page. English until [`init`] has picked one.
 static CURRENT: OnceLock<Language> = OnceLock::new();
 
@@ -105,6 +107,16 @@ fn fill(text: &str, values: &[(&str, &str)]) -> String {
     }
     filled.push_str(rest);
     filled
+}
+
+/// The texts of one language: those of the `shared` file and those of every area, whose file of
+/// this language is at `language` in [`areas::Area::texts`].
+fn texts(language: usize, shared: &str) -> BTreeMap<String, String> {
+    let mut texts = parse(shared);
+    for area in areas::ALL {
+        texts.extend(parse(area.texts[language]));
+    }
+    texts
 }
 
 /// A file that cannot be read gives no texts. The repository's tests refuse such a file.
