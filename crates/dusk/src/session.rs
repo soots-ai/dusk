@@ -46,6 +46,8 @@ pub enum End {
     LinkRemoved,
     /// The identity provider refused to renew it, or gave nothing to renew it with.
     RefreshRefused,
+    /// A renewal gave no ID token that says the person used MFA.
+    MfaMissing,
     /// The person signed out.
     SignedOut,
 }
@@ -59,6 +61,7 @@ impl End {
             Self::PersonRemoved => "person_removed",
             Self::LinkRemoved => "link_removed",
             Self::RefreshRefused => "refresh_refused",
+            Self::MfaMissing => "mfa_missing",
             Self::SignedOut => "signed_out",
         }
     }
