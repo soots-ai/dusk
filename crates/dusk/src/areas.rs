@@ -83,6 +83,9 @@ areas! {
     readiness,
     sign_in,
     invitations,
+    settings,
     test_action,
     catalog,
+    packs,
+    test_routes,
 }

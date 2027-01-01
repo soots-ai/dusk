@@ -1,0 +1,95 @@
+# Security events
+
+Dusk writes each security event once to a chain without gaps, in which each hash covers the one
+before. So a change or a removal shows when the hashes are computed again.
+
+## What is recorded
+
+| Action key | When | Acting person | Payload |
+|---|---|---|---|
+| `invitation.sent` | `dusk invite` makes an invitation or renews it with a new link | none: nobody is signed in on the host's console | `{"account":"<the account at the identity provider>"}` |
+| `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
+| the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
+
+The event is written in the same transaction as what it records. When it cannot be written, the
+invitation or the session is not made either. A refusal is different: when its event cannot be
+written, the action stays refused and the log gets an error line.
+
+A payload holds no secret, link, token, key or email address. Rows cannot be erased.
+
+## Tables
+
+`security_event` has one row for each event:
+
+| Column | Type | Holds |
+|---|---|---|
+| `sequence` | `bigint` | 1 for the first event, then each next number, without a gap |
+| `occurred_at` | `timestamptz` | when it was written, to the microsecond |
+| `actor_id` | `uuid` | the acting person (`person.id`), or empty |
+| `initiator_id` | `uuid` | the person who started it, only when that is not the acting person |
+| `action` | `text` | the action key |
+| `policy_version` | `text` | the version of the authorization policies of the server that wrote it |
+| `payload_hash` | `bytea` | the hash of the payload |
+| `previous_hash` | `bytea` | the `hash` of the event one number lower; 32 zero bytes for number 1 |
+| `hash` | `bytea` | the hash of this event |
+
+`security_event_payload` has the payload of each event:
+
+| Column | Type | Holds |
+|---|---|---|
+| `sequence` | `bigint` | the number of its event |
+| `content` | `text` | the payload, as JSON |
+
+## The hashes
+
+Both are SHA-256, kept as 32 bytes.
+
+`payload_hash` is the hash of the bytes of `content` in UTF-8, exactly as stored.
+
+`hash` is the hash of these eight fields, one after the other. Every column but `hash` is in it:
+
+1. `sequence`, as decimal digits
+2. `occurred_at`, as the microseconds since 1970-01-01 00:00:00 UTC, in decimal digits
+3. `actor_id`, as 36 characters: lower case hexadecimal digits with hyphens
+4. `initiator_id`, in the same way
+5. `action`, in UTF-8
+6. `policy_version`, in UTF-8
+7. `payload_hash`, its 32 bytes
+8. `previous_hash`, its 32 bytes
+
+Each field is its length in bytes, as an unsigned 32 bit number with the most significant byte
+first, and then the bytes. An empty (`NULL`) column is the four bytes `FF FF FF FF` and nothing
+after them.
+
+The chain is whole when the numbers are 1, 2, 3 and so on, each `hash` and `payload_hash` is what
+the row gives, and each `previous_hash` is the `hash` of the event before. Removing the newest
+events leaves a shorter chain that is still whole: to notice that, compare with a number and hash
+that were kept elsewhere.
+
+This query gives each event as the fields above, in hexadecimal where they are bytes:
+
+```sh
+docker exec dusk psql -c "SELECT sequence, (extract(epoch FROM occurred_at) * 1000000)::bigint AS microseconds, actor_id, initiator_id, action, policy_version, encode(payload_hash, 'hex'), encode(previous_hash, 'hex'), encode(hash, 'hex'), content FROM security_event JOIN security_event_payload USING (sequence) ORDER BY sequence"
+```
+
+## The application database role
+
+The role is `dusk_app`. On these two tables it may only `SELECT` and `INSERT`: the database refuses
+an `UPDATE`, `DELETE` or `TRUNCATE` from it. It reads and changes all other tables, except that it
+only reads which [migrations](migrations.md) are applied. It owns no table.
+
+The server and `dusk invite` sign in as the owner of the database, which in the image is
+`postgres`, and work as `dusk_app` from the start of each session (the start up option
+`role=dusk_app`). Only the migrations and the look at which of them are applied run as the owner.
+So `dusk_app` keeps the program from changing an event by mistake. It does not stop someone who can
+run statements of their choice on such a connection (`SET ROLE`), or who is the owner: the chain is
+what shows their changes.
+
+The migration creates the role. With `--database`, its user must therefore own the database and be
+allowed to create roles.
+
+## The writing function
+
+`security_events::write` in `crates/dusk/src/security_events.rs` adds an event, in the transaction
+it is given. It takes a database lock until that transaction ends, so that writers at the same time
+get one number after the other. The transaction must be `READ COMMITTED`, which is the default.

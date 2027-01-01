@@ -9,6 +9,7 @@ use leptos::{ev, prelude::*, task::spawn_local};
 use serde::Deserialize;
 
 use crate::{
+    capability::Capabilities,
     components::{
         banner::{Banner, MessageKind, Notice},
         button::Button,
@@ -66,6 +67,9 @@ pub fn screen(path: &str, search: &str) -> Option<Screen> {
 struct Reply {
     email: Option<String>,
     reason: Option<String>,
+    /// What the signed in person may do.
+    #[serde(default)]
+    capabilities: Vec<String>,
 }
 
 /// Where a refusal sends the browser. Only a clear "no" does.
@@ -87,8 +91,8 @@ pub const LIMIT_MS: u32 = 15_000;
 
 /// What the question about the session led to.
 enum Answer {
-    /// A person is signed in.
-    SignedIn,
+    /// A person is signed in, who has these capabilities.
+    SignedIn(Vec<String>),
     /// Nobody is: the browser belongs at this address.
     Leave(&'static str),
     /// Nothing that says either.
@@ -103,7 +107,7 @@ async fn ask_server() -> Answer {
         return Answer::Unusable;
     };
     if response.status() == 200 && body.email.is_some() {
-        return Answer::SignedIn;
+        return Answer::SignedIn(body.capabilities);
     }
     body.reason
         .and_then(|reason| destination(response.status(), &reason))
@@ -116,9 +120,16 @@ pub struct SessionCheck {
     /// The last question got no usable answer.
     unreachable: RwSignal<bool>,
     asking: RwSignal<bool>,
+    /// Without an answer until the server has said what the person may do.
+    capabilities: Capabilities,
 }
 
 impl SessionCheck {
+    /// What the server says the person may do.
+    pub fn capabilities(self) -> Capabilities {
+        self.capabilities
+    }
+
     /// Asks the server about the session and leaves the workspace when there is none. When the
     /// server cannot say, the workspace stays, without data.
     fn ask(self) {
@@ -130,8 +141,15 @@ impl SessionCheck {
             };
             self.asking.set(false);
             match answer {
-                Answer::SignedIn => self.unreachable.set(false),
-                Answer::Unusable => self.unreachable.set(true),
+                Answer::SignedIn(held) => {
+                    self.capabilities.answered(Some(&held));
+                    self.unreachable.set(false);
+                }
+                // What the person may do is not known any more: only what takes nothing shows.
+                Answer::Unusable => {
+                    self.capabilities.answered(None);
+                    self.unreachable.set(true);
+                }
                 // Back does not return to a workspace that would only send the person here
                 // again. Fails only for an address that is none, which these are not.
                 Answer::Leave(address) => {
@@ -147,6 +165,7 @@ pub fn require_session() -> SessionCheck {
     let check = SessionCheck {
         unreachable: RwSignal::new(false),
         asking: RwSignal::new(false),
+        capabilities: Capabilities::new(),
     };
     check.ask();
     // A page that the browser kept for Back shows what it showed then: ask again.

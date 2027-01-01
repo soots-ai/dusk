@@ -1,0 +1,53 @@
+[[decision]]
+id = "accept_supplier_risk"
+title = "decision.accept_supplier_risk"
+capability = "agree_decision"
+
+[[confirmation]]
+id = "contacts_checked"
+text = "confirmation.contacts_checked"
+capability = "confirm_record"
+
+[[rule]]
+id = "suppliers_listed"
+rule = "record_count"
+record_type = "supplier"
+minimum = 1
+
+[[rule]]
+id = "suppliers_described"
+rule = "records_complete"
+record_type = "supplier"
+fields = ["name", "incident_contact"]
+
+[[rule]]
+id = "suppliers_recent"
+rule = "field_date_within"
+record_type = "supplier"
+field = "last_confirmed"
+months = 12
+
+[[rule]]
+id = "contacts_confirmed"
+rule = "confirmation_given"
+confirmation = "contacts_checked"
+
+[[rule]]
+id = "suppliers_ready"
+rule = "all_of"
+rules = ["suppliers_listed", "suppliers_described", "suppliers_recent", "contacts_confirmed"]
+
+[[rule]]
+id = "questions_done"
+rule = "questions_answered"
+questions = ["uses_suppliers", "second_step"]
+
+[[rule]]
+id = "risk_agreed"
+rule = "decision_agreed"
+decision = "accept_supplier_risk"
+
+[[rule]]
+id = "signed_off"
+rule = "all_of"
+rules = ["questions_done", "risk_agreed"]

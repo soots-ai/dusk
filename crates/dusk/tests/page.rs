@@ -263,3 +263,34 @@ fn every_address_has_its_status_and_body_and_a_line_in_the_log() {
         .collect();
     assert_eq!(logged, lines);
 }
+
+/// The routes that only try out refusals are in test builds alone.
+#[test]
+fn an_ordinary_build_has_no_test_routes() {
+    let _turn = turn();
+    let (listen, _server) = start(
+        Command::new(env!("CARGO_BIN_EXE_dusk"))
+            .args(["--identity-provider", "127.0.0.1:1"])
+            .args(["--database", "postgres://someone:kept-out@127.0.0.1:1/dusk"])
+            .env_remove("DUSK_PUBLIC_URL")
+            .env_remove("DUSK_LOG_LEVEL")
+            .stdout(std::process::Stdio::null()),
+    );
+    let record = "/api/test/records/00000000-0000-0000-0000-000000000001";
+    for path in [
+        "/api/test/invite",
+        "/api/test/engine-error",
+        record,
+        &format!("{record}/edit"),
+    ] {
+        for method in ["GET", "POST"] {
+            let answer = request(listen, method, path);
+            let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+            assert!(
+                head.starts_with("HTTP/1.1 404 "),
+                "{method} {path}: {answer}"
+            );
+            assert_eq!(body, "Not found.\n", "{method} {path}");
+        }
+    }
+}
