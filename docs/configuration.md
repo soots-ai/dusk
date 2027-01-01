@@ -21,6 +21,7 @@ setup page. An empty value counts as not set.
 | `DUSK_INVITE_WAIT_SECONDS` | no | `1800` | How long [`dusk invite`](image.md#invite-the-first-administrator) waits for the person, in seconds, from 1 to 1800. The default is 30 minutes. Only that command reads it. |
 
 The server brings the bundled database up to date at every start: see [Migrations](migrations.md).
+People [sign in](sign-in.md) at the public web address.
 
 No other variable changes a setting: PostgreSQL, the identity provider and the server get only
 `PATH`, `HOME` and `LANG` from the environment.

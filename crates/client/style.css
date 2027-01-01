@@ -1383,3 +1383,69 @@ main:focus-visible,
 .start {
   padding: var(--space-xl);
 }
+
+/* The sign in and session ended pages: a column in the middle of the window. */
+.auth {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-xl);
+  font-family: var(--font-family-auth);
+}
+
+.auth-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  width: 100%;
+  max-width: var(--width-auth);
+}
+
+.auth-logo {
+  width: var(--size-auth-logo);
+  height: var(--size-auth-logo);
+  border-radius: var(--radius-logo);
+  background: url("/assets/favicon.svg") center / var(--size-logo-image) no-repeat
+    var(--color-logo-tile);
+}
+
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-card-top);
+  padding: var(--space-xl);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-auth);
+  background: var(--color-card);
+}
+
+.auth-title {
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-auth);
+  letter-spacing: var(--letter-spacing-title);
+}
+
+.auth-text {
+  color: var(--color-muted);
+}
+
+.auth-note {
+  font-size: var(--font-size-xs);
+  color: var(--color-muted);
+}
+
+/* The one action is as wide as the card, and larger than a button in the workspace. */
+.auth-card .button {
+  display: block;
+  align-items: normal;
+  justify-content: normal;
+  gap: normal;
+  min-height: 0;
+  padding: var(--space-cell) var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-input);
+  font-size: var(--font-size-md);
+  line-height: inherit;
+}

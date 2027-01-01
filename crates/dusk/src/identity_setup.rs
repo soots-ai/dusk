@@ -73,6 +73,7 @@ async fn set_up(identity: &Path, provider: &Provider) -> Result<(), String> {
     // The install key has done its work, and the file that gave the keys to the provider too.
     remove(&keys.join("dusk-install"))?;
     remove(&identity.join("bootstrap/api_keys.json"))?;
+    remove(&identity.join("bootstrap/clients.json"))?;
     remove(&identity.join(PENDING))
 }
 

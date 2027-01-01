@@ -24,7 +24,8 @@ docker run -d --name dusk -p 8080:8080 -v dusk-data:/var/lib/dusk \
 
 Every variable is described in [Configuration](configuration.md). The database and the identity
 provider's store, keys and secrets are in the volume `dusk-data`. The identity provider names itself
-after `DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`.
+after `DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`. How people [sign in](sign-in.md) has
+a page of its own.
 
 ## The identity provider's first start
 
@@ -43,6 +44,9 @@ From the first start on:
 - no password can be saved: the password policy asks for at least 128 and at most 8 characters.
 
 ### API keys
+
+The first start also creates Dusk's own client at the identity provider, for [sign in](sign-in.md).
+Its secret is in `identity/keys/dusk-client`, which only its owner can read.
 
 The first start creates four API keys of the identity provider. A key file holds one line,
 `<name>$<value>`, and only its owner can read it. A request carries that line in the header
@@ -179,9 +183,10 @@ docker exec dusk-offline bash -c 'for path in / /auth/v1/.well-known/openid-conf
 target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
 
-With these two arguments it serves only, and it reads three environment variables, all optional:
-[`DUSK_LOG_LEVEL`](configuration.md#logs), [`DUSK_DEFAULT_LANGUAGE`](languages.md) and
-`DUSK_DATA_DIR`. The server and `dusk ready` look in `DUSK_DATA_DIR` for the file
+With these two arguments it serves only, and it reads four environment variables, all optional:
+[`DUSK_LOG_LEVEL`](configuration.md#logs), [`DUSK_DEFAULT_LANGUAGE`](languages.md),
+`DUSK_PUBLIC_URL` and `DUSK_DATA_DIR`. [Sign in](sign-in.md) needs the last two: the public web
+address, and the folder in whose `identity` folder the identity provider's keys are. The server and `dusk ready` look in `DUSK_DATA_DIR` for the file
 `postgres-password` when `--database` is left out and PostgreSQL listens on `127.0.0.1`: see
 [Sign in with psql](migrations.md#sign-in-with-psql).
 `--identity-provider` is where an identity provider listens for plain HTTP. `/ready` also checks a

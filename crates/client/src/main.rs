@@ -6,6 +6,7 @@ mod gallery;
 mod i18n;
 mod icons;
 mod page_area;
+mod sign_in;
 mod theme;
 
 use components::nav_link::NavLink;
@@ -18,6 +19,7 @@ use leptos_router::{
     path,
 };
 use page_area::{PageArea, Scrolling};
+use sign_in::AuthScreen;
 
 /// Whether a page was already on screen: every page after the first one is a page change.
 #[derive(Clone, Copy)]
@@ -36,6 +38,21 @@ fn main() {
 
 #[component]
 fn App() -> impl IntoView {
+    let location = window().location();
+    // Fails only outside a page, where nothing runs this.
+    let path = location.pathname().unwrap_or_default();
+    match sign_in::screen(&path, &location.search().unwrap_or_default()) {
+        Some(screen) => view! { <AuthScreen screen=screen/> }.into_any(),
+        None => {
+            sign_in::require_session();
+            view! { <Workspace/> }.into_any()
+        }
+    }
+}
+
+/// The navigation and the pages beside it.
+#[component]
+fn Workspace() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
     let scrolling = Scrolling::new();
     provide_context(scrolling);

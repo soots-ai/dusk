@@ -172,6 +172,12 @@
   --width-help: 360px;
   --shadow-help: -8px 0 30px var(--color-help-shadow);
   --height-help-area: 300px;
+  /* The sign in and session ended pages: their column, the logo, the card and the title. */
+  --width-auth: 440px;
+  --size-auth-logo: 44px;
+  --radius-auth: 12px;
+  --line-height-auth: 1.25;
+  --font-family-auth: Inter, system-ui, sans-serif;
 }
 
 /* The dark set. The client marks the root element when it applies. */
