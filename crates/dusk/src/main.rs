@@ -14,6 +14,7 @@ mod language_files;
 mod logging;
 mod mail_drop;
 mod migrations;
+mod pack;
 mod proxy;
 #[cfg(test)]
 mod raw_colour;

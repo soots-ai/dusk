@@ -1,0 +1,11 @@
+[[question]]
+id = "uses_suppliers"
+text = "question.uses_suppliers"
+help = "question.uses_suppliers.help"
+answer = "yes_no"
+
+[[question]]
+id = "second_step"
+text = "question.second_step"
+answer = "choice"
+options = ["question.second_step.everywhere", "question.second_step.somewhere"]
