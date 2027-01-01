@@ -61,7 +61,7 @@ fn hash(value: &str) -> Vec<u8> {
 }
 
 /// Makes a session for the person linked to `issuer` and `subject`, when that person is active.
-/// Returns the value for the cookie. Nothing about persons changes.
+/// Returns the value for the cookie. Nothing about persons changes here.
 pub async fn create(
     connection: &mut PgConnection,
     issuer: &str,

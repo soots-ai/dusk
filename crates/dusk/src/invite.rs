@@ -2,7 +2,7 @@
 //! link to set up the account and waits until the person has a passkey. The identity provider
 //! mails that link, so the command takes a copy of the mail from the server's mail drop for as
 //! long as it runs. No mail is sent. Nothing is logged: the link and the key are secrets.
-//! See docs/image.md.
+//! Here is also how the invited person joins, which a sign in does too. See docs/image.md.
 
 use std::{
     fs,
@@ -14,11 +14,7 @@ use std::{
 
 use axum::http::{uri::Authority, HeaderValue, Method, StatusCode};
 use serde_json::{json, Value};
-use sqlx::{
-    postgres::{PgArguments, Postgres},
-    query::Query,
-    Connection, PgConnection,
-};
+use sqlx::{Connection, PgConnection};
 use time::{macros::format_description, OffsetDateTime, UtcOffset};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -48,9 +44,15 @@ const LOCK: i64 = 0x6475_736b_696e_7674;
 struct Catcher(BufReader<TcpStream>);
 
 /// The identity provider and the day to day key.
-struct Accounts {
-    provider: Provider,
-    key: HeaderValue,
+pub struct Accounts {
+    pub provider: Provider,
+    pub key: HeaderValue,
+}
+
+/// An account that has a passkey.
+struct WithPasskey {
+    account: String,
+    passkeys: i32,
 }
 
 struct Invitation {
@@ -89,31 +91,80 @@ pub async fn run(
 
     // Further mail is read and discarded. The connection closes only when the server ends.
     let mut discard = tokio::io::sink();
-    let failure = tokio::select! {
-        () = accounts.passkey_made(&email) => None,
+    let finished = tokio::select! {
+        made = accounts.passkey_made(&email) => Ok(made),
         // One made at the last moment counts too.
-        () = sleep(wait) => (accounts.has_passkey(&email).await != Ok(true))
-            .then_some("the person did not finish in time"),
-        _ = tokio::io::copy(&mut catcher.0, &mut discard) => Some("Dusk stopped while waiting"),
+        () = sleep(wait) => accounts
+            .with_passkey(&email)
+            .await
+            .ok()
+            .flatten()
+            .ok_or("the person did not finish in time"),
+        _ = tokio::io::copy(&mut catcher.0, &mut discard) => Err("Dusk stopped while waiting"),
     };
-    if let Some(failure) = failure {
-        return Err(format!(
+    let made = finished.map_err(|failure| {
+        format!(
             "{failure}. The invitation stays pending until {expires}. \
              Run dusk invite {email} again for a new link."
-        ));
-    }
-    // The person has finished, whether or not that can be recorded now: the next invite asks the
-    // identity provider when it is not.
+        )
+    })?;
+    // The person has finished, whether or not that can be recorded now: their sign in records it
+    // when it is not.
     if let Ok(mut connection) = within(LIMIT, database.connect()).await {
-        let _ = within(LIMIT, accept(&email).execute(&mut connection)).await;
+        if let Ok(issuer) = accounts.issuer().await {
+            let joined = join(
+                &mut connection,
+                &issuer,
+                &email,
+                &made.account,
+                made.passkeys,
+            );
+            let _ = within(LIMIT, joined).await;
+        }
         let _ = timeout(LIMIT, connection.close()).await;
     }
     Ok(format!("{email} made a passkey: the account is set up."))
 }
 
-/// Records that the person of `email` has finished.
-fn accept(email: &str) -> Query<'_, Postgres, PgArguments> {
-    sqlx::query("UPDATE invitation SET status = 'accepted' WHERE email = $1").bind(email)
+/// Makes the person invited at `email` active, with the account `account` at the identity
+/// provider `issuer`, when that is the account the invitation was made for. The caller has seen
+/// that the account has `passkeys` passkeys, at least one.
+///
+/// It is one statement, so an invitation joins once, also when `dusk invite` and a sign in come
+/// here at the same moment. `accepted` is how an earlier version marked an invitation of a person
+/// who had a passkey but did not join yet.
+pub async fn join(
+    connection: &mut PgConnection,
+    issuer: &str,
+    email: &str,
+    account: &str,
+    passkeys: i32,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "WITH joined AS (\
+             UPDATE invitation SET status = 'joined' \
+             WHERE email = $1 AND status IN ('pending', 'accepted') \
+                 AND (account IS NULL OR account = $2) \
+             RETURNING id\
+         ), waiting AS (\
+             DELETE FROM pending_person WHERE invitation_id IN (SELECT id FROM joined)\
+         ), new AS (\
+             INSERT INTO person (email, status, passkey_count) \
+             SELECT $1, 'active', $4 WHERE EXISTS (SELECT FROM joined) AND NOT EXISTS (\
+                 SELECT FROM person_identity WHERE issuer = $3 AND subject = $2\
+             ) \
+             RETURNING id\
+         ) \
+         INSERT INTO person_identity (issuer, subject, person_id) \
+         SELECT $3, $2, id FROM new",
+    )
+    .bind(email)
+    .bind(account)
+    .bind(issuer)
+    .bind(passkeys)
+    .execute(connection)
+    .await?;
+    Ok(())
 }
 
 /// Makes the invitation, or renews it, with a new link. Leaves nothing behind when it fails.
@@ -182,14 +233,29 @@ async fn record(
 
     // There is one first administrator. The person can finish after the command ended, so the
     // identity provider is asked about every address that was invited.
-    let invited = sqlx::query_as::<_, (String, bool)>(
-        "SELECT email, bool_or(status = 'accepted') FROM invitation \
+    let invited = sqlx::query_as::<_, (String, bool, bool)>(
+        "SELECT email, bool_or(status = 'joined'), bool_or(status = 'accepted') FROM invitation \
          WHERE becomes_first_administrator GROUP BY email",
     );
-    for (invited, accepted) in within(LIMIT, invited.fetch_all(&mut *transaction)).await? {
-        if accepted || accounts.has_passkey(&invited).await? {
-            within(LIMIT, accept(&invited).execute(&mut *transaction)).await?;
-            within(LIMIT, transaction.commit()).await?;
+    for (invited, joined, accepted) in within(LIMIT, invited.fetch_all(&mut *transaction)).await? {
+        // Joining happens once: nothing changes for a person who joined.
+        let made = match joined {
+            true => None,
+            false => accounts.with_passkey(&invited).await?,
+        };
+        if joined || accepted || made.is_some() {
+            if let Some(made) = made {
+                let issuer = accounts.issuer().await?;
+                let joined = join(
+                    &mut transaction,
+                    &issuer,
+                    &invited,
+                    &made.account,
+                    made.passkeys,
+                );
+                within(LIMIT, joined).await?;
+                within(LIMIT, transaction.commit()).await?;
+            }
             return Err(
                 "the first administrator is already there: the invited person has set up \
                         the account"
@@ -224,25 +290,29 @@ async fn record(
             .and_then(Result::ok)
             .ok_or("the identity provider did not make a link in time")?;
         let renew = sqlx::query_scalar::<_, OffsetDateTime>(
-            "UPDATE invitation SET expires_at = clock_timestamp() + interval '3 days' \
+            "UPDATE invitation \
+             SET expires_at = clock_timestamp() + interval '3 days', account = $2 \
              WHERE status = 'pending' AND email = $1 RETURNING expires_at",
         )
-        .bind(email);
+        .bind(email)
+        .bind(&user);
         let expires = match within(LIMIT, renew.fetch_optional(&mut *transaction)).await? {
             Some(expires) => expires,
             None => {
                 let new = sqlx::query_scalar::<_, OffsetDateTime>(
                     "WITH new AS (\
                          INSERT INTO invitation \
-                             (email, becomes_first_administrator, status, expires_at) \
-                         VALUES ($1, true, 'pending', clock_timestamp() + interval '3 days') \
+                             (email, account, becomes_first_administrator, status, expires_at) \
+                         VALUES \
+                             ($1, $2, true, 'pending', clock_timestamp() + interval '3 days') \
                          RETURNING id, expires_at\
                      ), person AS (\
                          INSERT INTO pending_person (invitation_id) SELECT id FROM new\
                      ) \
                      SELECT expires_at FROM new",
                 )
-                .bind(email);
+                .bind(email)
+                .bind(&user);
                 within(LIMIT, new.fetch_one(&mut *transaction)).await?
             }
         };
@@ -281,26 +351,50 @@ impl Accounts {
         }
     }
 
-    /// Whether there is an account of `email` with a passkey. It is looked up by address each
+    /// The account of `email`, when there is one with a passkey. It is looked up by address each
     /// time, because inviting the address again makes a new account.
-    async fn has_passkey(&self, email: &str) -> Result<bool, String> {
+    async fn with_passkey(&self, email: &str) -> Result<Option<WithPasskey>, String> {
         let Some(user) = self.find(email).await? else {
-            return Ok(false);
+            return Ok(None);
         };
-        let path = format!("/auth/v1/users/{}/webauthn", user_id(&user)?);
+        let account = user_id(&user)?;
+        let passkeys = self.passkeys(&account).await?;
+        Ok((passkeys > 0).then_some(WithPasskey { account, passkeys }))
+    }
+
+    /// How many passkeys the account `id` has.
+    pub async fn passkeys(&self, id: &str) -> Result<i32, String> {
+        let path = format!("/auth/v1/users/{id}/webauthn");
         let (status, passkeys) = self.send(Method::GET, &path, "").await?;
         if status != StatusCode::OK {
             return Err(refused("list the passkeys", status));
         }
         serde_json::from_slice::<Vec<Value>>(&passkeys)
-            .map(|passkeys| !passkeys.is_empty())
-            .map_err(|_| "the identity provider gave no list of passkeys".into())
+            .ok()
+            .and_then(|passkeys| i32::try_from(passkeys.len()).ok())
+            .ok_or_else(|| "the identity provider gave no list of passkeys".into())
+    }
+
+    /// The name the identity provider gives itself, as it stands in a sign in.
+    async fn issuer(&self) -> Result<String, String> {
+        let path = "/auth/v1/.well-known/openid-configuration";
+        let (status, answer) = self.send(Method::GET, path, "").await?;
+        if status != StatusCode::OK {
+            return Err(refused("say who it is", status));
+        }
+        serde_json::from_slice::<Value>(&answer)
+            .ok()
+            .and_then(|answer| answer["issuer"].as_str().map(str::to_string))
+            .ok_or_else(|| "the identity provider did not say who it is".into())
     }
 
     /// Ends once the account of `email` has a passkey. No answer is not the end of the wait: the
     /// identity provider can be back at the next look.
-    async fn passkey_made(&self, email: &str) {
-        while self.has_passkey(email).await != Ok(true) {
+    async fn passkey_made(&self, email: &str) -> WithPasskey {
+        loop {
+            if let Ok(Some(made)) = self.with_passkey(email).await {
+                return made;
+            }
             sleep(PAUSE).await;
         }
     }
