@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection};
 use uuid::Uuid;
 
+use crate::security_events::{self, Event};
+
 /// Why there is no access.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Refusal {
@@ -178,6 +180,13 @@ pub async fn create(
     .bind(signed_in.with_passkey)
     .execute(&mut *transaction)
     .await?;
+    let signed = Event {
+        action: security_events::PERSON_SIGNED_IN,
+        actor: Some(person),
+        initiator: None,
+        payload: serde_json::json!({}),
+    };
+    security_events::write(&mut transaction, signed).await?;
     transaction.commit().await?;
     Ok(Ok(value))
 }

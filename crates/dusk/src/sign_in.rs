@@ -247,7 +247,12 @@ impl SignIn {
     pub async fn connect(&self) -> Result<(SemaphorePermit<'_>, PgConnection), Unavailable> {
         let turn = self.connections.acquire().await;
         let turn = turn.map_err(|_| Unavailable("the server is stopping"))?;
-        Ok((turn, self.database.connect().await?))
+        Ok((turn, self.database.connect_as_application().await?))
+    }
+
+    /// Whether the database answers and has this version's migrations.
+    pub async fn database_answers(&self) -> bool {
+        self.database.answers().await
     }
 
     /// The person of the request's session, or the answer that turns the request down: 401 or 403

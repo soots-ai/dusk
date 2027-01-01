@@ -14,7 +14,6 @@ use tokio::time::{sleep, timeout};
 use url::form_urlencoded;
 
 use crate::{
-    migrations,
     session::{self, ProviderEnd},
     sign_in::{self, SignIn, Unavailable},
 };
@@ -178,13 +177,8 @@ pub async fn run(sign_in: Arc<SignIn>) {
 
 /// Whether the database has this version's migrations.
 async fn up_to_date(sign_in: &SignIn) -> bool {
-    let check = async {
-        let (_turn, mut connection) = sign_in.connect().await.ok()?;
-        let applied = migrations::all_applied(&mut connection).await;
-        let _ = connection.close().await;
-        Some(applied)
-    };
-    timeout(sign_in::LIMIT, check).await.ok().flatten() == Some(true)
+    // Not over `connect`: the application role is not there before the migrations.
+    timeout(sign_in::LIMIT, sign_in.database_answers()).await == Ok(true)
 }
 
 #[cfg(test)]

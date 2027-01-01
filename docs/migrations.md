@@ -26,6 +26,9 @@ must not count on running before the newer ones.
 
 Never change or remove a file that was released. To change the database again, add another file.
 
+The program works as the role [`dusk_app`](security-events.md#the-application-database-role), which
+may read and change each new table that a migration creates in the schema `public`.
+
 ## When a migration fails
 
 A migration runs in one transaction, unless its file starts with `-- no-transaction`, so a failed
