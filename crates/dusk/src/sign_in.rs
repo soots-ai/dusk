@@ -21,7 +21,7 @@ use axum::{
         StatusCode, Uri,
     },
     response::{IntoResponse, Redirect, Response},
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
@@ -53,24 +53,27 @@ use crate::{
     invite::{self, Accounts},
     ready::Database,
     session::{self, Due, End, Person, Refusal, Renewed, SignedIn},
+    sign_out,
 };
 
 /// Holds the session. `__Host-`: only this host can set it, and only over HTTPS.
-const SESSION_COOKIE: &str = "__Host-dusk_session";
+pub const SESSION_COOKIE: &str = "__Host-dusk_session";
 /// Binds the answer of the identity provider to the browser that began the sign in.
 const SIGN_IN_COOKIE: &str = "__Host-dusk_sign_in";
 /// How long a person has at the identity provider.
 const SIGN_IN_MINUTES: i64 = 10;
 /// Dusk's own client at the identity provider, created by image/start.sh.
-const CLIENT_ID: &str = "dusk";
+pub const CLIENT_ID: &str = "dusk";
 /// How long the database and the identity provider together have for one request.
-const LIMIT: Duration = Duration::from_secs(10);
+pub const LIMIT: Duration = Duration::from_secs(10);
 /// How long a request waits for a renewal. Less than it has in all, so that a request after one
 /// that got no answer asks anew.
 const RENEWAL_LIMIT: Duration = Duration::from_secs(8);
 /// How long the server listens for new tokens, also once no request waits for them: the refresh
 /// token is used up by then, so an answer that is lost costs the session.
 const ANSWER_WAIT: Duration = Duration::from_secs(5 * 60);
+/// How long a new sign in waits for sign outs that the identity provider has not heard of yet.
+const SIGN_OUT_WAIT: Duration = Duration::from_secs(2);
 /// How long before its access token expires a session is due for renewal.
 const RENEWAL_LEAD: Duration = Duration::from_secs(60);
 /// How many requests use the database at once.
@@ -127,7 +130,7 @@ struct Renewal {
 /// The server cannot check, or cannot finish a sign in: nobody gets anything.
 #[derive(Clone, Debug, thiserror::Error)]
 #[error("{0}")]
-struct Unavailable(&'static str);
+pub struct Unavailable(pub &'static str);
 
 impl From<sqlx::Error> for Unavailable {
     fn from(_: sqlx::Error) -> Self {
@@ -139,7 +142,7 @@ impl From<sqlx::Error> for Unavailable {
 /// Requests to the public addresses of the identity provider, sent to it directly: the server
 /// does not need the way in that browsers take.
 #[derive(Clone)]
-struct Direct {
+pub struct Direct {
     client: Client<HttpConnector, Body>,
     identity_provider: Authority,
     /// The public web address, `https://host` or `https://host:port`.
@@ -156,7 +159,7 @@ impl Direct {
         move |request| Box::pin(direct.clone().send(request))
     }
 
-    async fn send(self, request: HttpRequest) -> Result<HttpResponse, Unavailable> {
+    pub async fn send(self, request: HttpRequest) -> Result<HttpResponse, Unavailable> {
         const NO_ANSWER: Unavailable = Unavailable("the identity provider does not answer");
         let (mut parts, body) = request.into_parts();
         let path = parts.uri.path_and_query().map(PathAndQuery::as_str);
@@ -196,13 +199,18 @@ pub struct SignIn {
 }
 
 /// `GET /api/sign-in` sends the browser to the identity provider, which sends it back to
-/// `/api/sign-in/callback`. `GET /api/session` is for a signed in person only.
+/// `/api/sign-in/callback`. `GET /api/session` is for a signed in person only, and
+/// `POST /api/sign-out` ends their session. It must be called inside the runtime: what a sign out
+/// still has to do at the identity provider runs beside the requests.
 pub fn router(sign_in: SignIn) -> Router {
+    let sign_in = Arc::new(sign_in);
+    tokio::spawn(sign_out::run(Arc::clone(&sign_in)));
     Router::new()
         .route("/api/session", get(who))
         .route("/api/sign-in", get(start))
         .route("/api/sign-in/callback", get(finish))
-        .with_state(Arc::new(sign_in))
+        .route("/api/sign-out", post(sign_out::answer))
+        .with_state(sign_in)
 }
 
 impl SignIn {
@@ -226,7 +234,7 @@ impl SignIn {
         }
     }
 
-    async fn connect(&self) -> Result<(SemaphorePermit<'_>, PgConnection), Unavailable> {
+    pub async fn connect(&self) -> Result<(SemaphorePermit<'_>, PgConnection), Unavailable> {
         let turn = self.connections.acquire().await;
         let turn = turn.map_err(|_| Unavailable("the server is stopping"))?;
         Ok((turn, self.database.connect().await?))
@@ -480,7 +488,7 @@ impl SignIn {
     }
 
     /// The identity provider, with the key to ask it about accounts.
-    fn accounts(&self) -> Result<Accounts, Unavailable> {
+    pub fn accounts(&self) -> Result<Accounts, Unavailable> {
         let key = identity_setup::key(&self.identity()?.join("keys/dusk"))
             .map_err(|_| Unavailable("the key of the identity provider cannot be read"))?;
         let provider = Provider::new(self.identity_provider.clone());
@@ -516,7 +524,7 @@ impl SignIn {
             .ok_or(Unavailable("there is no folder of the identity provider"))
     }
 
-    fn direct(&self) -> Result<Direct, Unavailable> {
+    pub fn direct(&self) -> Result<Direct, Unavailable> {
         Ok(Direct {
             client: self.client.clone(),
             identity_provider: self.identity_provider.clone(),
@@ -524,14 +532,14 @@ impl SignIn {
         })
     }
 
-    fn public_url(&self) -> Result<&str, Unavailable> {
+    pub fn public_url(&self) -> Result<&str, Unavailable> {
         self.public_url
             .as_deref()
             .ok_or(Unavailable("DUSK_PUBLIC_URL is not set"))
     }
 
     /// The secret of Dusk's own client at the identity provider.
-    fn client_secret(&self) -> Result<String, Unavailable> {
+    pub fn client_secret(&self) -> Result<String, Unavailable> {
         let secret = fs::read_to_string(self.identity()?.join("keys/dusk-client"))
             .map_err(|_| Unavailable("the secret of Dusk's client cannot be read"))?;
         Ok(secret.trim().to_string())
@@ -660,14 +668,14 @@ fn cookie(name: &'static str, value: String) -> Cookie<'static> {
 }
 
 /// Makes the browser drop the cookie `name`.
-fn removal(name: &'static str) -> Cookie<'static> {
+pub fn removal(name: &'static str) -> Cookie<'static> {
     let mut removal = cookie(name, String::new());
     removal.set_max_age(time::Duration::ZERO);
     removal
 }
 
 /// Not stored by anything on the way: it is for this browser only.
-fn private(answer: impl IntoResponse) -> Response {
+pub fn private(answer: impl IntoResponse) -> Response {
     ([(header::CACHE_CONTROL, "no-store")], answer).into_response()
 }
 
@@ -702,6 +710,9 @@ async fn who(State(sign_in): State<Arc<SignIn>>, jar: CookieJar) -> Response {
 
 /// `GET /api/sign-in`: to the identity provider.
 async fn start(State(sign_in): State<Arc<SignIn>>, jar: CookieJar) -> Response {
+    // The identity provider's session of a person who signed out must not let this browser in.
+    // What fails here is done again later.
+    let _ = timeout(SIGN_OUT_WAIT, sign_out::finish_pending(&sign_in)).await;
     let client = timeout(LIMIT, sign_in.oidc()).await;
     let client = match client.unwrap_or(Err(Unavailable("it took too long"))) {
         Ok(client) => client,

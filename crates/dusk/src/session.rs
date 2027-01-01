@@ -46,6 +46,8 @@ pub enum End {
     LinkRemoved,
     /// The identity provider refused to renew it, or gave nothing to renew it with.
     RefreshRefused,
+    /// The person signed out.
+    SignedOut,
 }
 
 impl End {
@@ -57,6 +59,7 @@ impl End {
             Self::PersonRemoved => "person_removed",
             Self::LinkRemoved => "link_removed",
             Self::RefreshRefused => "refresh_refused",
+            Self::SignedOut => "signed_out",
         }
     }
 }
@@ -96,6 +99,14 @@ pub struct Renewed {
     pub id_token: Option<String>,
     pub refresh_token: Option<String>,
     pub renew_after: Duration,
+}
+
+/// What ending a signed out session at the identity provider takes.
+pub struct ProviderEnd {
+    session: Vec<u8>,
+    /// The identity provider's own session.
+    pub provider_session: Option<String>,
+    pub refresh_token: Option<String>,
 }
 
 /// A value for a new cookie: 256 random bits.
@@ -197,6 +208,10 @@ pub async fn check(
     let Some((ended, expired, renewal_due, subject, id, email, status)) = row else {
         return Ok(Err(Refusal::NoSession));
     };
+    // After a sign out the cookie is worth nothing, whatever is true of its person.
+    if ended.as_deref() == Some(End::SignedOut.reason()) {
+        return Ok(Err(Refusal::NoSession));
+    }
     let (refusal, why) = match (status.as_deref(), id, email) {
         (Some("suspended"), ..) => (Refusal::Suspended, End::PersonSuspended),
         (Some("active"), Some(id), Some(email)) => match ended {
@@ -245,7 +260,8 @@ pub async fn due(
     }))
 }
 
-/// Keeps what a renewal gave. The session's end stays where it is.
+/// Keeps what a renewal gave. The session's end stays where it is. When the person signed out
+/// while it ran, the new tokens are to be ended at the identity provider too.
 pub async fn renew(
     connection: &mut PgConnection,
     session: &[u8],
@@ -254,14 +270,77 @@ pub async fn renew(
     sqlx::query(
         "UPDATE session SET access_token = $2, id_token = COALESCE($3, id_token), \
          refresh_token = COALESCE($4, refresh_token), \
-         renew_at = clock_timestamp() + make_interval(secs => $5) \
-         WHERE token_hash = $1 AND ended_at IS NULL",
+         renew_at = clock_timestamp() + make_interval(secs => $5), \
+         provider_end_due = ended_at IS NOT NULL \
+         WHERE token_hash = $1 AND (ended_at IS NULL OR end_reason = $6)",
     )
     .bind(session)
     .bind(&renewed.access_token)
     .bind(&renewed.id_token)
     .bind(&renewed.refresh_token)
     .bind(renewed.renew_after.as_secs_f64())
+    .bind(End::SignedOut.reason())
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Ends the session because its person signed out, and notes that the identity provider is to
+/// end its side. An end that is there already stays. `None`: no such session.
+pub async fn sign_out(
+    connection: &mut PgConnection,
+    session: &[u8],
+) -> Result<Option<ProviderEnd>, sqlx::Error> {
+    // One statement: the end is never recorded without what is left to do.
+    let row = sqlx::query_as::<_, (Option<String>, Option<String>)>(
+        "UPDATE session SET \
+         ended_at = COALESCE(ended_at, LEAST(expires_at, clock_timestamp())), \
+         end_reason = COALESCE(end_reason, \
+             CASE WHEN expires_at <= clock_timestamp() THEN $2 ELSE $3 END), \
+         provider_end_due = true \
+         WHERE token_hash = $1 RETURNING provider_session, refresh_token",
+    )
+    .bind(session)
+    .bind(End::Expired.reason())
+    .bind(End::SignedOut.reason())
+    .fetch_optional(connection)
+    .await?;
+    Ok(row.map(|(provider_session, refresh_token)| ProviderEnd {
+        session: session.to_vec(),
+        provider_session,
+        refresh_token,
+    }))
+}
+
+/// The sessions that the identity provider is still to end.
+pub async fn pending_ends(connection: &mut PgConnection) -> Result<Vec<ProviderEnd>, sqlx::Error> {
+    let rows = sqlx::query_as::<_, (Vec<u8>, Option<String>, Option<String>)>(
+        "SELECT token_hash, provider_session, refresh_token FROM session WHERE provider_end_due",
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(session, provider_session, refresh_token)| ProviderEnd {
+            session,
+            provider_session,
+            refresh_token,
+        })
+        .collect())
+}
+
+/// Records that the identity provider has ended its side. Not when a renewal brought a newer
+/// refresh token meanwhile.
+pub async fn ended_at_provider(
+    connection: &mut PgConnection,
+    end: &ProviderEnd,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE session SET provider_end_due = false \
+         WHERE token_hash = $1 AND refresh_token IS NOT DISTINCT FROM $2",
+    )
+    .bind(&end.session)
+    .bind(&end.refresh_token)
     .execute(connection)
     .await?;
     Ok(())

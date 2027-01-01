@@ -1,6 +1,7 @@
 //! The Dusk web client: the side navigation and the pages beside it. What they hold comes from
 //! the areas.
 
+mod account;
 mod areas;
 mod components;
 #[cfg(feature = "gallery")]

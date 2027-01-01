@@ -1,3 +1,7 @@
 {
-  "nav.settings": "Settings"
+  "nav.settings": "Settings",
+  "settings.account.title": "Account",
+  "settings.account.sign-out": "Sign out",
+  "settings.account.sign-out-failed": "Signing out did not work.",
+  "settings.account.sign-out-retry": "Try again"
 }

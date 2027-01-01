@@ -35,6 +35,7 @@ ORDER = ("dusk", "rauthy", "postgres")
 RAUTHY_CONFIG = """
 [access]
 disable_refresh_token_nbf = true
+token_revoke_on_logout = true
 
 [bootstrap]
 bootstrap_dir = "bootstrap"

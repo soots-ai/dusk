@@ -1,3 +1,7 @@
 {
-  "nav.settings": "Instellingen"
+  "nav.settings": "Instellingen",
+  "settings.account.title": "Account",
+  "settings.account.sign-out": "Uitloggen",
+  "settings.account.sign-out-failed": "Uitloggen is niet gelukt.",
+  "settings.account.sign-out-retry": "Opnieuw proberen"
 }
