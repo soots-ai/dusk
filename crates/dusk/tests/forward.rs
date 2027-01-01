@@ -60,8 +60,9 @@ fn connect(address: SocketAddr) -> TcpStream {
 #[test]
 fn query_and_body_reach_the_identity_provider_unchanged() {
     let (provider, received) = stub_provider();
-    let (listen, _server) = common::serve(WAIT, || {
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
         command.args(["--identity-provider", &provider.to_string()]);
         command
     });
@@ -87,8 +88,9 @@ fn query_and_body_reach_the_identity_provider_unchanged() {
 #[test]
 fn log_never_shows_the_token_of_a_set_up_link() {
     let (provider, received) = stub_provider();
-    let (listen, mut server) = common::serve(WAIT, || {
+    let (listen, mut server) = common::start("127.0.0.1", WAIT, None, |listen| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
         command
             .args(["--identity-provider", &provider.to_string()])
             .env("DUSK_LOG_LEVEL", "trace");

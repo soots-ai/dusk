@@ -19,7 +19,7 @@ const ATTEMPTS: u32 = 5;
 
 /// A running program and its log. The program is stopped when this is dropped, and a failing
 /// test shows the log.
-pub struct Server(pub Child, NamedTempFile, fn(&mut Child));
+pub struct Server(pub Child, NamedTempFile, Option<fn(&mut Child)>);
 
 impl Server {
     /// What it wrote to standard output and standard error.
@@ -30,33 +30,26 @@ impl Server {
 
 impl Drop for Server {
     fn drop(&mut self) {
-        (self.2)(&mut self.0);
+        match self.2 {
+            Some(stop) => stop(&mut self.0),
+            None => {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
         if thread::panicking() {
             eprintln!("{}", self.log());
         }
     }
 }
 
-/// Starts the server on a free port of 127.0.0.1. `command` gives it without `--listen`.
-#[allow(dead_code)]
-pub fn serve(wait: Duration, mut command: impl FnMut() -> Command) -> (SocketAddr, Server) {
-    let kill = |server: &mut Child| {
-        let _ = server.kill();
-        let _ = server.wait();
-    };
-    start("127.0.0.1", wait, kill, |address| {
-        let mut command = command();
-        command.args(["--listen", &address.to_string()]);
-        command
-    })
-}
-
 /// Runs what `command` gives for a free port, and returns once it listens on `host` and that
-/// port, with the port's address on 127.0.0.1.
+/// port. The address both get is the port's on 127.0.0.1. Without `stop`, the program is killed
+/// at the end.
 pub fn start(
     host: &str,
     wait: Duration,
-    stop: fn(&mut Child),
+    stop: Option<fn(&mut Child)>,
     mut command: impl FnMut(SocketAddr) -> Command,
 ) -> (SocketAddr, Server) {
     for _ in 0..ATTEMPTS {

@@ -215,9 +215,12 @@ fn an_account_without_a_passkey_does_not_end_the_wait() {
             .env("DUSK_INVITE_WAIT_SECONDS", "4");
         command
     };
-    let (listen, _server) = common::serve(WAIT, || {
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
         let mut command = dusk();
-        command.arg("--bundled-identity").arg(&identity);
+        command
+            .args(["--listen", &listen.to_string()])
+            .arg("--bundled-identity")
+            .arg(&identity);
         command
     });
     let start = Instant::now();

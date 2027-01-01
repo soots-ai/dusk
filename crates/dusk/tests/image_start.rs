@@ -80,7 +80,7 @@ fn start_image(folder: &Path) -> Server {
     );
 
     let path = std::env::var("PATH").unwrap();
-    let (_, image) = common::start("0.0.0.0", WAIT, stop, |address| {
+    let (_, image) = common::start("0.0.0.0", WAIT, Some(stop), |address| {
         // A start on a taken port left these behind.
         for name in ["postgres.pid", "rauthy.pid"] {
             let _ = fs::remove_file(folder.join(name));

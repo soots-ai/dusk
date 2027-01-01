@@ -42,8 +42,9 @@ fn head(address: SocketAddr, path: &str) -> String {
 
 #[test]
 fn security_policy_allows_only_the_servers_own_origin() {
-    let (listen, _server) = common::serve(WAIT, || {
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
         command.args(["--identity-provider", "127.0.0.1:9"]);
         command
     });

@@ -25,8 +25,9 @@ fn connect(address: SocketAddr) -> TcpStream {
 
 /// The head and the body of the page, from a server without a configured default language.
 fn page() -> (String, String) {
-    let (listen, _server) = common::serve(WAIT, || {
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
         command
             .args(["--identity-provider", "127.0.0.1:9"])
             .env_remove("DUSK_DEFAULT_LANGUAGE");
@@ -99,8 +100,9 @@ fn the_page_is_served_and_ready_names_a_database_that_does_not_answer() {
     // It takes connections and never answers one.
     let database = TcpListener::bind("127.0.0.1:0").unwrap();
     let database = (database.local_addr().unwrap(), database);
-    let (listen, server) = common::serve(WAIT, || {
+    let (listen, server) = common::start("127.0.0.1", WAIT, None, |listen| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
         command
             .args(["--identity-provider", "127.0.0.1:9"])
             .arg("--database")
@@ -125,8 +127,9 @@ fn the_page_is_served_and_ready_names_a_database_that_does_not_answer() {
 #[test]
 fn without_a_database_the_session_is_neither_confirmed_nor_denied() {
     // Nothing answers on port 1.
-    let (listen, _server) = common::serve(WAIT, || {
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
         command
             .args(["--identity-provider", "127.0.0.1:9"])
             .args(["--database", "postgres://someone:kept-out@127.0.0.1:1/dusk"]);
