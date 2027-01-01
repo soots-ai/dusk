@@ -1,25 +1,18 @@
 //! What the server allows the web client to load, and the licences of the files it ships.
 
+mod common;
+
 use std::{
     fs,
     io::{Read, Write},
-    net::{SocketAddr, TcpListener, TcpStream},
+    net::{SocketAddr, TcpStream},
     path::Path,
-    process::{Child, Command},
+    process::Command,
     thread,
     time::{Duration, Instant},
 };
 
 const WAIT: Duration = Duration::from_secs(10);
-
-struct Server(Child);
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 fn connect(address: SocketAddr) -> TcpStream {
     let start = Instant::now();
@@ -49,16 +42,11 @@ fn head(address: SocketAddr, path: &str) -> String {
 
 #[test]
 fn security_policy_allows_only_the_servers_own_origin() {
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
-    let listen = free.local_addr().unwrap();
-    drop(free);
-    let _server = Server(
-        Command::new(env!("CARGO_BIN_EXE_dusk"))
-            .args(["--listen", &listen.to_string()])
-            .args(["--identity-provider", "127.0.0.1:9"])
-            .spawn()
-            .unwrap(),
-    );
+    let (listen, _server) = common::serve(WAIT, || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--identity-provider", "127.0.0.1:9"]);
+        command
+    });
 
     for path in [
         "/",

@@ -1,9 +1,11 @@
 //! The entry point of the image, with stand-ins for PostgreSQL and the identity provider.
 
+mod common;
+
 use std::{
     fs,
     io::{self, BufRead, BufReader, Write},
-    net::{TcpListener, TcpStream},
+    net::TcpStream,
     os::unix::fs::PermissionsExt,
     path::Path,
     process::{Child, Command, Stdio},
@@ -11,17 +13,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+use common::Server;
+
 const WAIT: Duration = Duration::from_secs(20);
 
 /// Stops the image, and with it all its parts, also when the test fails.
-struct Image(Child);
-
-impl Drop for Image {
-    fn drop(&mut self) {
-        if matches!(self.0.try_wait(), Ok(None)) {
-            signal("TERM", &self.0.id().to_string());
-            let _ = self.0.wait();
-        }
+fn stop(image: &mut Child) {
+    if matches!(image.try_wait(), Ok(None)) {
+        signal("TERM", &image.id().to_string());
+        let _ = image.wait();
     }
 }
 
@@ -67,7 +67,7 @@ fn process_of(folder: &Path, name: &str) -> String {
 }
 
 /// Starts the image, with parts that only run.
-fn start_image(folder: &Path) -> Image {
+fn start_image(folder: &Path) -> Server {
     program(folder, "initdb", "mkdir -p \"$2\"");
     program(folder, "postgres", &runs(folder, "postgres"));
     let secrets = "generate-secrets) printf \"secret_raft = 'a'\\nsecret_api = 'abcdefgh'\\n\" ;;";
@@ -79,24 +79,24 @@ fn start_image(folder: &Path) -> Image {
         &format!("case \"$1\" in\n{secrets}\n{key}\nserve) {serve} ;;\nesac"),
     );
 
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
     let path = std::env::var("PATH").unwrap();
-    Image(
-        Command::new(env!("CARGO_BIN_EXE_dusk"))
+    let (_, image) = common::start("0.0.0.0", WAIT, stop, |address| {
+        // A start on a taken port left these behind.
+        for name in ["postgres.pid", "rauthy.pid"] {
+            let _ = fs::remove_file(folder.join(name));
+        }
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command
             .env("PATH", format!("{}:{path}", folder.display()))
             .env("DUSK_PUBLIC_URL", "https://dusk.example.org")
-            .env("DUSK_PORT", port.to_string())
+            .env("DUSK_PORT", address.port().to_string())
             .env("DUSK_DATA_DIR", folder.join("data"))
             .env("DUSK_DATABASE", "bundled")
             .env("DUSK_DEFAULT_LANGUAGE", "en")
-            .env_remove("DUSK_LOG_LEVEL")
-            .spawn()
-            .unwrap(),
-    )
+            .env_remove("DUSK_LOG_LEVEL");
+        command
+    });
+    image
 }
 
 fn image_ends_when_a_part_ends(ending: &str, other: &str) {
