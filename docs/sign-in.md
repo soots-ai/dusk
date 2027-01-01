@@ -59,6 +59,16 @@ is renewed in the same way, until the session ends.
 While the identity provider cannot be asked about the account, every request gets 503 in the same
 way.
 
+A refresh token works once, so the server listens for an answer for 5 minutes, also after the
+requests that waited got their 503, and keeps new tokens that come late. A request that finds no
+answer after 8 seconds asks again. While one request has no answer, a refusal of another for the
+same token does not end the session.
+
+The new tokens can still be lost: the connection breaks after the identity provider used the
+refresh token, its answer takes more than 5 minutes, Dusk stops while it waits, or the database
+cannot store them. The next renewal is then refused, the session ends with `refresh_refused` and
+the person signs in again.
+
 ### The session record
 
 The table `session` holds one row for each session:
