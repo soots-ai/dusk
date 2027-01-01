@@ -81,6 +81,15 @@ pub(crate) fn capabilities() -> BTreeSet<&'static str> {
         .collect()
 }
 
+/// The roles that have `capability`, to tell a person who can do what they were refused.
+pub(crate) fn holders(capability: &str) -> Vec<&'static str> {
+    TABLE
+        .iter()
+        .filter(|(_, capabilities)| capabilities.contains(&capability))
+        .map(|(role, _)| *role)
+        .collect()
+}
+
 /// The policy interface with the policies the server ships: a person may do in the organization,
 /// and on any record, what the table gives to their role.
 ///

@@ -2,7 +2,7 @@
 //! Without arguments it is the entry point of the image.
 
 mod areas;
-// Nothing the server serves asks for a decision yet.
+// Only the test routes ask for a decision so far.
 #[allow(dead_code)]
 mod authorization;
 mod catalog;
@@ -21,6 +21,9 @@ mod raw_colour;
 mod ready;
 #[cfg(feature = "test-action")]
 mod recent_sign_in;
+// Only the test routes ask so far.
+#[allow(dead_code)]
+mod refusal;
 // Nothing the server serves links or lists a record yet.
 #[allow(dead_code)]
 mod registry;
