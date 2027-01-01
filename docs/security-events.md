@@ -32,7 +32,8 @@ sees that the list is not available for their role.
 | Hash | the first 8 hexadecimal digits of `hash` |
 
 The newest event is first. **Save for next time** keeps the search and the filters of the signed
-in person in that browser.
+in person in that browser, and **Clear** forgets them. A short message confirms each, or says that
+the browser did not do it.
 
 ### The list endpoint
 
