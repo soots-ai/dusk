@@ -46,6 +46,18 @@ it gave before the account had a passkey says `mfa` when it is exchanged after o
 So the client `dusk` must keep asking for MFA (`force_mfa`), which keeps a session without it
 from getting any code.
 
+## Passkeys
+
+A person adds a passkey on the account page of the identity provider, `/auth/v1/account`: Dusk
+registers none itself. `GET /api/passkeys` answers a signed in person who has the capability `view`,
+as every role does, with their own number of passkeys, such as `{"count":1}`. The identity provider
+is asked each time. When it does not give the passkeys, `count` is `null`.
+
+With one passkey, **Overview** shows **Add a backup passkey** under **Needs attention**, and it
+cannot be dismissed. **Settings**, **Account** shows the number. Both are asked again when the person
+returns to the page. To try it with a real device, see
+[manual checks](manual-checks.md#add-a-backup-passkey).
+
 ## The session
 
 The cookie is `__Host-dusk_session`: HTTP only, secure and `SameSite=Lax`. It holds a random value,
