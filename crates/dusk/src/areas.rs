@@ -87,5 +87,6 @@ areas! {
     test_action,
     catalog,
     packs,
+    inventory,
     test_routes,
 }
