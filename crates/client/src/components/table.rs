@@ -203,7 +203,15 @@ pub fn Table(
             match search.clone() {
                 // Together, so that the field keeps its distance wherever the table stands.
                 Some(search) => view! {
-                    <div class="table-searched">{search_field(search, query)} {table}</div>
+                    <div class="table-searched">
+                        <SearchField
+                            label=search.label
+                            placeholder=search.placeholder
+                            value=query
+                            on_input=move |text| query.set(text)
+                        />
+                        {table}
+                    </div>
                 }
                 .into_any(),
                 None => table.into_any(),
@@ -212,11 +220,23 @@ pub fn Table(
     }
 }
 
-/// The field that narrows the rows to those that contain what is typed in it.
-fn search_field(search: Search, query: RwSignal<String>) -> impl IntoView {
-    let Search {
-        label, placeholder, ..
-    } = search;
+/// A field to search a table with. A table with a search has one; a caller that does the search
+/// itself puts one where it wants it.
+#[component]
+pub fn SearchField(
+    /// The accessible name.
+    #[prop(into)]
+    label: TextProp,
+    /// Shown while the field is empty.
+    #[prop(into)]
+    placeholder: TextProp,
+    /// The text in the field. The caller keeps it.
+    #[prop(into)]
+    value: Signal<String>,
+    /// Runs with the whole text after each change the person makes.
+    #[prop(into)]
+    on_input: Callback<String>,
+) -> impl IntoView {
     view! {
         <input
             type="search"
@@ -224,9 +244,9 @@ fn search_field(search: Search, query: RwSignal<String>) -> impl IntoView {
             autocomplete="off"
             aria-label=move || label.get()
             placeholder=move || placeholder.get()
-            value=query.get_untracked()
-            prop:value=move || query.get()
-            on:input=move |event| query.set(event_target_value(&event))
+            value=value.get_untracked()
+            prop:value=move || value.get()
+            on:input=move |event| on_input.run(event_target_value(&event))
         />
     }
 }
@@ -657,6 +677,30 @@ mod tests {
         let html = render_suppliers(5, None, "", true);
         for absent in ["<input", "<table", "Suppliers", "Search"] {
             assert!(!html.contains(absent), "{html}");
+        }
+    }
+
+    #[test]
+    fn search_field_on_its_own_holds_the_callers_text_and_names() {
+        let owner = Owner::new();
+        let html = owner.with(|| {
+            view! {
+                <SearchField
+                    label="Search risks"
+                    placeholder="Code or state"
+                    value="open".to_string()
+                    on_input=|_: String| {}
+                />
+            }
+            .to_html()
+        });
+        for part in [
+            r#"type="search""#,
+            r#"aria-label="Search risks""#,
+            r#"placeholder="Code or state""#,
+            r#"value="open""#,
+        ] {
+            assert!(html.contains(part), "{html}");
         }
     }
 

@@ -81,6 +81,8 @@ macro_rules! areas {
     };
 }
 
+pub use security_events::SecurityEvents;
+
 // One line for each area.
 areas! {
     overview,
@@ -92,5 +94,6 @@ areas! {
     sign_in,
     gallery,
     test_action,
+    security_events,
     records,
 }

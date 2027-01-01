@@ -90,4 +90,5 @@ areas! {
     inventory,
     tasks,
     test_routes,
+    security_events,
 }

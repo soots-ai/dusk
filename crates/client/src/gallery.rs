@@ -23,7 +23,7 @@ use crate::{
         searchable_select::SearchableSelect,
         select::Select,
         side_panel::{Back, SidePanel},
-        table::{Search, Table, Value},
+        table::{Search, SearchField, Table, Value},
         tabs::{Tab, Tabs},
         text_area::TextArea,
         text_field::TextField,
@@ -40,6 +40,7 @@ pub fn Gallery() -> impl IntoView {
         <Page title=t("gallery.title")/>
         <h2>{t("gallery.button")}</h2>
         <ButtonExample caption="gallery.normal" label="gallery.save"/>
+        <OpenerExample/>
         <ButtonExample caption="gallery.loading" label="gallery.send" loading=true/>
         <ButtonExample caption="gallery.disabled" label="gallery.delete" disabled=true/>
         <ButtonExample caption="gallery.hidden" label="gallery.archive" hidden=true/>
@@ -171,6 +172,7 @@ pub fn Gallery() -> impl IntoView {
         <WideTableExample/>
         <HiddenTableExample/>
         <SupplierListExamples/>
+        <SearchFieldExample/>
         <h2>{t("gallery.text-field")}</h2>
         <SampleTextFieldExample/>
         <TextFieldExample
@@ -1210,6 +1212,51 @@ fn HiddenTableExample() -> impl IntoView {
                 empty_text=t("gallery.retired.empty")
                 hidden=true
             />
+        </figure>
+    }
+}
+
+/// A button whose picture follows what it has opened.
+#[component]
+fn OpenerExample() -> impl IntoView {
+    let open = RwSignal::new(false);
+    let icon = Signal::derive(move || {
+        Some(if open.get() {
+            Icon::ChevronUp
+        } else {
+            Icon::SlidersHorizontal
+        })
+    });
+
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.changing-icon")}</figcaption>
+            <Button
+                label=t("gallery.options")
+                icon=icon
+                kind=ButtonKind::Outlined
+                attr:aria-expanded=move || open.get().to_string()
+                on_press=move |()| open.update(|open| *open = !*open)
+            />
+        </figure>
+    }
+}
+
+/// A search field whose caller does the search.
+#[component]
+fn SearchFieldExample() -> impl IntoView {
+    let query = RwSignal::new(String::new());
+
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.search-alone")}</figcaption>
+            <SearchField
+                label=t("gallery.list.search")
+                placeholder=t("gallery.list.search")
+                value=query
+                on_input=move |text| query.set(text)
+            />
+            <p>{move || query.get()}</p>
         </figure>
     }
 }
