@@ -85,6 +85,8 @@ pub struct SignedIn {
     pub methods: Vec<String>,
     /// The identity provider's own session.
     pub provider_session: Option<String>,
+    /// Whether the person used the passkey in this very sign in.
+    pub with_passkey: bool,
 }
 
 /// What renewing a session takes.
@@ -114,7 +116,7 @@ fn new_value() -> String {
     hex(&rand::random::<[u8; 32]>())
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -156,9 +158,9 @@ pub async fn create(
     sqlx::query(
         "INSERT INTO session (token_hash, issuer, subject, person_id, access_token, id_token, \
          refresh_token, issued_at, expires_at, last_seen_at, renew_at, auth_methods, \
-         provider_session) \
+         provider_session, passkey_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now() + interval '12 hours', now(), \
-         now() + make_interval(secs => $8), $9, $10)",
+         now() + make_interval(secs => $8), $9, $10, CASE WHEN $11 THEN now() END)",
     )
     .bind(hash(&value))
     .bind(issuer)
@@ -170,6 +172,7 @@ pub async fn create(
     .bind(signed_in.renew_after.as_secs_f64())
     .bind(&signed_in.methods)
     .bind(&signed_in.provider_session)
+    .bind(signed_in.with_passkey)
     .execute(&mut *transaction)
     .await?;
     transaction.commit().await?;
