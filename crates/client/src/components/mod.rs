@@ -28,7 +28,6 @@ pub mod progress_bar;
 #[cfg(any(feature = "gallery", test))]
 pub mod searchable_select;
 pub mod select;
-#[cfg(any(feature = "gallery", test))]
 pub mod side_panel;
 pub mod table;
 pub mod tabs;

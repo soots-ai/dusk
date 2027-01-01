@@ -478,6 +478,15 @@ th[aria-sort] .thsort {
   color: var(--color-text);
 }
 
+/* A row that opens what it names. */
+.table tr[data-opens] {
+  cursor: pointer;
+}
+
+.table tr[data-opens]:hover td {
+  background: var(--color-badge-neutral);
+}
+
 /* The search field, above its table. It looks like a text field. */
 .field-input.table-search {
   margin-bottom: var(--space-cell);
@@ -1540,7 +1549,7 @@ main:focus-visible,
   line-height: inherit;
 }
 
-/* The inventory register: the name that opens a record, the record, and a hint in its form. */
+/* The inventory register: the name that opens a record, and a hint in its form. */
 .record-name .button {
   padding: 0;
   border: none;
@@ -1548,20 +1557,45 @@ main:focus-visible,
   text-align: left;
 }
 
-.record-fields {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-sm) var(--space-xl);
-  margin-top: var(--space-md);
+/* An open record, in its window or on its page: the summary, the sections that areas add, and who
+   made and changed it. */
+.dsum {
+  padding: var(--space-md) var(--space-card-top);
+  border-radius: var(--radius-banner);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+  background: var(--color-badge-neutral);
 }
 
-.record-fields dt {
+.dsum p + p {
+  margin-top: var(--space-field);
+}
+
+.record-description {
+  white-space: pre-wrap;
+}
+
+.record-card .dsec,
+.side-panel-body > .dsec {
+  margin-top: var(--space-xl);
+}
+
+.dsec > h3 {
+  margin-bottom: var(--space-cell);
+  padding-bottom: var(--space-field);
+  border-bottom: var(--width-border) solid var(--color-border);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: var(--letter-spacing-group);
+  text-transform: uppercase;
   color: var(--color-muted);
 }
 
-.record-fields dd {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+.record-card {
+  max-width: var(--width-record);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .record-meta {
@@ -1570,6 +1604,10 @@ main:focus-visible,
   border-top: var(--width-border) solid var(--color-border);
   font-size: var(--font-size-sm);
   color: var(--color-muted);
+}
+
+.side-panel-body > .record-meta {
+  margin-top: var(--space-card-top);
 }
 
 .record-hint {

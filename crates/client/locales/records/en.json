@@ -1,0 +1,10 @@
+{
+  "records.edit": "Edit",
+  "records.open-page": "Open full page",
+  "records.close": "Close",
+  "records.back": "Back",
+  "records.loading": "Loading",
+  "records.load-failed": "This could not be loaded. Reload the page to try again.",
+  "records.hidden": "This record cannot be shown",
+  "records.hidden-why": "It does not exist, or you are not allowed to see it."
+}
