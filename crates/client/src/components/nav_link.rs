@@ -2,7 +2,10 @@
 
 use leptos::{prelude::*, text_prop::TextProp};
 
-use crate::icons::Icon;
+use crate::{
+    capability::{self, Capability},
+    icons::Icon,
+};
 
 /// A link to a page of the client. The router follows it without loading the page again.
 #[component]
@@ -25,12 +28,16 @@ pub fn NavLink(
     /// The `data-test` attribute, by which a check of the rendered page finds the link.
     #[prop(optional)]
     test_id: Option<String>,
+    /// What opening the page takes. Not rendered at all for a person without it.
+    #[prop(into, optional_no_strip)]
+    capability: Option<Capability>,
 ) -> impl IntoView {
+    let permitted = capability::permitted(capability);
     move || {
         let href = href.clone();
         let label = label.clone();
         let test_id = test_id.clone();
-        (!hidden.get()).then(|| {
+        (!hidden.get() && permitted.get()).then(|| {
             view! {
                 <a
                     href=href
@@ -49,6 +56,7 @@ pub fn NavLink(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::capability::Capabilities;
     use leptos::tachys::view::RenderHtml;
 
     /// The HTML of a link to `/tasks` in the given state, labelled "Tasks".
@@ -82,6 +90,41 @@ mod tests {
         let html = render(true, false);
         let (tag, _) = parts(&html);
         assert!(tag.contains(r#"aria-current="page""#), "{tag}");
+    }
+
+    /// The HTML of a link that takes a capability, once the server has said `held`, if it has.
+    fn render_for(held: Option<&[&str]>) -> String {
+        let owner = Owner::new();
+        owner.with(|| {
+            let person = Capabilities::new();
+            let held: Option<Vec<String>> =
+                held.map(|held| held.iter().copied().map(String::from).collect());
+            person.answered(held.as_deref());
+            provide_context(person);
+            view! { <NavLink href="/tasks" label="Tasks" capability=Capability::InvitePerson/> }
+                .to_html()
+        })
+    }
+
+    #[test]
+    fn nav_link_with_a_capability_the_person_has_is_rendered() {
+        let html = render_for(Some(&["view", "invite_person"]));
+        let (_, text) = parts(&html);
+        assert_eq!(text, "Tasks");
+    }
+
+    #[test]
+    fn nav_link_with_a_capability_the_person_lacks_is_not_rendered() {
+        let html = render_for(Some(&["view"]));
+        assert!(!html.contains("<a "), "{html}");
+        assert!(!html.contains("Tasks"), "{html}");
+    }
+
+    #[test]
+    fn nav_link_with_a_capability_is_not_rendered_before_the_server_answers() {
+        let html = render_for(None);
+        assert!(!html.contains("<a "), "{html}");
+        assert!(!html.contains("Tasks"), "{html}");
     }
 
     #[test]

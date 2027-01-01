@@ -4,11 +4,13 @@
 //! [`register`], [`change`] and [`remove`] take the transaction that writes the record, so the
 //! record and its row are committed together or not at all. [`resolve`], [`list`] and [`count`]
 //! give a person only the records that the person may [`VIEW`]. A record that is hidden, one that
-//! does not exist and one that cannot be decided all give the same answer.
+//! does not exist and one that cannot be decided all give the same answer. [`access`] tells them
+//! apart, for an endpoint that records a refusal.
 //!
 //! What the policies see:
 //!
-//! - The action is `view`, of a `Person` on a `Record`, with an empty context.
+//! - The action is `view`, or what [`access`] is asked, of a `Person` on a `Record`, with an
+//!   empty context.
 //! - A `Person` has the person's id as its id, and no attributes. The person who asks is in the
 //!   `Role` that is active for them, when there is one.
 //! - A `Record` of any type has the id `<type>:<id>`, such as `note:0190…`, and the attributes
@@ -96,6 +98,19 @@ pub(crate) struct Registration {
 pub(crate) struct Link {
     pub(crate) id: Uuid,
     pub(crate) title: String,
+}
+
+/// What a record is to a person who asks to do something with it.
+#[derive(Debug)]
+pub(crate) enum Access {
+    /// There is no such record.
+    Missing,
+    /// The person may not view it, or that cannot be decided. They are answered as when it is
+    /// missing.
+    Hidden,
+    /// The person may view it, but not do what they asked.
+    Refused,
+    Allowed(Link),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -190,10 +205,35 @@ pub(crate) async fn resolve(
     record_type: &RecordType,
     id: Uuid,
 ) -> Result<Option<Link>, Error> {
+    let access = access(connection, authorization, person, record_type, id, VIEW).await?;
+    Ok(match access {
+        Access::Allowed(link) => Some(link),
+        Access::Missing | Access::Hidden | Access::Refused => None,
+    })
+}
+
+/// Whether `person` may do `action` on one record. Doing anything with it takes [`VIEW`] too.
+pub(crate) async fn access(
+    connection: &mut PgConnection,
+    authorization: &Authorization,
+    person: Uuid,
+    record_type: &RecordType,
+    id: Uuid,
+    action: &str,
+) -> Result<Access, Error> {
     let person = roles::person(connection, person).await?;
     let rows = load(connection, record_type, Wanted::One(id)).await?;
     let record = RecordRef::new(record_type.name, id);
-    Ok(link(authorization, &person, &rows, &record).await)
+    let Some(title) = rows.get(&record).and_then(|row| row.title.clone()) else {
+        return Ok(Access::Missing);
+    };
+    if !may(authorization, &person, &rows, &record, VIEW).await {
+        return Ok(Access::Hidden);
+    }
+    if action != VIEW && !may(authorization, &person, &rows, &record, action).await {
+        return Ok(Access::Refused);
+    }
+    Ok(Access::Allowed(Link { id, title }))
 }
 
 /// The records of a type in a workspace that `person` may view, ordered by id.
@@ -323,20 +363,35 @@ async fn link(
     record: &RecordRef,
 ) -> Option<Link> {
     let title = rows.get(record)?.title.as_ref()?;
-    let question = question(person, rows, record)?;
-    let decision = authorization.decide(question).await;
-    decision.is_allowed().then(|| Link {
+    let allowed = may(authorization, person, rows, record, VIEW).await;
+    allowed.then(|| Link {
         id: record.id,
         title: title.clone(),
     })
 }
 
-/// May `person` view `record`? The first entity of `person` is the person. `None` when the
-/// record's chain of parents is broken or runs in a circle.
+/// Whether the policies let `person` do `action` on `record`. A record that cannot be decided is
+/// denied.
+async fn may(
+    authorization: &Authorization,
+    person: &[Entity],
+    rows: &HashMap<RecordRef, Row>,
+    record: &RecordRef,
+    action: &str,
+) -> bool {
+    match question(person, rows, record, action) {
+        Some(question) => authorization.decide(question).await.is_allowed(),
+        None => false,
+    }
+}
+
+/// May `person` do `action` on `record`? The first entity of `person` is the person. `None` when
+/// the record's chain of parents is broken or runs in a circle.
 fn question(
     person: &[Entity],
     rows: &HashMap<RecordRef, Row>,
     record: &RecordRef,
+    action: &str,
 ) -> Option<Question> {
     let principal = person.first()?.uid.clone();
     let mut owners = HashSet::new();
@@ -386,7 +441,7 @@ fn question(
     entities.extend_from_slice(person);
     Some(Question {
         principal,
-        action: VIEW.to_string(),
+        action: action.to_string(),
         resource: record.entity(),
         context: BTreeMap::new(),
         entities,

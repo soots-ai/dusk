@@ -175,6 +175,13 @@
   --width-help: 360px;
   --shadow-help: -8px 0 30px var(--color-help-shadow);
   --height-help-area: 300px;
+  /* The settings: the width of the section menu, the room beside it and between its groups, the
+     spacing of the name of a group, and an entry's icon. */
+  --width-sections: 210px;
+  --space-sections: 28px;
+  --space-section-group: 14px;
+  --letter-spacing-group: 0.06em;
+  --size-section-icon: 15px;
   /* The sign in and session ended pages: their column, the logo, the card and the title. */
   --width-auth: 440px;
   --size-auth-logo: 44px;
