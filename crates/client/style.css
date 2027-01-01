@@ -1630,3 +1630,45 @@ main:focus-visible,
   font-size: var(--font-size-md);
   line-height: inherit;
 }
+
+/* The inventory register: the name that opens a record, the record, and a hint in its form. */
+.record-name .button {
+  padding: 0;
+  border: none;
+  font-weight: 600;
+  text-align: left;
+}
+
+.record-fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-sm) var(--space-xl);
+  margin-top: var(--space-md);
+}
+
+.record-fields dt {
+  color: var(--color-muted);
+}
+
+.record-fields dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.record-meta {
+  margin-top: var(--space-card-top);
+  padding-top: var(--space-sm);
+  border-top: var(--width-border) solid var(--color-border);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.record-hint {
+  margin-top: var(--space-field);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.muted {
+  color: var(--color-muted);
+}

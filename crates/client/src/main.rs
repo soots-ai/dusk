@@ -19,7 +19,7 @@ mod sign_in;
 mod theme;
 
 use areas::Link;
-use components::nav_link::NavLink;
+use components::{nav_link::NavLink, page_header::PageHeader};
 use i18n::{t, t_with};
 use leptos::{
     ev::MouseEvent, html::H1, prelude::*, tachys::view::iterators::StaticVec, wasm_bindgen::JsCast,
@@ -142,9 +142,10 @@ fn not_found() -> impl IntoView {
     view! { <Page title=t("not-found.title")/> }
 }
 
-/// A page with its heading, which takes the focus when the page changes.
+/// A page with its heading, which takes the focus when the page changes. With `actions` it has a
+/// page header, with them at the right.
 #[component]
-fn Page(title: String) -> impl IntoView {
+fn Page(title: String, #[prop(into, optional)] actions: Option<ViewFn>) -> impl IntoView {
     let heading = NodeRef::<H1>::new();
     let PageShown(shown) = expect_context();
     let scrolling: Scrolling = expect_context();
@@ -163,10 +164,23 @@ fn Page(title: String) -> impl IntoView {
         shown.set_value(true);
     });
 
+    let head = match actions {
+        Some(actions) => view! {
+            <PageHeader title=title heading=heading>
+                {actions.run()}
+            </PageHeader>
+        }
+        .into_any(),
+        None => view! {
+            <h1 node_ref=heading class="page-title" tabindex="-1" data-test="title">
+                {title}
+            </h1>
+        }
+        .into_any(),
+    };
+
     view! {
-        <h1 node_ref=heading class="page-title" tabindex="-1" data-test="title">
-            {title}
-        </h1>
+        {head}
         <Unreachable/>
     }
 }

@@ -732,7 +732,7 @@ stays open below it; and its pictures are its own, with thinner lines than the i
 ## Page header
 
 `components::page_header::PageHeader`, the title of a page with its description and actions,
-styled by `.page-header` in `crates/client/style.css`.
+styled by `.page-header` in `crates/client/style.css`. A page with actions has it at its top.
 
 | Input | Meaning |
 |---|---|
@@ -740,9 +740,10 @@ styled by `.page-header` in `crates/client/style.css`.
 | `description` | Optional. What the page is about, below the title |
 | content | Optional. The actions, at the right: usually [buttons](#button) |
 | `hidden` | Optional. Not rendered at all |
+| `heading` | Optional. A reference to the title, which makes it the heading of the page: it can be given the focus and has `data-test="title"` |
 
 The title has the role `heading`, as it is a native `h1` element. The header takes no keyboard
-focus; its actions do.
+focus by Tab; its actions do.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|
