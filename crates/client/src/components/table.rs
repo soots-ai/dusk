@@ -5,8 +5,6 @@ use std::cmp::Ordering;
 
 use leptos::{prelude::*, text_prop::TextProp};
 
-// Only the gallery and the tests let a table search or sort by what its cells say.
-#[allow(dead_code)]
 /// What one cell says, for sorting and searching.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -62,7 +60,6 @@ pub struct Search {
 }
 
 impl Search {
-    #[allow(dead_code)]
     /// `label` is the accessible name of the field, `placeholder` what it shows while it is empty
     /// and `no_match` what the table says when no row matches.
     // No screen searches a table yet.

@@ -20,11 +20,15 @@ use crate::{
         empty_state::EmptyState,
         select::Select,
         table::{Direction, SearchField, Sort, Table},
+        toast::{Toast, ToastStack},
     },
     i18n::{t, t_with},
     icons::Icon,
     sign_in::{self, SessionCheck},
 };
+
+/// How long a toast that only confirms stays, in milliseconds.
+const CONFIRMED_MS: u32 = 2_600;
 
 pub const AREA: Area = Area {
     texts: [
@@ -281,17 +285,43 @@ fn stored(person: &str) -> Option<Filters> {
     serde_json::from_str(&text).ok()
 }
 
-/// Keeps `filters` for the person, or forgets what was kept.
-fn store(person: &str, filters: Option<&Filters>) {
+/// Keeps `filters` for the person, or forgets what was kept. `false`: the browser did not.
+fn store(person: &str, filters: Option<&Filters>) -> bool {
     let Some(storage) = storage() else {
-        return;
+        // Without storage nothing is kept, so there is nothing to forget.
+        return filters.is_none();
     };
     let key = storage_key(person);
-    // Fails only when the browser keeps nothing, and then the list opens without filters.
-    let _ = match filters.map(serde_json::to_string) {
-        Some(Ok(text)) => storage.set_item(&key, &text),
-        _ => storage.remove_item(&key),
-    };
+    match filters {
+        Some(filters) => {
+            serde_json::to_string(filters).is_ok_and(|text| storage.set_item(&key, &text).is_ok())
+        }
+        None => storage.remove_item(&key).is_ok(),
+    }
+}
+
+/// What a toast says after the filters were kept or cleared.
+#[derive(Clone, Copy, PartialEq)]
+enum Said {
+    Saved,
+    NotSaved,
+    Cleared,
+    NotRemoved,
+}
+
+impl Said {
+    fn text(self) -> String {
+        t(match self {
+            Self::Saved => "events.save.done",
+            Self::NotSaved => "events.save.failed",
+            Self::Cleared => "events.clear.done",
+            Self::NotRemoved => "events.clear.failed",
+        })
+    }
+
+    fn failed(self) -> bool {
+        matches!(self, Self::NotSaved | Self::NotRemoved)
+    }
 }
 
 /// The section "Security events": the list, or that it is not for this person.
@@ -337,6 +367,9 @@ fn List() -> impl IntoView {
     let loading = RwSignal::new(false);
     // The number of the newest request: the answer to an older one is dropped.
     let newest = StoredValue::new(0_u64);
+    let said = RwSignal::new(None::<Said>);
+    // The number of the newest toast: only its own time takes it away.
+    let toasts = StoredValue::new(0_u64);
     let lang = document()
         .document_element()
         .and_then(|root| root.get_attribute("lang"))
@@ -395,19 +428,41 @@ fn List() -> impl IntoView {
         load();
     });
 
+    // A confirmation goes by itself; a failure stays until the person closes it.
+    let say = move |message: Said| {
+        let number = toasts.get_value() + 1;
+        toasts.set_value(number);
+        said.set(Some(message));
+        if !message.failed() {
+            spawn_local(async move {
+                TimeoutFuture::new(CONFIRMED_MS).await;
+                if toasts.try_get_value() == Some(number) {
+                    said.set(None);
+                }
+            });
+        }
+    };
     let save = Callback::new(move |()| {
         if let Some(person) = reader.get_untracked() {
             let now = filters.get_untracked();
-            store(&person, Some(&now));
-            saved.set(Some(now));
+            if store(&person, Some(&now)) {
+                saved.set(Some(now));
+                say(Said::Saved);
+            } else {
+                say(Said::NotSaved);
+            }
         }
     });
     let clear = Callback::new(move |()| {
-        if let Some(person) = reader.get_untracked() {
-            store(&person, None);
-        }
-        saved.set(None);
         filters.set(Filters::default());
+        if let Some(person) = reader.get_untracked() {
+            if store(&person, None) {
+                saved.set(None);
+                say(Said::Cleared);
+            } else {
+                say(Said::NotRemoved);
+            }
+        }
     });
 
     let search = Signal::derive(move || filters.with(|filters| filters.search.clone()));
@@ -580,6 +635,27 @@ fn List() -> impl IntoView {
         }
         .into_any()
     };
+    let quiet = Memo::new(move |_| said.get().is_none());
+    let toast = move || {
+        view! {
+            <ToastStack>
+                <Toast
+                    text=move || said.get().map(Said::text).unwrap_or_default()
+                    kind=Signal::derive(move || {
+                        if said.get().is_some_and(Said::failed) {
+                            MessageKind::Error
+                        } else {
+                            MessageKind::Info
+                        }
+                    })
+                    close_label=t("events.toast.close")
+                    on_close=move |()| said.set(None)
+                    hidden=quiet
+                />
+            </ToastStack>
+        }
+        .into_any()
+    };
     let list = move || {
         view! {
             <h2 class="events-title">{t("settings.events.title")}</h2>
@@ -587,6 +663,7 @@ fn List() -> impl IntoView {
             {toolbar()}
             {waiting()}
             {events()}
+            {toast()}
         }
         .into_any()
     };

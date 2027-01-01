@@ -32,7 +32,6 @@ pub mod table;
 pub mod tabs;
 pub mod text_area;
 pub mod text_field;
-#[cfg(any(feature = "gallery", test))]
 pub mod toast;
 
 /// An id of its own for a form control, which its label and message point to.

@@ -1,5 +1,5 @@
 {
-  "events.description": "Een alleen-lezen lijst, met bewijs van manipulatie, van aanmeldingen, uitnodigingen, wijzigingen van rollen en instellingen, aftekeningen, risicoacceptaties en exports. Gewone wijzigingen van velden staan er niet in.",
+  "events.description": "Een alleen-lezen lijst, met bewijs van manipulatie, van aanmeldingen, uitnodigingen, rol- en instellingswijzigingen, akkoorden, risicoaanvaardingen en exports. Gewone veldwijzigingen staan er niet in.",
   "events.search": "Zoeken",
   "events.filters": "Filters",
   "events.filters.count": "Filters ({count})",
@@ -9,6 +9,11 @@
   "events.filter.to": "Laatste dag",
   "events.filter.all": "Alle",
   "events.save": "Bewaren voor de volgende keer",
+  "events.save.done": "Opgeslagen. Deze lijst opent de volgende keer zo voor jou",
+  "events.save.failed": "De filters konden niet worden bewaard.",
+  "events.clear.done": "Alles wordt getoond",
+  "events.clear.failed": "De bewaarde filters konden niet worden verwijderd.",
+  "events.toast.close": "Sluiten",
   "events.clear": "Wissen",
   "events.filtered": "Gefilterd:",
   "events.filtered.saved": "Gefilterd · bewaard:",
