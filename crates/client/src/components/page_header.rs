@@ -1,7 +1,7 @@
 //! The header of a page: its title, a description and actions. Its states are described in
 //! `docs/components.md`.
 
-use leptos::{prelude::*, text_prop::TextProp};
+use leptos::{html::H1, prelude::*, text_prop::TextProp};
 
 /// A title, with what the page is about below it and what can be done with the page beside it.
 #[component]
@@ -15,6 +15,10 @@ pub fn PageHeader(
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
+    /// Makes the title the heading of the page: the caller can give it the focus through this, and
+    /// checks of the page find it as `title`.
+    #[prop(optional)]
+    heading: Option<NodeRef<H1>>,
     /// The actions, at the right.
     #[prop(optional)]
     children: Option<ChildrenFn>,
@@ -23,10 +27,20 @@ pub fn PageHeader(
         let title = title.clone();
         let children = children.clone();
         (!hidden.get()).then(|| {
+            let text = move || title.get();
+            let title = match heading {
+                Some(heading) => view! {
+                    <h1 node_ref=heading class="page-header-title" tabindex="-1" data-test="title">
+                        {text}
+                    </h1>
+                }
+                .into_any(),
+                None => view! { <h1 class="page-header-title">{text}</h1> }.into_any(),
+            };
             view! {
                 <div class="page-header">
                     <div class="page-header-text">
-                        <h1 class="page-header-title">{move || title.get()}</h1>
+                        {title}
                         {move || {
                             description
                                 .get()

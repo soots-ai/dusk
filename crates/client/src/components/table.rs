@@ -9,8 +9,11 @@ use leptos::{prelude::*, text_prop::TextProp};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     /// Sorts regardless of letter case.
+    // No screen sorts or searches yet, so none makes a value.
+    #[allow(dead_code)]
     Text(String),
     /// Sorts as a number. The search looks at its plain form, such as `10` or `2.5`.
+    #[allow(dead_code)]
     Number(f64),
 }
 
@@ -59,6 +62,8 @@ pub struct Search {
 impl Search {
     /// `label` is the accessible name of the field, `placeholder` what it shows while it is empty
     /// and `no_match` what the table says when no row matches.
+    // No screen searches a table yet.
+    #[cfg(any(feature = "gallery", test))]
     pub fn new(
         label: impl Into<TextProp>,
         placeholder: impl Into<TextProp>,

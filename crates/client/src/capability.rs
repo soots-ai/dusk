@@ -9,6 +9,7 @@ pub enum Capability {
     InvitePerson,
     ReadSecurityEvents,
     ManagePacks,
+    EditRecords,
 }
 
 impl Capability {
@@ -18,6 +19,7 @@ impl Capability {
             "invite_person" => Some(Self::InvitePerson),
             "read_security_events" => Some(Self::ReadSecurityEvents),
             "manage_packs" => Some(Self::ManagePacks),
+            "edit_records" => Some(Self::EditRecords),
             _ => None,
         }
     }
