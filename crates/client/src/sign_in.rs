@@ -1,10 +1,20 @@
 //! The sign in page, the page after a session ended, and who is sent to them. The server decides:
 //! the client holds no token and only asks. See `docs/sign-in.md`.
 
+use std::pin::pin;
+
+use futures::future::{select, Either};
+use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
 use serde::Deserialize;
 
-use crate::{components::button::Button, i18n::t};
+use crate::{
+    components::{
+        banner::{Banner, MessageKind},
+        button::Button,
+    },
+    i18n::t,
+};
 
 /// Where the sign in starts: the server sends the browser on to the identity provider.
 const START: &str = "/api/sign-in";
@@ -37,14 +47,14 @@ pub fn screen(path: &str, search: &str) -> Option<Screen> {
     }
 }
 
-/// Why the server gives no access.
+/// The server's answer: who is signed in, or why the server gives no access.
 #[derive(Deserialize)]
-struct Refusal {
-    reason: String,
+struct Reply {
+    email: Option<String>,
+    reason: Option<String>,
 }
 
-/// Where the server's answer sends the browser. Only a clear "no" does: when the server cannot
-/// check, the workspace stays, without data.
+/// Where a refusal sends the browser. Only a clear "no" does.
 fn destination(status: u16, reason: &str) -> Option<&'static str> {
     if status != 401 && status != 403 {
         return None;
@@ -58,21 +68,93 @@ fn destination(status: u16, reason: &str) -> Option<&'static str> {
     }
 }
 
-/// Asks the server about the session and leaves the workspace when there is none.
-pub fn require_session() {
-    spawn_local(async {
-        let Ok(response) = gloo_net::http::Request::get("/api/session").send().await else {
-            return;
-        };
-        let Ok(refusal) = response.json::<Refusal>().await else {
-            return;
-        };
-        if let Some(address) = destination(response.status(), &refusal.reason) {
-            // Back does not return to a workspace that would only send the person here again.
-            // Fails only for an address that is none, which these are not.
-            let _ = window().location().replace(address);
-        }
-    });
+/// How long the client waits for an answer: longer than the server takes to give up.
+const LIMIT_MS: u32 = 15_000;
+
+/// What the question about the session led to.
+enum Answer {
+    /// A person is signed in.
+    SignedIn,
+    /// Nobody is: the browser belongs at this address.
+    Leave(&'static str),
+    /// Nothing that says either.
+    Unusable,
+}
+
+async fn ask_server() -> Answer {
+    let Ok(response) = gloo_net::http::Request::get("/api/session").send().await else {
+        return Answer::Unusable;
+    };
+    let Ok(body) = response.json::<Reply>().await else {
+        return Answer::Unusable;
+    };
+    if response.status() == 200 && body.email.is_some() {
+        return Answer::SignedIn;
+    }
+    body.reason
+        .and_then(|reason| destination(response.status(), &reason))
+        .map_or(Answer::Unusable, Answer::Leave)
+}
+
+/// The question about the session, as the pages see it.
+#[derive(Clone, Copy)]
+pub struct SessionCheck {
+    /// The last question got no usable answer.
+    unreachable: RwSignal<bool>,
+    asking: RwSignal<bool>,
+}
+
+impl SessionCheck {
+    /// Asks the server about the session and leaves the workspace when there is none. When the
+    /// server cannot say, the workspace stays, without data.
+    fn ask(self) {
+        self.asking.set(true);
+        spawn_local(async move {
+            let answer = match select(pin!(ask_server()), TimeoutFuture::new(LIMIT_MS)).await {
+                Either::Left((answer, _)) => answer,
+                Either::Right(_) => Answer::Unusable,
+            };
+            self.asking.set(false);
+            match answer {
+                Answer::SignedIn => self.unreachable.set(false),
+                Answer::Unusable => self.unreachable.set(true),
+                // Back does not return to a workspace that would only send the person here
+                // again. Fails only for an address that is none, which these are not.
+                Answer::Leave(address) => {
+                    let _ = window().location().replace(address);
+                }
+            }
+        });
+    }
+}
+
+/// Asks the server about the session, for the pages of the workspace.
+pub fn require_session() -> SessionCheck {
+    let check = SessionCheck {
+        unreachable: RwSignal::new(false),
+        asking: RwSignal::new(false),
+    };
+    check.ask();
+    check
+}
+
+/// What a page says while the server cannot be reached, with the way to ask again.
+#[component]
+pub fn Unreachable() -> impl IntoView {
+    let check: SessionCheck = expect_context();
+    // A memo: another failed try leaves the button, and the focus on it, where they are.
+    let hidden = Memo::new(move |_| !check.unreachable.get());
+
+    view! {
+        <Banner
+            text=t("unreachable.title")
+            kind=MessageKind::Error
+            close_label=t("unreachable.retry")
+            on_close=move |()| check.ask()
+            loading=check.asking
+            hidden=hidden
+        />
+    }
 }
 
 fn go(address: &str) {

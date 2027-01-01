@@ -1170,6 +1170,11 @@ main:focus-visible,
   background: var(--color-badge-neutral);
 }
 
+/* The room below a page heading, as below a page header. */
+.page-title + .banner {
+  margin-top: var(--space-header);
+}
+
 /* The empty state component. */
 .empty-state {
   padding: var(--space-empty);
