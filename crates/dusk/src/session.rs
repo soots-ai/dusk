@@ -72,9 +72,6 @@ pub struct Person {
     pub subject: String,
     /// Whether the session is to be renewed at the identity provider before it gives access.
     pub renewal_due: bool,
-    /// How long ago the person used the passkey to sign in. `None`: the sign in of this session
-    /// did not use it.
-    pub passkey_age: Option<Duration>,
 }
 
 /// What the identity provider gave at sign in.
@@ -197,14 +194,12 @@ pub async fn check(
         Option<Uuid>,
         Option<String>,
         Option<String>,
-        Option<f64>,
     );
     let session = hash(value.unwrap_or_default());
     let row = sqlx::query_as::<_, Row>(
         "SELECT session.end_reason, session.expires_at <= clock_timestamp(), \
          session.renew_at <= clock_timestamp(), session.subject, \
-         person.id, person.email, person.status, \
-         EXTRACT(EPOCH FROM clock_timestamp() - session.passkey_at)::float8 FROM session \
+         person.id, person.email, person.status FROM session \
          LEFT JOIN person_identity AS link ON link.issuer = session.issuer \
              AND link.subject = session.subject AND link.person_id = session.person_id \
          LEFT JOIN person ON person.id = link.person_id \
@@ -213,7 +208,7 @@ pub async fn check(
     .bind(&session)
     .fetch_optional(&mut *connection)
     .await?;
-    let Some((ended, expired, renewal_due, subject, id, email, status, passkey_age)) = row else {
+    let Some((ended, expired, renewal_due, subject, id, email, status)) = row else {
         return Ok(Err(Refusal::NoSession));
     };
     // After a sign out the cookie is worth nothing, whatever is true of its person.
@@ -239,8 +234,6 @@ pub async fn check(
                     email,
                     subject,
                     renewal_due,
-                    // The database's clock can have been set back since the sign in.
-                    passkey_age: passkey_age.map(|age| Duration::from_secs_f64(age.max(0.0))),
                 }));
             }
         },

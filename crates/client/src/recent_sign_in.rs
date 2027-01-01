@@ -1,8 +1,6 @@
 //! An action that needs a recent sign in: what the server answers to it, and the prompt to sign in
-//! again. See `docs/sign-in.md`.
-
-// Only the test action uses these so far.
-#![allow(dead_code)]
+//! again. Only the test action asks for one so far, so this is built with it. See
+//! `docs/sign-in.md`.
 
 use std::pin::pin;
 

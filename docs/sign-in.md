@@ -216,8 +216,10 @@ sign in makes a new session for whoever signs in: somebody else gets their own, 
 the first person stays as it was.
 
 For a developer: an endpoint asks for a recent sign in by taking `RecentlySignedIn` from
-`crates/dusk/src/sign_in.rs`, with `Server::sign_in` as the state of its router. On the client,
-`crates/client/src/recent_sign_in.rs` reads the refusal and shows the prompt.
+`crates/dusk/src/recent_sign_in.rs`, with a `Window` as the state of its router. On the client,
+`crates/client/src/recent_sign_in.rs` reads the refusal and shows the prompt. No real action asks
+yet, so both are built only with the feature `test-action`, and so is the dialog of the prompt. The
+first real action takes that condition away.
 
 ### Try a recent sign in
 

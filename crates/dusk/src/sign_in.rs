@@ -14,10 +14,9 @@ use std::{
 
 use axum::{
     body::{to_bytes, Body},
-    extract::{FromRequestParts, Query, State},
+    extract::{Query, State},
     http::{
         header,
-        request::Parts,
         uri::{Authority, PathAndQuery, Scheme},
         StatusCode, Uri,
     },
@@ -64,8 +63,6 @@ pub const SESSION_COOKIE: &str = "__Host-dusk_session";
 const SIGN_IN_COOKIE: &str = "__Host-dusk_sign_in";
 /// How long a person has at the identity provider.
 const SIGN_IN_MINUTES: i64 = 10;
-/// The reason of a refusal because the sign in is not recent. The session goes on.
-const NOT_RECENT: &str = "sign_in_not_recent";
 /// Dusk's own client at the identity provider, created by image/start.sh.
 pub const CLIENT_ID: &str = "dusk";
 /// How long the database and the identity provider together have for one request.
@@ -198,8 +195,6 @@ pub struct SignIn {
     identity: Option<PathBuf>,
     client: Client<HttpConnector, Body>,
     connections: Semaphore,
-    /// How old a sign in may be to count as recent.
-    recent: Duration,
     /// The renewals under way, each by the hash of its refresh token.
     renewals: Mutex<HashMap<Vec<u8>, Renewal>>,
 }
@@ -224,7 +219,6 @@ impl SignIn {
         identity_provider: Authority,
         public_url: Option<String>,
         identity: Option<PathBuf>,
-        recent: Duration,
     ) -> Self {
         Self {
             database,
@@ -236,7 +230,6 @@ impl SignIn {
                 .pool_max_idle_per_host(0)
                 .build_http(),
             connections: Semaphore::new(CONNECTIONS),
-            recent,
             renewals: Mutex::default(),
         }
     }
@@ -249,7 +242,7 @@ impl SignIn {
 
     /// The person of the request's session, or the answer that turns the request down: 401 or 403
     /// with the reason when nobody is signed in, and 503 when that cannot be checked.
-    async fn signed_in(self: &Arc<Self>, jar: &CookieJar) -> Result<Person, Response> {
+    pub async fn signed_in(self: &Arc<Self>, jar: &CookieJar) -> Result<Person, Response> {
         let value = jar.get(SESSION_COOKIE).map(Cookie::value);
         let checked = timeout(LIMIT, self.person(value)).await;
         match checked.unwrap_or(Err(Unavailable("the check took too long"))) {
@@ -266,20 +259,6 @@ impl SignIn {
                 tracing::warn!("a session could not be checked: {why}");
                 Err(private(StatusCode::SERVICE_UNAVAILABLE))
             }
-        }
-    }
-
-    /// As [`SignIn::signed_in`], and only when the passkey was used within the time that counts
-    /// as recent: 403 with the reason `sign_in_not_recent` otherwise. The session goes on.
-    // Without the test action no endpoint asks yet.
-    #[allow(dead_code)]
-    async fn recently_signed_in(self: &Arc<Self>, jar: &CookieJar) -> Result<Person, Response> {
-        let person = self.signed_in(jar).await?;
-        if person.passkey_age.is_some_and(|age| age <= self.recent) {
-            Ok(person)
-        } else {
-            let reason = Json(json!({ "reason": NOT_RECENT }));
-            Err(private((StatusCode::FORBIDDEN, reason)))
         }
     }
 
@@ -684,26 +663,6 @@ impl SignIn {
     }
 }
 
-/// A person who used the passkey to sign in within the time that counts as recent. An endpoint
-/// for a sensitive action takes this, with `Server::sign_in` as its state. Without a session it
-/// answers as `GET /api/session` does. A signed in person whose sign in is older gets 403 with
-/// the reason `sign_in_not_recent`, and stays signed in.
-// Only the test action takes it so far, and it does not ask who the person is.
-#[allow(dead_code)]
-pub struct RecentlySignedIn(pub Person);
-
-impl FromRequestParts<Arc<SignIn>> for RecentlySignedIn {
-    type Rejection = Response;
-
-    async fn from_request_parts(
-        parts: &mut Parts,
-        sign_in: &Arc<SignIn>,
-    ) -> Result<Self, Response> {
-        let jar = CookieJar::from_headers(&parts.headers);
-        sign_in.recently_signed_in(&jar).await.map(Self)
-    }
-}
-
 /// Whether the account's identifier can be a part of an address.
 fn plain(subject: &str) -> bool {
     !subject.is_empty() && subject.chars().all(|c| c.is_ascii_alphanumeric())
@@ -712,10 +671,10 @@ fn plain(subject: &str) -> bool {
 /// Whether `path` is a path of Dusk itself, to go back to after a sign in: never an address of
 /// another website.
 fn own_path(path: &str) -> bool {
-    // No backslash, which a browser reads as a slash, and nothing that it drops or that a cookie
-    // cannot hold.
-    let usual = |c: char| c.is_ascii_alphanumeric() || "/-_.~%?=&".contains(c);
-    path.starts_with('/') && !path.starts_with("//") && path.len() <= 512 && path.chars().all(usual)
+    // Visible ASCII, which is what a browser's address holds. No tab or line end, which it drops,
+    // and no backslash, which it reads as a slash: both could make `//`, another website.
+    let kept = |c: char| c.is_ascii_graphic() && c != '\\';
+    path.starts_with('/') && !path.starts_with("//") && path.len() <= 512 && path.chars().all(kept)
 }
 
 /// Now, in seconds since 1970.

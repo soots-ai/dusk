@@ -17,6 +17,8 @@ mod proxy;
 #[cfg(test)]
 mod raw_colour;
 mod ready;
+#[cfg(feature = "test-action")]
+mod recent_sign_in;
 // Nothing the server serves links or lists a record yet.
 #[allow(dead_code)]
 mod registry;
@@ -39,7 +41,6 @@ use std::{
     path::{self, PathBuf},
     process,
     sync::Arc,
-    time::Duration,
 };
 
 use anyhow::Context;
@@ -129,16 +130,15 @@ async fn main() {
         Ok(language) => language,
         Err(message) => refuse(&message),
     };
-    let recent_sign_in = match config::recent_sign_in_from_environment() {
-        Ok(minutes) => Duration::from_secs(u64::from(minutes) * 60),
-        Err(message) => refuse(&message),
-    };
+    // A value that is not allowed stops the start, also when no endpoint asks for it.
+    if let Err(message) = config::recent_sign_in_from_environment() {
+        refuse(&message);
+    }
     let served = serve(
         listen.as_str(),
         identity_provider,
         database,
         default_language,
-        recent_sign_in,
         args.bundled_identity,
     );
     if let Err(error) = served.await {
@@ -158,7 +158,6 @@ async fn serve(
     identity_provider: Authority,
     database: Database,
     default_language: Option<&str>,
-    recent_sign_in: Duration,
     bundled_identity: Option<PathBuf>,
 ) -> anyhow::Result<()> {
     if let Some(folder) = bundled_identity {
@@ -171,7 +170,6 @@ async fn serve(
         identity_provider.clone(),
         config::public_url_from_environment().map(|url| format!("https://{}", url.authority())),
         config::data_dir_from_environment().map(|data| data.join("identity")),
-        recent_sign_in,
     );
     let server = Server {
         database: database.clone(),

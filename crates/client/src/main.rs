@@ -9,6 +9,7 @@ mod gallery;
 mod i18n;
 mod icons;
 mod page_area;
+#[cfg(feature = "test-action")]
 mod recent_sign_in;
 mod sign_in;
 mod theme;
