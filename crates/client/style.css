@@ -187,6 +187,10 @@ pre {
   margin-bottom: var(--space-sm);
 }
 
+.events-head h2 {
+  margin: 0;
+}
+
 .events-description,
 .events-muted {
   font-size: var(--font-size-sm);
