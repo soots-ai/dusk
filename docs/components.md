@@ -14,6 +14,11 @@ Every component follows these rules. A component that cannot meet them is not ad
   to it. A state that does not apply is named in the component's documentation, with the reason.
 - **Hidden:** the caller can hide the component. It is then neither shown nor reachable by keyboard
   or assistive software. Disabled is the exception, hiding is the rule.
+- **Capability:** a control for an action is given the capability that action needs, as its
+  `capability` input. A person without it does not get the control: it is not rendered, rather than
+  disabled, and it is not rendered before the server has said what the person may do. The server
+  checks the same capability itself: hiding a control guards nothing. A component that does not
+  take the input yet gets it with its first use for an action.
 - **Keyboard:** everything it does works with the keyboard alone, and focus is visible.
 - **Assistive software:** it exposes a role and an accessible name.
 - **Theme:** colours and sizes come only from the theme file, `crates/client/theme.css`. The theme
@@ -73,6 +78,7 @@ the reason. A test fails for a file in `components/` without a row:
 | `kind` | Optional. `ButtonKind::Filled` (the default), `Outlined` or `Quiet`: how it looks |
 | `small` | Optional. The lower size, for tight places. Without it the button has the regular size |
 | `hidden` | Optional. Not rendered at all |
+| `capability` | Optional. What the action takes, from `crates/client/src/capability.rs`. Not rendered at all without it, see [the contract](#the-contract) |
 
 The role is `button`, as it is a native `button` element.
 
@@ -111,6 +117,7 @@ for the surface of the navigation.
 | `current` | Optional. Its page is the one on screen: it is marked, with `aria-current="page"` |
 | `hidden` | Optional. Not rendered at all |
 | `test_id` | Optional. The `data-test` attribute, by which a check of the rendered page finds the link |
+| `capability` | Optional. What opening the page takes, from `crates/client/src/capability.rs`. Not rendered at all without it, see [the contract](#the-contract) |
 
 The role is `link`, as it is a native `a` element. Enter follows it.
 

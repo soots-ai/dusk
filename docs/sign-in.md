@@ -59,7 +59,8 @@ ended and does not come back.
 
 ### Sign out
 
-A person signs out with **Sign out** in the account card of **Settings**. The browser then shows the
+A person signs out with **Sign out** in the account card, in the section **Account** of
+**Settings**. The browser then shows the
 sign in page, which says that they have been signed out. Only this session ends: the sessions of the
 same person in other browsers go on.
 
@@ -193,7 +194,7 @@ docker exec dusk psql -c "UPDATE session SET expires_at = now() - interval '1 mi
 
 | Status | Body | Meaning | The web client |
 |---|---|---|---|
-| 200 | `{"id": …, "email": …}` | The person who is signed in | shows the workspace |
+| 200 | `{"id": …, "email": …, "capabilities": […]}` | The person who is signed in, and [what they may do](#what-a-person-sees) | shows the workspace |
 | 401 | `{"reason": "none"}` | No session, also after a [sign out](#sign-out) | goes to `/signin` |
 | 401 | `{"reason": "expired"}` | The session is older than 12 hours | goes to `/signed-out?reason=expired` |
 | 403 | `{"reason": "revoked"}` | The session was ended, for example by a refused renewal, or the person or account may not come in | goes to `/signed-out?reason=revoked` |
@@ -201,6 +202,27 @@ docker exec dusk psql -c "UPDATE session SET expires_at = now() - interval '1 mi
 | 503 | | The database or the identity provider cannot be asked | stays on the page, without data, and says [that the server can't be reached](#when-the-server-cannot-check) |
 
 The pages `/signin` and `/signed-out` need neither the database nor the identity provider.
+
+### What a person sees
+
+`capabilities` lists what the person may do now, such as `view` or `invite_person`, never the name
+of a role. It is empty for a person without an active role. The web client uses it only to decide
+what to draw: a control for an action that the person may not do is not there. The server checks
+each action itself.
+
+The menu of **Settings** holds these sections. Opening one that takes a capability is
+`GET /api/settings/<name>`: 200 for a person who may, else a [refusal](refusals.md).
+
+| Section | Address `/settings/…` | Takes |
+|---|---|---|
+| Account, Appearance, Language, Glossary, About | `account`, `appearance`, `language`, `glossary`, `about` | nothing |
+| Organization, People, Invitations | `organization`, `people`, `invites` | `invite_person` |
+| Procedure packs | `procedures` | `manage_packs` |
+| Organization security, Security events | `security`, `events` | `read_security_events` |
+
+The address of a section that the person may not open shows **Account**. `/settings` shows
+**People** to a person who may open it, else **Account**. A changed role shows at the next load of
+the page.
 
 ### When the server cannot check
 

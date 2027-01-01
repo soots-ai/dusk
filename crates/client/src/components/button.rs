@@ -2,7 +2,10 @@
 
 use leptos::{prelude::*, text_prop::TextProp};
 
-use crate::icons::Icon;
+use crate::{
+    capability::{self, Capability},
+    icons::Icon,
+};
 
 /// How a button looks. It says nothing about what it does.
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -45,11 +48,15 @@ pub fn Button(
     /// Not rendered at all.
     #[prop(into, optional)]
     hidden: Signal<bool>,
+    /// What the action takes. Not rendered at all for a person without it.
+    #[prop(into, optional_no_strip)]
+    capability: Option<Capability>,
 ) -> impl IntoView {
+    let permitted = capability::permitted(capability);
     move || {
         let label = label.clone();
         let name = label.clone();
-        (!hidden.get()).then(|| {
+        (!hidden.get() && permitted.get()).then(|| {
             view! {
                 <button
                     type=if submit { "submit" } else { "button" }
@@ -81,6 +88,7 @@ fn press(loading: Signal<bool>, disabled: Signal<bool>, on_press: Callback<()>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::capability::Capabilities;
     use leptos::tachys::view::RenderHtml;
 
     /// The HTML of a button in the given state, labelled "Save".
@@ -118,6 +126,41 @@ mod tests {
         let (tag, rest) = button.split_once('>').expect("the tag ends");
         let (text, _) = rest.split_once("</button>").expect("the button ends");
         (tag, text.replace("<!>", ""))
+    }
+
+    /// The HTML of a button that takes a capability, once the server has said `held`, if it has.
+    fn render_for(held: Option<&[&str]>) -> String {
+        let owner = Owner::new();
+        owner.with(|| {
+            let person = Capabilities::new();
+            let held: Option<Vec<String>> =
+                held.map(|held| held.iter().copied().map(String::from).collect());
+            person.answered(held.as_deref());
+            provide_context(person);
+            view! { <Button label="Save" on_press=|()| {} capability=Capability::InvitePerson/> }
+                .to_html()
+        })
+    }
+
+    #[test]
+    fn button_with_a_capability_the_person_has_is_rendered() {
+        let html = render_for(Some(&["view", "invite_person"]));
+        let (_, text) = parts(&html);
+        assert_eq!(text, "Save");
+    }
+
+    #[test]
+    fn button_with_a_capability_the_person_lacks_is_not_rendered() {
+        let html = render_for(Some(&["view"]));
+        assert!(!html.contains("<button"), "{html}");
+        assert!(!html.contains("Save"), "{html}");
+    }
+
+    #[test]
+    fn button_with_a_capability_is_not_rendered_before_the_server_answers() {
+        let html = render_for(None);
+        assert!(!html.contains("<button"), "{html}");
+        assert!(!html.contains("Save"), "{html}");
     }
 
     #[test]

@@ -1,7 +1,21 @@
 {
   "nav.settings": "Settings",
+  "settings.group.personal": "Personal",
+  "settings.group.workspace": "Workspace",
+  "settings.group.security": "Security",
+  "settings.group.reference": "Reference",
   "settings.account.title": "Account",
   "settings.account.sign-out": "Sign out",
   "settings.account.sign-out-failed": "Signing out did not work.",
-  "settings.account.sign-out-retry": "Try again"
+  "settings.account.sign-out-retry": "Try again",
+  "settings.appearance.title": "Appearance",
+  "settings.language.title": "Language",
+  "settings.organization.title": "Organization",
+  "settings.people.title": "People",
+  "settings.invites.title": "Invitations",
+  "settings.procedures.title": "Procedure packs",
+  "settings.security.title": "Organization security",
+  "settings.events.title": "Security events",
+  "settings.glossary.title": "Glossary",
+  "settings.about.title": "About"
 }
