@@ -36,6 +36,9 @@ const BUNDLED_SOCKET: &str = "/var/run/postgresql/.s.PGSQL.5432";
 /// PostgreSQL listens on loopback.
 const PASSWORD_FILE: &str = "postgres-password";
 
+/// The database role the program works as, made by a migration. See docs/security-events.md.
+const APPLICATION_ROLE: &str = "dusk_app";
+
 /// Where the database is: at a given address, or nowhere given, which is the PostgreSQL of the
 /// image.
 #[derive(Clone)]
@@ -75,8 +78,17 @@ impl Database {
         }
     }
 
+    /// Signs in as the owner of the database: for the migrations and for the look at which of
+    /// them are applied. All other work takes `connect_as_application`.
     pub async fn connect(&self) -> Result<PgConnection, sqlx::Error> {
         self.target().connect().await
+    }
+
+    /// A connection that works as the application role. The role is set when the session starts,
+    /// so `RESET ROLE` keeps it.
+    pub async fn connect_as_application(&self) -> Result<PgConnection, sqlx::Error> {
+        let options = self.target().options([("role", APPLICATION_ROLE)]);
+        options.connect().await
     }
 
     pub fn from_url(url: &str) -> Option<Self> {
@@ -88,7 +100,8 @@ impl Database {
         Some(Self::Given(Box::new(options)))
     }
 
-    async fn answers(&self) -> bool {
+    /// Whether the database answers and has the migrations of this program.
+    pub async fn answers(&self) -> bool {
         let Ok(mut connection) = self.connect().await else {
             return false;
         };

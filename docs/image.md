@@ -199,7 +199,8 @@ address, and the folder in whose `identity` folder the identity provider's keys 
 `--identity-provider` is where an identity provider listens for plain HTTP. `/ready` also checks a
 database: `--database` takes its address, such as
 `postgres://user:password@127.0.0.1:5432/dusk`, and left out it is the PostgreSQL of the image.
-The server applies its [migrations](migrations.md) to that database.
+The server applies its [migrations](migrations.md) to that database, which makes the
+[application database role](security-events.md#the-application-database-role).
 `dusk ready` with the same arguments checks this server. Without arguments it is the entry point of
 the image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy
 too, both of which must be on the `PATH`.

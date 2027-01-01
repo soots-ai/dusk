@@ -25,6 +25,7 @@ mod recent_sign_in;
 mod registry;
 #[cfg(test)]
 mod second_component;
+mod security_events;
 mod session;
 #[cfg(test)]
 mod settings_docs;
