@@ -1540,26 +1540,6 @@ main:focus-visible,
   line-height: inherit;
 }
 
-/* A page heading with its actions at the right. */
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-lg);
-  margin-bottom: var(--space-header);
-}
-
-.page-head .page-title {
-  overflow-wrap: anywhere;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
 /* The inventory register: the name that opens a record, the record, and a hint in its form. */
 .record-name .button {
   padding: 0;

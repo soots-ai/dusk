@@ -1,7 +1,6 @@
 //! The component library. The contract every component follows is in `docs/components.md`.
 
-// No screen uses some of these yet: only the gallery and the tests build them. Of some others a
-// screen uses only a part.
+// No screen uses some of these yet: only the gallery and the tests build them.
 #[cfg(any(feature = "gallery", test))]
 pub mod badge;
 pub mod banner;
@@ -11,7 +10,6 @@ pub mod card;
 pub mod checkbox;
 #[cfg(any(feature = "gallery", test))]
 pub mod date_field;
-#[allow(dead_code)]
 pub mod dialog;
 #[cfg(any(feature = "gallery", test))]
 pub mod empty_state;
@@ -20,7 +18,6 @@ pub mod file_field;
 #[cfg(any(feature = "gallery", test))]
 pub mod menu;
 pub mod nav_link;
-#[cfg(any(feature = "gallery", test))]
 pub mod page_header;
 #[cfg(any(feature = "gallery", test))]
 pub mod page_help;
@@ -30,17 +27,12 @@ pub mod person;
 pub mod progress_bar;
 #[cfg(any(feature = "gallery", test))]
 pub mod searchable_select;
-#[allow(dead_code)]
 pub mod select;
 #[cfg(any(feature = "gallery", test))]
 pub mod side_panel;
-#[allow(dead_code)]
 pub mod table;
-#[allow(dead_code)]
 pub mod tabs;
-#[allow(dead_code)]
 pub mod text_area;
-#[allow(dead_code)]
 pub mod text_field;
 #[cfg(any(feature = "gallery", test))]
 pub mod toast;
