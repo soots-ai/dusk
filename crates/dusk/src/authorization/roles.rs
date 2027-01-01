@@ -9,11 +9,11 @@ use uuid::Uuid;
 
 use super::{Authorization, Entity, EntityRef, Question};
 
-/// The role of the first administrator.
-pub(crate) const ADMINISTRATOR: &str = "administrator";
+// The names of the roles stay in this module: code elsewhere asks for a capability.
+const ADMINISTRATOR: &str = "administrator";
 
 /// Each role and its capabilities. Nothing else says what a role may do: a new role is a new row.
-pub(crate) const TABLE: &[(&str, &[&str])] = &[
+const TABLE: &[(&str, &[&str])] = &[
     (
         ADMINISTRATOR,
         &[
@@ -66,6 +66,12 @@ pub(crate) const TABLE: &[(&str, &[&str])] = &[
     ),
     ("viewer", &["view"]),
 ];
+
+/// The whole table, for tests only.
+#[cfg(test)]
+pub(crate) fn table() -> &'static [(&'static str, &'static [&'static str])] {
+    TABLE
+}
 
 /// The policy interface with the policies the server ships: a person may do in the organization,
 /// and on any record, what the table gives to their role.

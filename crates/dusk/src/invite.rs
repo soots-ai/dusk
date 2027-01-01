@@ -23,7 +23,6 @@ use tokio::{
 };
 
 use crate::{
-    authorization::roles,
     config,
     identity_setup::{self, Provider},
     mail_drop,
@@ -158,7 +157,7 @@ pub async fn join(
              RETURNING id\
          ), assigned AS (\
              INSERT INTO role_assignment (person_id, role) \
-             SELECT id, $5 FROM new \
+             SELECT id, 'administrator' FROM new \
              WHERE EXISTS (SELECT FROM joined WHERE becomes_first_administrator)\
          ) \
          INSERT INTO person_identity (issuer, subject, person_id) \
@@ -168,7 +167,6 @@ pub async fn join(
     .bind(account)
     .bind(issuer)
     .bind(passkeys)
-    .bind(roles::ADMINISTRATOR)
     .execute(connection)
     .await?;
     Ok(())

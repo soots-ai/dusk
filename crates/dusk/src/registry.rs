@@ -19,7 +19,8 @@
 //! In Cedar's schema syntax, with one such attribute of the program's choice, `locked`:
 //!
 //! ```text
-//! entity Person;
+//! entity Role;
+//! entity Person in [Role];
 //! entity Record {
 //!     type: String, workspace: String, owner: Person, parent?: Record, locked?: Bool
 //! };
