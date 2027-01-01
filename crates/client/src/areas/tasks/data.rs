@@ -10,7 +10,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::{
     capability::{Capabilities, Capability},
-    i18n::t,
+    i18n::{t, t_with},
     sign_in,
 };
 
@@ -215,26 +215,14 @@ where
     });
 }
 
-/// The text of `key` with each `{name}` in it replaced by what `value` gives for the name.
-pub fn filled<'a>(key: &str, value: impl Fn(&str) -> &'a str) -> String {
-    // Every second part is a name. A value is not read again for names.
-    t(key)
-        .split(['{', '}'])
-        .enumerate()
-        .map(|(at, part)| if at % 2 == 0 { part } else { value(part) })
-        .collect()
-}
-
 /// The day of the month and the year with the month `month`, from 0, by its name.
 fn date(day: &str, month: usize, year: &str) -> String {
     let months = t("tasks.months");
     let month = months.split_whitespace().nth(month).unwrap_or_default();
-    filled("tasks.date", |name| match name {
-        "day" => day,
-        "month" => month,
-        "year" => year,
-        _ => "",
-    })
+    t_with(
+        "tasks.date",
+        &[("day", day), ("month", month), ("year", year)],
+    )
 }
 
 /// The day `iso`, written `YYYY-MM-DD`, as a person reads it.
@@ -258,13 +246,14 @@ pub fn moment(milliseconds: f64) -> String {
         at.get_month() as usize,
         &at.get_full_year().to_string(),
     );
-    let (hour, minute) = (two(at.get_hours()), two(at.get_minutes()));
-    filled("tasks.moment", |name| match name {
-        "date" => &date,
-        "hour" => &hour,
-        "minute" => &minute,
-        _ => "",
-    })
+    t_with(
+        "tasks.moment",
+        &[
+            ("date", &date),
+            ("hour", &two(at.get_hours())),
+            ("minute", &two(at.get_minutes())),
+        ],
+    )
 }
 
 /// A number of a clock, with two digits.

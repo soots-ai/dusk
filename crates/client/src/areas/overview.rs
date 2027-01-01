@@ -5,7 +5,7 @@ use leptos_router::{hooks::use_navigate, path};
 
 use super::{
     route,
-    tasks::data::{filled, load, Failure, Status, Task},
+    tasks::data::{load, Failure, Status, Task},
     Area, Link,
 };
 use crate::{
@@ -75,11 +75,10 @@ fn NeedsAttention() -> impl IntoView {
     let row = move |task: Task| {
         let navigate = navigate.clone();
         let page = format!("/tasks/{}", task.id);
-        let detail = filled("overview.attention.detail", |name| match name {
-            "title" => &task.title,
-            "blocker" => &task.blocker,
-            _ => "",
-        });
+        let detail = t_with(
+            "overview.attention.detail",
+            &[("title", &task.title), ("blocker", &task.blocker)],
+        );
         view! {
             <li>
                 <div class="attention-text">

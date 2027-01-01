@@ -6,7 +6,7 @@ use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
 use serde::Serialize;
 
 use super::{
-    data::{ask, filled, load, moment, Detail, Failure, Note, Status, Tasks},
+    data::{ask, load, moment, Detail, Failure, Note, Status, Tasks},
     page,
 };
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
         text_area::TextArea,
         text_field::TextField,
     },
-    i18n::t,
+    i18n::{t, t_with},
     icons::Icon,
 };
 
@@ -357,17 +357,12 @@ fn body(drawer: Drawer) -> impl IntoView {
 /// What the task is, and its notes.
 fn facts(detail: Detail) -> impl IntoView {
     let task = detail.task;
-    let date = page::due(task.due.as_deref());
-    let due = filled("tasks.meta.due", |name| match name {
-        "date" => &date,
-        _ => "",
-    });
+    let due = t_with(
+        "tasks.meta.due",
+        &[("date", &page::due(task.due.as_deref()))],
+    );
     let owner = match &task.owner {
-        Some(owner) => filled("tasks.meta.owner", |name| match name {
-            "name" => owner,
-            _ => "",
-        })
-        .into_any(),
+        Some(owner) => t_with("tasks.meta.owner", &[("name", owner)]).into_any(),
         None => page::owner(None).into_any(),
     };
     let blocker =

@@ -122,8 +122,10 @@ pub fn AddForm(on_close: Callback<()>, on_added: Callback<Task>) -> impl IntoVie
             .filter(|why| !matches!(why, Failure::TitleRequired | Failure::TitleTooLong))
             .map(|why| t(why.key()))
     });
-    // Without the people nobody knows who the task is for.
-    let busy = Signal::derive(move || saving.get() || owners.with(Option::is_none));
+    // Without the people nobody knows who the task is for: nothing is saved until they are here.
+    let busy = Signal::derive(move || {
+        saving.get() || !owners.with(|owners| matches!(owners, Some(Ok(_))))
+    });
 
     view! {
         <Dialog

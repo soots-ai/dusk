@@ -499,8 +499,11 @@ fn checked(text: &str, limit: usize, required: &str, too_long: &str) -> Result<S
     Err(unprocessable(reason))
 }
 
-/// The day written as `YYYY-MM-DD`, or 422.
+/// The day written as `YYYY-MM-DD`, from the year 1 on, or 422.
 fn day(text: &str) -> Result<Date, Response> {
     Date::parse(text, format_description!("[year]-[month]-[day]"))
-        .map_err(|_| unprocessable("due_unreadable"))
+        .ok()
+        // The database writes an earlier year back as another one.
+        .filter(|day| day.year() >= 1)
+        .ok_or_else(|| unprocessable("due_unreadable"))
 }
