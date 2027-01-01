@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Lets the mockup check open signed in pages. See README.md.
+
+Prints what the server needs for a database of its own, then on `ready <url>` the cookies of a
+signed in owner, and stops everything when its input closes. Nothing else goes to standard
+output."""
+
+import json
+import pathlib
+import secrets
+import shutil
+import signal
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# The folder of the tools stays as it is.
+sys.dont_write_bytecode = True
+
+import services  # noqa: E402
+from services import Failed  # noqa: E402
+
+SUBJECT = "visualowner"
+ISSUER = "https://identity.invalid/auth/v1/"
+
+
+class Accounts(BaseHTTPRequestHandler):
+    """Stands in for the identity provider, which the server asks about the account of a session
+    at every request. It has the one account, enabled."""
+
+    def do_GET(self):
+        known = self.path in (f"/auth/v1/users/{SUBJECT}", "/auth/v1/health")
+        body = json.dumps({"id": SUBJECT, "enabled": True} if known else {}).encode()
+        self.send_response(200 if known else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def sign_in(database, env):
+    """Adds the test person with the role owner and a session. Returns the cookie's value."""
+    value = secrets.token_hex(32)
+    # Due for renewal only when it ends, so the server never asks for new tokens.
+    statement = f"""
+    WITH new AS (
+        INSERT INTO person (email, status, passkey_count)
+        VALUES ('owner@example.test', 'active', 1) RETURNING id
+    ), linked AS (
+        INSERT INTO person_identity (issuer, subject, person_id)
+        SELECT '{ISSUER}', '{SUBJECT}', id FROM new
+    ), assigned AS (
+        INSERT INTO role_assignment (person_id, role) SELECT id, 'owner' FROM new
+    )
+    INSERT INTO session (token_hash, issuer, subject, person_id, access_token, id_token,
+        issued_at, expires_at, last_seen_at, renew_at)
+    SELECT sha256(convert_to('{value}', 'UTF8')), '{ISSUER}', '{SUBJECT}', id, '', '',
+        now(), now() + interval '12 hours', now(), now() + interval '12 hours' FROM new
+    """
+    command = ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", database, "-c", statement]
+    services.run(command, env)
+    return value
+
+
+def serve(folder, database):
+    accounts = ThreadingHTTPServer(("127.0.0.1", 0), Accounts)
+    accounts.daemon_threads = True
+    threading.Thread(target=accounts.serve_forever, daemon=True).start()
+    # The server reads the key it asks the identity provider with from its data folder.
+    keys = folder / "data" / "identity" / "keys"
+    keys.mkdir(parents=True)
+    (keys / "dusk").write_text(f"dusk${secrets.token_hex(32)}\n")
+    needs = {
+        "args": [
+            "--identity-provider",
+            f"127.0.0.1:{accounts.server_address[1]}",
+            "--database",
+            database,
+        ],
+        "env": {"DUSK_DATA_DIR": str(folder / "data"), "DUSK_DEFAULT_LANGUAGE": "en"},
+    }
+    print(json.dumps(needs), flush=True)
+    signed_in = False
+    for line in sys.stdin:
+        if line.startswith("ready ") and not signed_in:
+            value = sign_in(database, services.clean_env(folder))
+            cookie = {"name": "__Host-dusk_session", "value": value}
+            print(json.dumps({"cookies": [cookie]}), flush=True)
+            signed_in = True
+        elif line.strip():
+            print("visual-session: expected one line `ready <url>`", file=sys.stderr)
+
+
+def main():
+    services.on_signals()
+    folder, postgres = None, None
+    try:
+        folder = pathlib.Path(tempfile.mkdtemp(prefix="dusk-visual-"))
+        process, database = services.start_postgres(folder, folder / "postgres.log")
+        postgres = services.record(process, signal.SIGINT)
+        serve(folder, database)
+    except (Failed, OSError) as error:
+        print(f"visual-session: {error}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    finally:
+        if postgres:
+            services.end(postgres)
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

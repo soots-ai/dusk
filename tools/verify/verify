@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Starts Dusk for a check and uses it as a person would. See README.md."""
+
+import argparse
+import base64
+import json
+import os
+import pathlib
+import re
+import secrets
+import shutil
+import signal
+import sys
+import tempfile
+import time
+import urllib.request
+
+# The folder of the tools stays as it is.
+sys.dont_write_bytecode = True
+
+import browser  # noqa: E402
+import services  # noqa: E402
+from services import Failed  # noqa: E402
+
+# Everything of the started services is here, until `stop` removes it.
+STATE = pathlib.Path(tempfile.gettempdir()) / f"dusk-verify-{os.getuid()}"
+SAVED = STATE / "state.json"
+LOGS = STATE / "logs"
+# Fixed by the product: the server's mail drop, which `dusk invite` needs.
+MAIL_PORT = 8025
+# The processes are stopped in this order.
+ORDER = ("dusk", "rauthy", "postgres")
+
+# As image/rauthy.toml, with free ports in place of the fixed ones.
+RAUTHY_CONFIG = """
+[access]
+disable_refresh_token_nbf = true
+
+[bootstrap]
+bootstrap_dir = "bootstrap"
+
+[cluster]
+data_dir = "data"
+node_id = 1
+nodes = ["1 127.0.0.1:{raft} 127.0.0.1:{api}"]
+listen_addr_api = "127.0.0.1"
+listen_addr_raft = "127.0.0.1"
+
+[database]
+hiqlite = true
+
+[email]
+smtp_url = "127.0.0.1"
+smtp_port = {mail}
+smtp_tls_mode = "danger-insecure"
+
+[ephemeral_clients]
+force_mfa = true
+
+[lifetimes]
+session_renew_mfa = true
+refresh_token_lifetime = 43200
+magic_link_pwd_first = 259200
+
+[mfa]
+admin_force_mfa = true
+
+[otp.email]
+enable = false
+
+[user_registration]
+enable = false
+
+[server]
+listen_address = "127.0.0.1"
+port_http = {http}
+scheme = "http"
+pub_url = "{host}"
+proxy_mode = true
+trusted_proxies = ["127.0.0.1/32"]
+metrics_enable = false
+
+[webauthn]
+rp_id = "{host}"
+rp_origin = "https://{host}:443"
+rp_name = "Dusk"
+force_uv = true
+"""
+
+
+def load():
+    try:
+        return json.loads(SAVED.read_text())
+    except FileNotFoundError:
+        raise Failed("the services are not started: run ./verify start <programs> first") from None
+
+
+def save(state):
+    new = STATE / "state.new"
+    new.write_text(json.dumps(state))
+    new.replace(SAVED)
+
+
+def secret():
+    return secrets.token_hex(32)
+
+
+def identity_files(identity, ports):
+    """The folder of the identity provider, as image/start.sh makes it at a first start: its
+    configuration, its API keys and Dusk's client."""
+    keys, bootstrap = identity / "keys", identity / "bootstrap"
+    keys.mkdir(parents=True)
+    bootstrap.mkdir()
+    (identity / "rauthy.toml").write_text(
+        RAUTHY_CONFIG.format(host=browser.HOST, mail=MAIL_PORT, **ports)
+    )
+    # The server sets the identity provider up while this file is there.
+    (identity / "first-start").touch()
+
+    def rights(group, *names):
+        return {"group": group, "access_rights": list(names)}
+
+    wanted = {
+        "dusk-install": [rights("Users", "read", "create", "delete")],
+        "dusk": [
+            rights("Users", "read", "create", "update", "delete"),
+            rights("Sessions", "read", "delete"),
+        ],
+        "dusk-password-policy": [rights("Secrets", "update")],
+        "dusk-recovery": [rights("Users", "read", "delete"), rights("Sessions", "delete")],
+    }
+    entries = []
+    for name, access in wanted.items():
+        value = secret()
+        (keys / name).write_text(f"{name}${value}\n")
+        entry = {"name": name, "secret": {"Plain": value}, "access": access}
+        if name == "dusk-install":
+            entry["exp"] = int(time.time()) + 86400
+        entries.append(entry)
+    (bootstrap / "api_keys.json").write_text(json.dumps(entries))
+    client_secret = secret()
+    (keys / "dusk-client").write_text(client_secret + "\n")
+    client = {
+        "id": "dusk",
+        "name": "Dusk",
+        "secret": {"Plain": client_secret},
+        "redirect_uris": [f"{browser.ADDRESS}/api/sign-in/callback"],
+        "enabled": True,
+        "flows_enabled": ["authorization_code", "refresh_token"],
+        "access_token_alg": "EdDSA",
+        "id_token_alg": "EdDSA",
+        "auth_code_lifetime": 60,
+        "access_token_lifetime": 1800,
+        "scopes": ["openid", "email"],
+        "default_scopes": ["openid"],
+        "challenges": ["S256"],
+        "force_mfa": True,
+    }
+    (bootstrap / "clients.json").write_text(json.dumps([client]))
+
+
+def identity_env(identity):
+    return services.clean_env(
+        identity,
+        SQLITE_TMPDIR=str(identity),
+        ENC_KEYS=f"verify/{base64.b64encode(secrets.token_bytes(32)).decode()}",
+        ENC_KEY_ACTIVE="verify",
+        HQL_SECRET_RAFT=secret(),
+        HQL_SECRET_API=secret(),
+        BOOTSTRAP_ADMIN_PASSWORD_PLAIN=secret(),
+        DISABLE_APP_VERSION_CHECK="true",
+        LOG_LEVEL_ACCESS="off",
+        NO_COLOR="1",
+    )
+
+
+def answers(url):
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=10) as answer:
+            return answer.status == 200
+    except OSError:
+        return False
+
+
+def dusk_env():
+    return services.clean_env(
+        STATE,
+        DUSK_DATA_DIR=str(STATE / "data"),
+        DUSK_PUBLIC_URL=browser.ADDRESS,
+        DUSK_DEFAULT_LANGUAGE="en",
+    )
+
+
+def dusk_command(state):
+    return [
+        state["dusk"],
+        "--listen",
+        f"127.0.0.1:{state['ports']['web']}",
+        "--identity-provider",
+        f"127.0.0.1:{state['ports']['http']}",
+        "--database",
+        state["database"],
+    ]
+
+
+def start(arguments):
+    programs = pathlib.Path(arguments.programs).resolve()
+    dusk = programs / "dusk"
+    if not (dusk.is_file() and os.access(dusk, os.X_OK)):
+        raise Failed(f"there is no dusk program in {programs}")
+    if STATE.exists():
+        raise Failed("the services are started already: run ./verify stop first")
+    if services.listening(MAIL_PORT):
+        raise Failed(
+            f"port {MAIL_PORT} is in use: the product's mail drop needs it, so only one full run "
+            "works at a time. Stop the other one first."
+        )
+    STATE.mkdir(mode=0o700)
+    state = {"dusk": str(dusk), "processes": {}, "invites": [], "people": {}}
+    try:
+        save(state)
+        LOGS.mkdir()
+        postgres, state["database"] = services.start_postgres(STATE, LOGS / "postgres.log")
+        state["processes"]["postgres"] = services.record(postgres, signal.SIGINT)
+        save(state)
+        names = ("web", "http", "raft", "api")
+        state["ports"] = dict(zip(names, services.free_ports(len(names))))
+        identity = STATE / "data" / "identity"
+        identity_files(identity, {name: state["ports"][name] for name in names[1:]})
+        alive = [("PostgreSQL", postgres, LOGS / "postgres.log")]
+
+        command = [*dusk_command(state), "--bundled-identity", identity]
+        server = services.spawn(command, dusk_env(), LOGS / "dusk.log")
+        state["processes"]["dusk"] = services.record(server)
+        save(state)
+        alive.append(("dusk", server, LOGS / "dusk.log"))
+        # The identity provider gives up on a mail server that is not there.
+        services.wait_until("the mail drop", lambda: services.listening(MAIL_PORT), alive, 30)
+
+        rauthy = services.spawn(
+            ["rauthy", "serve", "-c", identity / "rauthy.toml"],
+            identity_env(identity),
+            LOGS / "rauthy.log",
+            cwd=identity,
+        )
+        state["processes"]["rauthy"] = services.record(rauthy)
+        save(state)
+        alive.append(("rauthy", rauthy, LOGS / "rauthy.log"))
+        ready = f"http://127.0.0.1:{state['ports']['web']}/ready"
+        services.wait_until("Dusk to be ready", lambda: answers(ready), alive, 90)
+        state["spki"] = browser.make_certificate(STATE / "certificate", STATE / "certificate-key")
+        save(state)
+    except BaseException:
+        remove(state)
+        raise
+    print(
+        f"started {dusk}\n"
+        f"server: http://127.0.0.1:{state['ports']['web']}\n"
+        f"in the browser of these tools: {browser.ADDRESS}\n"
+        f"logs: {LOGS}"
+    )
+
+
+def remove(state):
+    for waiting in state.get("invites", []):
+        services.end(waiting)
+    for name in ORDER:
+        if name in state.get("processes", {}):
+            services.end(state["processes"][name])
+    shutil.rmtree(STATE, ignore_errors=True)
+
+
+def stop(arguments):
+    if not STATE.exists():
+        print("nothing is started")
+        return
+    try:
+        state = load()
+    except (Failed, ValueError):
+        state = {}
+    remove(state)
+    if STATE.exists():
+        raise Failed(f"could not remove {STATE}")
+    print("stopped")
+
+
+def person(state, email):
+    known = state["people"].get(email.lower())
+    if not known:
+        raise Failed(f"{email} was not invited: run ./verify invite {email} first")
+    return known
+
+
+def invite(arguments):
+    state = load()
+    log = LOGS / f"invite-{len(os.listdir(LOGS))}.log"
+    command = [*dusk_command(state), "invite", arguments.email]
+    # It waits for the person, also after this command has ended.
+    waiting = services.spawn(command, dusk_env(), log)
+    new = services.record(waiting)
+    earlier = state["invites"]
+    state["invites"] = [*earlier, new]
+    save(state)
+    link = lambda: re.search(r"https://\S+/reset/\S+", log.read_text(errors="replace"))
+    try:
+        ended = lambda: link() or waiting.poll() is not None
+        services.wait_until("the invitation", ended, limit=90)
+        found = link()
+        if not found:
+            raise Failed(services.tail(log))
+    except BaseException:
+        # The person invited before is still waited for.
+        services.end(new)
+        state["invites"] = earlier
+        save(state)
+        raise
+    # The product has one invitation pending at a time, so this one takes the place of those.
+    for one in earlier:
+        services.end(one)
+    state["invites"] = [new]
+    state["people"][arguments.email.lower()] = {"link": found.group(), "log": str(log)}
+    save(state)
+    print(log.read_text().rstrip())
+
+
+def open_browser(state):
+    return browser.Browser(STATE, state["ports"]["web"], state["spki"])
+
+
+def passkey(arguments):
+    state = load()
+    known = person(state, arguments.email)
+    log = pathlib.Path(known["log"])
+    with open_browser(state) as page:
+        page.go(known["link"])
+        page.settle()
+        page.click("Passkey")
+        page.type("input:not([type=checkbox]):not([type=radio]):not([type=password])", "verify")
+        page.click("Register")
+        credentials = page.wait("the passkey to be made", page.credentials)
+        known["credentials"] = credentials
+        save(state)
+        # `dusk invite` ends once the identity provider shows the passkey.
+        made = lambda: "made a passkey" in log.read_text(errors="replace")
+        page.wait("dusk invite to see the passkey", made, 60)
+    print(log.read_text().rstrip().splitlines()[-1])
+
+
+def facts(page):
+    """What the page shows, for whoever checks."""
+    title = page.evaluate(
+        "document.querySelector('[data-test=title], [data-test=auth-title]')?.innerText"
+    )
+    unreachable = "Can't reach the server" in page.text().replace("\u2019", "'")
+    lines = [
+        f"path: {page.path()}",
+        f"title: {title or '(none)'}",
+        f"Can't reach the server: {'shown' if unreachable else 'not shown'}",
+    ]
+    status = page.statuses.get(f"{browser.ADDRESS}/api/session")
+    if status:
+        lines.append(f"/api/session: {status}")
+    return "\n".join(lines + ["text:", page.text().strip()])
+
+
+def signin(arguments):
+    state = load()
+    known = person(state, arguments.email)
+    if not known.get("credentials"):
+        raise Failed(f"{arguments.email} has no passkey: run ./verify passkey {arguments.email}")
+    with open_browser(state) as page:
+        page.add_credentials(known["credentials"])
+        page.go(f"{browser.ADDRESS}/api/sign-in")
+        page.settle()
+        page.type("input[type=email], input[name=email]", arguments.email)
+        page.click("Login")
+        page.wait(
+            "the sign in to come back to Dusk",
+            lambda: page.evaluate("location.origin + location.pathname") == f"{browser.ADDRESS}/"
+            and any(cookie["name"] == "__Host-dusk_session" for cookie in page.cookies()),
+        )
+        page.settle()
+        known["cookies"] = page.cookies()
+        known["credentials"] = page.credentials()
+        save(state)
+        print(f"signed in as {arguments.email}\n{facts(page)}")
+
+
+def show(arguments):
+    state = load()
+    known = person(state, arguments.email)
+    if not known.get("cookies"):
+        raise Failed(f"{arguments.email} is not signed in: run ./verify signin {arguments.email}")
+    if not arguments.path.startswith("/"):
+        raise Failed("the path starts with /")
+    with open_browser(state) as page:
+        page.add_credentials(known["credentials"])
+        page.add_cookies(known["cookies"])
+        page.go(browser.ADDRESS + arguments.path)
+        page.settle()
+        known["cookies"] = page.cookies()
+        save(state)
+        print(facts(page))
+        if arguments.screenshot:
+            page.screenshot(arguments.screenshot)
+
+
+def query(arguments):
+    state = load()
+    command = ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-d", state["database"], "-c", arguments.sql]
+    print(services.run(command, services.clean_env(STATE)), end="")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="verify", description=__doc__)
+    commands = parser.add_subparsers(required=True, metavar="command")
+
+    def command(name, run, help, *names):
+        added = commands.add_parser(name, help=help)
+        added.set_defaults(run=run)
+        for one in names:
+            added.add_argument(one)
+        return added
+
+    command("start", start, "start PostgreSQL, Rauthy and Dusk", "programs")
+    command("invite", invite, "invite a person", "email")
+    command("passkey", passkey, "finish the passkey step of an invitation", "email")
+    command("signin", signin, "sign in with the passkey", "email")
+    added = command("open", show, "open a page as a signed in person", "email", "path")
+    added.add_argument("--screenshot", metavar="file.png")
+    command("query", query, "run SQL in Dusk's database", "sql")
+    command("stop", stop, "stop everything and remove its data")
+    arguments = parser.parse_args()
+
+    services.on_signals()
+    try:
+        arguments.run(arguments)
+    except (Failed, OSError) as error:
+        print(f"verify: {error}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print("verify: interrupted", file=sys.stderr)
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()
