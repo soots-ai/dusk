@@ -5,9 +5,11 @@
 
 use std::sync::OnceLock;
 
-use serde_json::Value;
+use futures::TryStreamExt;
+use serde::Serialize;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use sqlx::{Postgres, Transaction};
+use sqlx::{PgConnection, Postgres, Transaction};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -16,6 +18,7 @@ use crate::authorization::roles;
 /// The action keys.
 pub const INVITATION_SENT: &str = "invitation.sent";
 pub const PERSON_SIGNED_IN: &str = "person.signed_in";
+pub const CHAIN_CHECKED: &str = "chain.checked";
 
 /// The database lock that lets one transaction at a time add to the chain.
 const LOCK: i64 = 0x6475_736b_6576_6e74;
@@ -102,6 +105,98 @@ pub async fn write(
         .execute(&mut **transaction)
         .await?;
     Ok(())
+}
+
+/// What a check of the chain found. A number that fails is the first one that does.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Verdict {
+    /// The chain is whole, with this many events.
+    Verified(i64),
+    /// The event, its payload or its link to the one before is not what was written.
+    Changed(i64),
+    /// There is no event with this number, and there are later ones or its payload.
+    Gap(i64),
+}
+
+impl Verdict {
+    /// The payload of the event that records the check.
+    pub fn payload(self) -> Value {
+        match self {
+            Self::Verified(events) => json!({ "result": "verified", "events": events }),
+            Self::Changed(sequence) => json!({ "result": "changed", "sequence": sequence }),
+            Self::Gap(sequence) => json!({ "result": "gap", "sequence": sequence }),
+        }
+    }
+}
+
+/// A number of the chain as the database has it. A column is empty only after a change.
+#[derive(sqlx::FromRow)]
+struct Link {
+    sequence: i64,
+    /// Whether the event is there, and not only a payload with its number.
+    recorded: bool,
+    /// In microseconds since 1970, as text: also a time that no program can hold.
+    microseconds: Option<String>,
+    actor: Option<String>,
+    initiator: Option<String>,
+    action: Option<String>,
+    policy_version: Option<String>,
+    payload_hash: Option<Vec<u8>>,
+    previous_hash: Option<Vec<u8>>,
+    hash: Option<Vec<u8>>,
+    content: Option<String>,
+}
+
+impl Link {
+    /// Whether the hashes are what the row gives, after an event with the hash `previous`.
+    fn fits(&self, previous: &[u8]) -> bool {
+        let content = self.content.as_ref();
+        let payload_hash = content.map(|content| Sha256::digest(content.as_bytes()).to_vec());
+        let hash = chain_hash([
+            Some(self.sequence.to_string().as_bytes()),
+            self.microseconds.as_deref().map(str::as_bytes),
+            self.actor.as_deref().map(str::as_bytes),
+            self.initiator.as_deref().map(str::as_bytes),
+            self.action.as_deref().map(str::as_bytes),
+            self.policy_version.as_deref().map(str::as_bytes),
+            self.payload_hash.as_deref(),
+            self.previous_hash.as_deref(),
+        ]);
+        payload_hash.is_some()
+            && payload_hash == self.payload_hash
+            && self.previous_hash.as_deref() == Some(previous)
+            && self.hash == Some(hash)
+    }
+}
+
+/// Recomputes every hash of the chain and checks that no number is missing. It only reads, in one
+/// statement, so events that are written meanwhile are no part of it.
+pub async fn verify(connection: &mut PgConnection) -> Result<Verdict, sqlx::Error> {
+    // With the payloads too: one without its event shows that the event was removed.
+    let mut links = sqlx::query_as::<_, Link>(
+        "SELECT sequence, e.sequence IS NOT NULL AS recorded, \
+         trunc(extract(epoch FROM occurred_at) * 1000000)::text AS microseconds, \
+         actor_id::text AS actor, initiator_id::text AS initiator, action, policy_version, \
+         payload_hash, previous_hash, hash, content \
+         FROM security_event e FULL JOIN security_event_payload p USING (sequence) \
+         ORDER BY sequence",
+    )
+    .fetch(connection);
+    let mut events = 0;
+    let mut previous = vec![0; 32];
+    while let Some(link) = links.try_next().await? {
+        let expected = events + 1;
+        if link.sequence > expected || !link.recorded {
+            return Ok(Verdict::Gap(expected));
+        }
+        if link.sequence < expected || !link.fits(&previous) {
+            return Ok(Verdict::Changed(link.sequence));
+        }
+        events = expected;
+        previous = link.hash.unwrap_or_default();
+    }
+    Ok(Verdict::Verified(events))
 }
 
 /// SHA-256 over the fields in their order, each after its length, so that no two lists of fields
