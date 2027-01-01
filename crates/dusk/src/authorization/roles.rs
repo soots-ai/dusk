@@ -12,6 +12,9 @@ use super::{Authorization, Entity, EntityRef, Question};
 // The names of the roles stay in this module: code elsewhere asks for a capability.
 const ADMINISTRATOR: &str = "administrator";
 
+/// Changing the status of a task. No capability of the table: whose task it is counts too.
+pub(crate) const CHANGE_TASK_STATUS: &str = "change_task_status";
+
 /// Each role and its capabilities. Nothing else says what a role may do: a new role is a new row.
 const TABLE: &[(&str, &[&str])] = &[
     (
@@ -83,6 +86,10 @@ pub(crate) fn capabilities() -> BTreeSet<&'static str> {
 
 /// The roles that have `capability`, to tell a person who can do what they were refused.
 pub(crate) fn holders(capability: &str) -> Vec<&'static str> {
+    // Beyond these, the owner of the task, who is no role.
+    if capability == CHANGE_TASK_STATUS {
+        return vec![ADMINISTRATOR];
+    }
     TABLE
         .iter()
         .filter(|(_, capabilities)| capabilities.contains(&capability))
@@ -102,7 +109,8 @@ pub(crate) fn authorization() -> anyhow::Result<Authorization> {
          entity Role; \
          entity Person in [Role]; \
          entity Record {{ type: String, workspace: String, owner: Person, parent?: Record }}; \
-         action {} appliesTo {{ principal: Person, resource: [Organization, Record] }};",
+         action {} appliesTo {{ principal: Person, resource: [Organization, Record] }}; \
+         action {CHANGE_TASK_STATUS} appliesTo {{ principal: Person, resource: Record }};",
         capabilities.join(", ")
     );
     let policies: String = TABLE
@@ -118,7 +126,26 @@ pub(crate) fn authorization() -> anyhow::Result<Authorization> {
             )
         })
         .collect();
-    Authorization::load(&schema, &policies)
+    Authorization::load(&schema, &(policies + &task_status_policies()))
+}
+
+/// Who may change the status of a task: an administrator, and the person who owns it while their
+/// role lets them change records.
+fn task_status_policies() -> String {
+    let action = format!("action == Action::\"{CHANGE_TASK_STATUS}\"");
+    let any = format!(
+        "@id(\"task-status-{ADMINISTRATOR}\") \
+         permit(principal in Role::\"{ADMINISTRATOR}\", {action}, resource) \
+         when {{ resource.type == \"task\" }};\n"
+    );
+    let own = holders("edit_records").into_iter().map(|role| {
+        format!(
+            "@id(\"task-status-owner-{role}\") \
+             permit(principal in Role::\"{role}\", {action}, resource) \
+             when {{ resource.type == \"task\" && resource.owner == principal }};\n"
+        )
+    });
+    std::iter::once(any).chain(own).collect()
 }
 
 /// `person` as the policies see them now: a `Person` in the active role, and that role. Without

@@ -27,7 +27,7 @@ pub struct Back {
 
 impl Back {
     /// `label` is the text of the back button, which is also its accessible name.
-    // No screen has a back trail yet.
+    // No screen leads back in a panel yet.
     #[cfg(any(feature = "gallery", test))]
     pub fn new(label: impl Into<String>) -> Self {
         Self {

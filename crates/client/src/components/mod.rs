@@ -1,14 +1,12 @@
 //! The component library. The contract every component follows is in `docs/components.md`.
 
 // No screen uses some of these yet: only the gallery and the tests build them.
-#[cfg(any(feature = "gallery", test))]
 pub mod badge;
 pub mod banner;
 pub mod button;
 pub mod card;
 #[cfg(any(feature = "gallery", test))]
 pub mod checkbox;
-#[cfg(any(feature = "gallery", test))]
 pub mod date_field;
 pub mod dialog;
 #[cfg(any(feature = "gallery", test))]
@@ -21,7 +19,6 @@ pub mod nav_link;
 pub mod page_header;
 #[cfg(any(feature = "gallery", test))]
 pub mod page_help;
-#[cfg(any(feature = "gallery", test))]
 pub mod person;
 #[cfg(any(feature = "gallery", test))]
 pub mod progress_bar;
