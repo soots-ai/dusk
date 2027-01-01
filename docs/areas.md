@@ -57,8 +57,7 @@ impl Run for Command {
 
 An area without routes or without commands leaves that field out and ends with `..Area::EMPTY`.
 A route gets the database, the address of the identity provider and who is signed in from
-`Server`, and a command
-from `Deployment`. An endpoint for a sensitive action asks for a
+`Server`, and a command from `Deployment`. An endpoint for a sensitive action asks for a
 [recent sign in](sign-in.md#recent-sign-in).
 
 ## Client
