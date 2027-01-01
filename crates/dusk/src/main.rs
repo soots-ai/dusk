@@ -6,6 +6,7 @@ mod areas;
 #[allow(dead_code)]
 mod authorization;
 mod catalog;
+mod checkpoint;
 mod config;
 mod identity_setup;
 mod invite;

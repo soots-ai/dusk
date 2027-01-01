@@ -198,6 +198,7 @@ pre {
 }
 
 /* The search field takes the width beside the button of the filters. */
+.events-actions,
 .events-tools,
 .events-panel-actions {
   display: flex;
