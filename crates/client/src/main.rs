@@ -140,9 +140,10 @@ fn not_found() -> impl IntoView {
     view! { <Page title=t("not-found.title")/> }
 }
 
-/// A page with its heading, which takes the focus when the page changes.
+/// A page with its heading, which takes the focus when the page changes. `actions` stand beside
+/// the heading.
 #[component]
-fn Page(title: String) -> impl IntoView {
+fn Page(title: String, #[prop(into, optional)] actions: Option<ViewFn>) -> impl IntoView {
     let heading = NodeRef::<H1>::new();
     let PageShown(shown) = expect_context();
     let scrolling: Scrolling = expect_context();
@@ -161,10 +162,23 @@ fn Page(title: String) -> impl IntoView {
         shown.set_value(true);
     });
 
-    view! {
+    let title = view! {
         <h1 node_ref=heading class="page-title" tabindex="-1" data-test="title">
             {title}
         </h1>
+    };
+    let head = match actions {
+        Some(actions) => view! {
+            <div class="page-head">
+                {title} <div class="page-head-actions">{actions.run()}</div>
+            </div>
+        }
+        .into_any(),
+        None => title.into_any(),
+    };
+
+    view! {
+        {head}
         <Unreachable/>
     }
 }

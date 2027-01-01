@@ -1,6 +1,7 @@
 //! The component library. The contract every component follows is in `docs/components.md`.
 
-// No screen uses these yet: only the gallery and the tests build them.
+// No screen uses some of these yet: only the gallery and the tests build them. Of some others a
+// screen uses only a part.
 #[cfg(any(feature = "gallery", test))]
 pub mod badge;
 pub mod banner;
@@ -10,7 +11,7 @@ pub mod card;
 pub mod checkbox;
 #[cfg(any(feature = "gallery", test))]
 pub mod date_field;
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
+#[allow(dead_code)]
 pub mod dialog;
 #[cfg(any(feature = "gallery", test))]
 pub mod empty_state;
@@ -29,23 +30,22 @@ pub mod person;
 pub mod progress_bar;
 #[cfg(any(feature = "gallery", test))]
 pub mod searchable_select;
-#[cfg(any(feature = "gallery", test))]
+#[allow(dead_code)]
 pub mod select;
 #[cfg(any(feature = "gallery", test))]
 pub mod side_panel;
-#[cfg(any(feature = "gallery", test))]
+#[allow(dead_code)]
 pub mod table;
-#[cfg(any(feature = "gallery", test))]
+#[allow(dead_code)]
 pub mod tabs;
-#[cfg(any(feature = "gallery", test))]
+#[allow(dead_code)]
 pub mod text_area;
-#[cfg(any(feature = "gallery", test))]
+#[allow(dead_code)]
 pub mod text_field;
 #[cfg(any(feature = "gallery", test))]
 pub mod toast;
 
 /// An id of its own for a form control, which its label and message point to.
-#[cfg(any(feature = "gallery", test))]
 fn field_id() -> String {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -54,7 +54,6 @@ fn field_id() -> String {
 }
 
 /// The ids of what describes a form control: its message, and the note that it is read only.
-#[cfg(any(feature = "gallery", test))]
 fn described_by(id: &str, message: bool, note: bool) -> Option<String> {
     let message = message.then(|| format!("{id}-message"));
     let note = note.then(|| format!("{id}-readonly"));
@@ -66,7 +65,6 @@ fn described_by(id: &str, message: bool, note: bool) -> Option<String> {
 
 /// The caller's words for read only, while a control is it, for the controls whose role cannot
 /// say so. It is not shown: assistive software reads it as part of the control's description.
-#[cfg(any(feature = "gallery", test))]
 fn readonly_note(readonly: Signal<bool>, text: Signal<Option<String>>, id: &str) -> impl IntoView {
     let id = format!("{id}-readonly");
     move || {
@@ -81,7 +79,6 @@ fn readonly_note(readonly: Signal<bool>, text: Signal<Option<String>>, id: &str)
 }
 
 /// The validation message below a form control, with the id that describes the control.
-#[cfg(any(feature = "gallery", test))]
 fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
     move || {
         let id = id.clone();
@@ -95,23 +92,18 @@ fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
     }
 }
 
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 use leptos::prelude::*;
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 use wasm_bindgen::{JsCast, JsValue};
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 use web_sys::{Element, HtmlElement, NodeList};
 
 /// Whether a key is the repeat of an Enter that is held down. It must do nothing: the press that
 /// opened a dialog or a panel would otherwise press its first control. In a textarea it still adds
 /// lines.
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn held_enter(key: &str, repeat: bool, in_textarea: bool) -> bool {
     key == "Enter" && repeat && !in_textarea
 }
 
 /// What a key press in a dialog or a panel leaves to do.
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 #[derive(Debug, PartialEq)]
 enum Left {
     /// The browser does what it always does.
@@ -124,7 +116,6 @@ enum Left {
 
 /// Tab goes round within `count` controls. `at` is the place of the focused control, if one of
 /// them has the focus.
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn tab_key(key: &str, shift: bool, at: Option<usize>, count: usize) -> Left {
     if key != "Tab" || count == 0 {
         return Left::ToBrowser;
@@ -139,14 +130,12 @@ fn tab_key(key: &str, shift: bool, at: Option<usize>, count: usize) -> Left {
     }
 }
 
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn focused() -> Option<Element> {
     document().active_element()
 }
 
 /// The controls that Tab reaches in `within`, in their order. A body that scrolls, marked
 /// `data-scrolls`, is one of them while it overflows and has no control to scroll it from.
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn controls(within: &Element) -> Vec<HtmlElement> {
     for body in elements(within.query_selector_all("[data-scrolls]")) {
         let overflows = body.scroll_height() > body.client_height()
@@ -158,7 +147,6 @@ fn controls(within: &Element) -> Vec<HtmlElement> {
 }
 
 /// The elements in `within` that are in the Tab order by themselves or by their `tabindex`.
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn tab_stops(within: &Element) -> Vec<HtmlElement> {
     let found =
         within.query_selector_all("a[href], button, input, select, textarea, summary, [tabindex]");
@@ -174,7 +162,6 @@ fn tab_stops(within: &Element) -> Vec<HtmlElement> {
 }
 
 /// The elements that a lookup in the page found, in their order.
-#[cfg(any(feature = "gallery", feature = "test-action", test))]
 fn elements(found: Result<NodeList, JsValue>) -> Vec<HtmlElement> {
     let Ok(found) = found else {
         return Vec::new();
