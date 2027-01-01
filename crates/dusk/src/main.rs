@@ -5,6 +5,7 @@ mod areas;
 // Nothing the server serves asks for a decision yet.
 #[allow(dead_code)]
 mod authorization;
+mod catalog;
 mod config;
 mod identity_setup;
 mod invite;
