@@ -43,6 +43,7 @@
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",
+  "events.capability.change_task_status": "Status van een taak wijzigen",
   "events.capability.prefill": "Vooraf invullen",
   "events.capability.ask_management": "De directie vragen",
   "events.capability.export_report": "Een rapport exporteren",

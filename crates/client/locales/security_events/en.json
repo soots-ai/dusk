@@ -43,6 +43,7 @@
   "events.action.denied": "Action denied",
   "events.capability.view": "View",
   "events.capability.edit_records": "Edit records",
+  "events.capability.change_task_status": "Change the status of a task",
   "events.capability.prefill": "Prefill",
   "events.capability.ask_management": "Ask management",
   "events.capability.export_report": "Export a report",
