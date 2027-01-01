@@ -10,6 +10,7 @@ mod gallery;
 mod i18n;
 mod icons;
 mod page_area;
+mod passkeys;
 #[cfg(feature = "test-action")]
 mod recent_sign_in;
 mod settings;

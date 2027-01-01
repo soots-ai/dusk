@@ -88,4 +88,5 @@ areas! {
     catalog,
     packs,
     test_routes,
+    passkeys,
 }

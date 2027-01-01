@@ -1,4 +1,5 @@
-//! The account card of the settings page. It has the way to sign out. See `docs/sign-in.md`.
+//! The account card of the settings page. It has the person's passkeys and the way to sign out.
+//! See `docs/sign-in.md`.
 
 use leptos::{prelude::*, task::spawn_local};
 
@@ -10,6 +11,7 @@ use crate::{
     },
     i18n::t,
     icons::Icon,
+    passkeys::Passkeys,
     sign_in,
 };
 
@@ -30,6 +32,7 @@ pub fn Account() -> impl IntoView {
 
     view! {
         <Card title=t("settings.account.title")>
+            <Passkeys/>
             <Button
                 label=t("settings.account.sign-out")
                 icon=Icon::LogOut

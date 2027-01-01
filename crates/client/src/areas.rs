@@ -78,4 +78,5 @@ areas! {
     sign_in,
     gallery,
     test_action,
+    passkeys,
 }

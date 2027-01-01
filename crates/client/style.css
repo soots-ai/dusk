@@ -1539,3 +1539,65 @@ main:focus-visible,
   font-size: var(--font-size-md);
   line-height: inherit;
 }
+
+/* What needs the person's attention, on the overview. */
+.attention {
+  margin-top: var(--space-header);
+}
+
+.attention > .card {
+  border-color: var(--color-notice-border);
+  background: var(--color-notice);
+}
+
+/* A list of entries, each with its title above its text and its action at the right. In a narrow
+   window the action goes below the text. */
+.list {
+  display: grid;
+}
+
+.li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-cell);
+  padding: var(--space-cell) 0;
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.li:last-child {
+  border-bottom: 0;
+}
+
+.attention .li {
+  border-color: var(--color-notice-border);
+}
+
+.li .t {
+  flex: 1 1 var(--width-message-text);
+  min-width: 0;
+}
+
+.li .t b {
+  display: block;
+  font-weight: 500;
+}
+
+.li .t span {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.li .button {
+  max-width: 100%;
+}
+
+/* The passkeys in the account: their number and the way to add one, beside their name. */
+.passkeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-card-top);
+  font-size: var(--font-size-sm);
+}

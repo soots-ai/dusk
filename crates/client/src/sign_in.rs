@@ -130,6 +130,11 @@ impl SessionCheck {
         self.capabilities
     }
 
+    /// Whether the last question got no usable answer.
+    pub fn unreachable(self) -> ReadSignal<bool> {
+        self.unreachable.read_only()
+    }
+
     /// Asks the server about the session and leaves the workspace when there is none. When the
     /// server cannot say, the workspace stays, without data.
     fn ask(self) {

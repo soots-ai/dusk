@@ -1,9 +1,10 @@
 //! The overview, the start page.
 
+use leptos::prelude::{view, IntoView};
 use leptos_router::path;
 
-use super::{titled_page, Area, Link};
-use crate::icons::Icon;
+use super::{route, Area, Link};
+use crate::{i18n::t, icons::Icon, passkeys::Attention, Page};
 
 pub const AREA: Area = Area {
     texts: [
@@ -15,6 +16,13 @@ pub const AREA: Area = Area {
         label: "nav.overview",
         icon: Icon::House,
     }),
-    pages: || vec![titled_page(path!("/"), "nav.overview")],
+    pages: || vec![route(path!("/"), page)],
     ..Area::EMPTY
 };
+
+fn page() -> impl IntoView {
+    view! {
+        <Page title=t("nav.overview")/>
+        <Attention/>
+    }
+}

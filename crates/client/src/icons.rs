@@ -33,6 +33,7 @@ pub enum Icon {
     BookOpen,
     Package,
     Info,
+    KeyRound,
     #[cfg(any(feature = "gallery", test))]
     Check,
     #[cfg(any(feature = "gallery", test))]
@@ -160,6 +161,10 @@ impl Icon {
                 Path("M12 17h.01"),
             ],
             Self::Info => &[Circle("10"), Path("M12 16v-4"), Path("M12 8h.01")],
+            Self::KeyRound => &[
+                Path("M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"),
+                Path("M17 7.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z"),
+            ],
             #[cfg(feature = "gallery")]
             Self::TriangleAlert => &[
                 Path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"),
