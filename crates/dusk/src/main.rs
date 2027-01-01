@@ -1,6 +1,7 @@
-//! The Dusk server: the web client, and the identity provider under its own path.
+//! The Dusk server: the web client and what the areas add to it.
 //! Without arguments it is the entry point of the image.
 
+mod areas;
 // Nothing the server serves asks for a decision yet.
 #[allow(dead_code)]
 mod authorization;
@@ -33,23 +34,18 @@ mod web;
 
 use std::{
     fs,
-    io::Write,
     os::unix::{fs::DirBuilderExt, process::CommandExt},
     path::{self, PathBuf},
     process,
-    sync::Arc,
 };
 
 use anyhow::Context;
-use axum::{
-    middleware,
-    routing::{any, get},
-    Router,
-};
-use clap::{Parser, Subcommand};
+use areas::{Deployment, Server};
+use axum::{middleware, Router};
+use clap::{CommandFactory, FromArgMatches, Parser};
 use config::Settings;
 use hyper::http::uri::Authority;
-use ready::{Check, Database};
+use ready::Database;
 use tokio::net::TcpListener;
 
 /// Runs PostgreSQL, the identity provider and the server, and stops them together.
@@ -67,8 +63,6 @@ const BUNDLED_IDENTITY_PROVIDER: &str = "127.0.0.1:8081";
 #[derive(Parser)]
 #[command(name = "dusk", version)]
 struct Args {
-    #[command(subcommand)]
-    command: Option<Command>,
     /// Where to serve HTTP.
     #[arg(long, global = true, value_name = "address:port")]
     #[arg(value_parser = address_and_port, requires = "identity_provider")]
@@ -87,20 +81,6 @@ struct Args {
     bundled_identity: Option<PathBuf>,
 }
 
-#[derive(Subcommand)]
-enum Command {
-    /// Say whether the server, the database and the identity provider answer. Exits 0 only when
-    /// all do. Give it the settings of the server.
-    Ready,
-    /// Invite the first administrator: print a one time link to set up the account, and wait for
-    /// the person. Exits 0 once the person has a passkey. No mail is sent. Run it on the host of
-    /// a running deployment.
-    Invite {
-        /// The email address of the person.
-        email: String,
-    },
-}
-
 fn address_and_port(value: &str) -> Result<Authority, String> {
     value
         .parse::<Authority>()
@@ -111,7 +91,13 @@ fn address_and_port(value: &str) -> Result<Authority, String> {
 
 #[tokio::main]
 async fn main() {
-    let args = Args::parse();
+    let areas = areas::ALL.iter().filter_map(|area| area.commands.as_ref());
+    let mut line = areas
+        .clone()
+        .fold(Args::command(), |line, commands| (commands.add)(line));
+    let matches = line.get_matches_mut();
+    let args =
+        Args::from_arg_matches(&matches).unwrap_or_else(|error| error.format(&mut line).exit());
     let database = match args.database.as_deref() {
         None => Database::bundled(config::data_dir_from_environment()),
         // The message does not repeat the value: it can hold a password.
@@ -121,26 +107,11 @@ async fn main() {
     };
     // Each of the two arguments requires the other.
     let served = args.listen.zip(args.identity_provider);
-    match args.command {
-        Some(Command::Ready) => ready(served, database).await,
-        Some(Command::Invite { email }) => {
-            let identity_provider = served.map_or_else(
-                || Authority::from_static(BUNDLED_IDENTITY_PROVIDER),
-                |(_, identity_provider)| identity_provider,
-            );
-            match invite::run(&email, database, identity_provider).await {
-                Ok(finished) => {
-                    // The exit code still tells when nothing reads the line.
-                    let _ = std::io::stdout().write_all(format!("{finished}\n").as_bytes());
-                    process::exit(0);
-                }
-                Err(message) => {
-                    eprintln!("dusk: {message}");
-                    process::exit(1);
-                }
-            }
+    if let Some(name) = matches.subcommand_name() {
+        if let Some(commands) = areas.into_iter().find(|commands| (commands.has)(name)) {
+            let deployment = Deployment { served, database };
+            process::exit((commands.run)(&matches, deployment).await);
         }
-        None => {}
     }
     let Some((listen, identity_provider)) = served else {
         // It returns only when the start did not happen.
@@ -173,25 +144,6 @@ fn refuse(message: &str) -> ! {
     process::exit(1);
 }
 
-/// Prints whether all parts answer, and ends. `served` is where the server and the identity
-/// provider listen, when the arguments say so; otherwise they are those of the image.
-async fn ready(served: Option<(Authority, Authority)>, database: Database) -> ! {
-    let (server, identity_provider) = served.unwrap_or_else(|| {
-        let port = config::port_from_environment().unwrap_or_else(|message| refuse(&message));
-        let server = address_and_port(&format!("127.0.0.1:{port}"));
-        (
-            server.unwrap_or_else(|message| refuse(&message)),
-            Authority::from_static(BUNDLED_IDENTITY_PROVIDER),
-        )
-    });
-    let data = config::data_dir_from_environment();
-    let check = Check::new(database, identity_provider, data);
-    let (line, all) = ready::command(&server, &check).await;
-    // The exit code still tells when nothing reads the line.
-    let _ = std::io::stdout().write_all(line.as_bytes());
-    process::exit(if all { 0 } else { 1 });
-}
-
 async fn serve(
     listen: &str,
     identity_provider: Authority,
@@ -199,35 +151,18 @@ async fn serve(
     default_language: Option<&str>,
     bundled_identity: Option<PathBuf>,
 ) -> anyhow::Result<()> {
-    let data = config::data_dir_from_environment();
-    let check = Arc::new(Check::new(
-        database.clone(),
-        identity_provider.clone(),
-        data,
-    ));
     if let Some(folder) = bundled_identity {
         // Before the web server: the identity provider waits for the mail drop.
         tokio::spawn(mail_drop::run(folder.clone()));
         tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
     }
-    let sign_in = sign_in::SignIn::new(
-        database.clone(),
-        identity_provider.clone(),
-        config::public_url_from_environment().map(|url| format!("https://{}", url.authority())),
-        config::data_dir_from_environment().map(|data| data.join("identity")),
-    );
-    let identity_provider = proxy::IdentityProvider::new(identity_provider);
-    let app = Router::new()
-        .route("/auth/v1", any(proxy::forward))
-        .route("/auth/v1/", any(proxy::forward))
-        .route("/auth/v1/{*path}", any(proxy::forward))
-        .with_state(identity_provider)
-        .merge(
-            Router::new()
-                .route("/ready", get(ready::answer))
-                .with_state(check),
-        )
-        .merge(sign_in::router(sign_in))
+    let server = Server {
+        database: database.clone(),
+        identity_provider,
+    };
+    let app = areas::ALL
+        .iter()
+        .fold(Router::new(), |app, area| app.merge((area.routes)(&server)))
         .merge(web::router(default_language))
         .layer(middleware::from_fn(logging::requests));
     let listener = TcpListener::bind(listen)

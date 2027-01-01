@@ -1,9 +1,13 @@
 # Languages
 
-Every visible text of the web client is in two language files, with the same keys:
+Every visible text of the web client is in language files, in pairs with the same keys:
 
-- `crates/client/locales/en.json`: English
-- `crates/client/locales/nl.json`: Dutch
+- `en.json`: English
+- `nl.json`: Dutch
+
+A pair in `crates/client/locales/` holds the shared texts. Each [area](areas.md) has a pair of its
+own in a folder there, such as `crates/client/locales/sign_in/`. A key is in one folder only. A
+text of `crates/client/index.html` is a shared one.
 
 A text is a whole sentence, never glued together from parts, with a `{name}` placeholder where a
 name or a number goes. A placeholder is the same in both languages. Text that people type is shown
@@ -34,13 +38,14 @@ DUSK_DEFAULT_LANGUAGE=nl target/release/dusk --listen 127.0.0.1:8080 --identity-
 
 ## A missing text
 
-A key that one file lacks fails the tests. It does not fail the build: a key that the Dutch file
+A key that one file of a pair lacks fails the tests, and so does a key that two folders use. It does not fail the build: a key that the Dutch file
 lacks shows the English text, and an error line names the key, in the browser console or, for a
 text of `index.html`, in the server's log.
 
 ## Checks
 
-The two files hold the same keys, and each key the same placeholders in both:
+The two files of each pair hold the same keys, no key is in two folders, and each key has the same
+placeholders in both languages:
 
 ```sh
 cargo test --package dusk language_files
@@ -62,7 +67,7 @@ attribute, such as `title`, no string: write `{t("…")}` or `t("…")` there.
 
 ## Build as the image does
 
-The [`Dockerfile`](../Dockerfile) builds the server, with the client and both files in it, with
+The [`Dockerfile`](../Dockerfile) builds the server, with the client and the language files in it, with
 this command. It runs without Docker, with what [the build](build.md) needs:
 
 ```sh
