@@ -5,7 +5,6 @@
 pub mod badge;
 #[cfg(any(feature = "gallery", test))]
 pub mod banner;
-#[cfg(any(feature = "gallery", test))]
 pub mod button;
 #[cfg(any(feature = "gallery", test))]
 pub mod card;
