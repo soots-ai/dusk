@@ -8,6 +8,9 @@ publish.workspace = true
 [features]
 # Builds the web client with its component gallery at /gallery. See docs/components.md.
 gallery = []
+# Adds an action that asks for a recent sign in, and its page in the web client. For tests, never
+# for a release. See docs/sign-in.md.
+test-action = []
 
 [dependencies]
 anyhow.workspace = true

@@ -69,7 +69,7 @@ struct Reply {
 }
 
 /// Where a refusal sends the browser. Only a clear "no" does.
-fn destination(status: u16, reason: &str) -> Option<&'static str> {
+pub fn destination(status: u16, reason: &str) -> Option<&'static str> {
     if status != 401 && status != 403 {
         return None;
     }
@@ -83,7 +83,7 @@ fn destination(status: u16, reason: &str) -> Option<&'static str> {
 }
 
 /// How long the client waits for an answer: longer than the server takes to give up.
-const LIMIT_MS: u32 = 15_000;
+pub const LIMIT_MS: u32 = 15_000;
 
 /// What the question about the session led to.
 enum Answer {

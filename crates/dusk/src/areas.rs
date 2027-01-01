@@ -1,17 +1,19 @@
 //! The areas of the server, each in its own file in `areas/`. See docs/areas.md.
 
-use std::{future::Future, pin::Pin};
+use std::{future::Future, pin::Pin, sync::Arc};
 
 use axum::{http::uri::Authority, Router};
 use clap::{ArgMatches, Subcommand};
 
-use crate::ready::Database;
+use crate::{ready::Database, sign_in::SignIn};
 
 /// What the routes of an area need from the command line.
 pub struct Server {
     pub database: Database,
     /// Where the identity provider listens for HTTP.
     pub identity_provider: Authority,
+    /// Who is signed in: an endpoint for a person asks this.
+    pub sign_in: Arc<SignIn>,
 }
 
 /// What the command line says about the deployment, for a command of an area.
@@ -81,4 +83,6 @@ areas! {
     readiness,
     sign_in,
     invitations,
+    test_action,
+    catalog,
 }

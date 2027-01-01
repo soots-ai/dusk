@@ -19,6 +19,8 @@ pub struct Settings {
     pub data_dir: PathBuf,
     pub log_level: LevelFilter,
     pub default_language: &'static str,
+    /// In minutes: how old a sign in may be to count as recent.
+    pub recent_sign_in_minutes: u16,
 }
 
 /// The public web address: https, a host name, and no path.
@@ -88,12 +90,15 @@ impl Settings {
 
         let log_level = log_level(variable("DUSK_LOG_LEVEL"))?;
 
+        let recent_sign_in_minutes = recent_sign_in(variable("DUSK_RECENT_SIGN_IN_MINUTES"))?;
+
         Ok(Self {
             public_url,
             port,
             data_dir: data_dir.into(),
             log_level,
             default_language,
+            recent_sign_in_minutes,
         })
     }
 }
@@ -107,6 +112,12 @@ pub fn public_url_from_environment() -> Option<PublicUrl> {
 /// A setting that a server with arguments reads too.
 pub fn log_level_from_environment() -> Result<LevelFilter, String> {
     log_level(environment("DUSK_LOG_LEVEL"))
+}
+
+/// A setting that a server with arguments reads too: in minutes, how old a sign in may be to
+/// count as recent.
+pub fn recent_sign_in_from_environment() -> Result<u16, String> {
+    recent_sign_in(environment("DUSK_RECENT_SIGN_IN_MINUTES"))
 }
 
 /// The one setting that `dusk ready` reads without arguments.
@@ -166,6 +177,18 @@ fn log_level(value: Option<OsString>) -> Result<LevelFilter, String> {
         Some(Some("trace")) => Ok(LevelFilter::TRACE),
         _ => Err("DUSK_LOG_LEVEL must be error, warn, info, debug or trace".into()),
     }
+}
+
+/// 15 minutes when nothing is set. At most the 12 hours that a session lasts.
+fn recent_sign_in(value: Option<OsString>) -> Result<u16, String> {
+    const MOST: u16 = 12 * 60;
+    let minutes = match value.filter(|value| !value.is_empty()) {
+        None => Some(15),
+        Some(value) => value.to_str().and_then(|value| value.parse().ok()),
+    };
+    minutes
+        .filter(|minutes| (1..=MOST).contains(minutes))
+        .ok_or_else(|| "DUSK_RECENT_SIGN_IN_MINUTES must be a number from 1 to 720".into())
 }
 
 fn port(name: &str, value: &str) -> Result<u16, String> {

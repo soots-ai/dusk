@@ -5,6 +5,7 @@ mod areas;
 // Nothing the server serves asks for a decision yet.
 #[allow(dead_code)]
 mod authorization;
+mod catalog;
 mod config;
 mod identity_setup;
 mod invite;
@@ -17,6 +18,8 @@ mod proxy;
 #[cfg(test)]
 mod raw_colour;
 mod ready;
+#[cfg(feature = "test-action")]
+mod recent_sign_in;
 // Nothing the server serves links or lists a record yet.
 #[allow(dead_code)]
 mod registry;
@@ -38,6 +41,7 @@ use std::{
     os::unix::{fs::DirBuilderExt, process::CommandExt},
     path::{self, PathBuf},
     process,
+    sync::Arc,
 };
 
 use anyhow::Context;
@@ -47,6 +51,7 @@ use clap::{CommandFactory, FromArgMatches, Parser};
 use config::Settings;
 use hyper::http::uri::Authority;
 use ready::Database;
+use sign_in::SignIn;
 use tokio::net::TcpListener;
 
 /// Runs PostgreSQL, the identity provider and the server, and stops them together.
@@ -126,6 +131,10 @@ async fn main() {
         Ok(language) => language,
         Err(message) => refuse(&message),
     };
+    // A value that is not allowed stops the start, also when no endpoint asks for it.
+    if let Err(message) = config::recent_sign_in_from_environment() {
+        refuse(&message);
+    }
     let served = serve(
         listen.as_str(),
         identity_provider,
@@ -157,9 +166,16 @@ async fn serve(
         tokio::spawn(mail_drop::run(folder.clone()));
         tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
     }
+    let sign_in = SignIn::new(
+        database.clone(),
+        identity_provider.clone(),
+        config::public_url_from_environment().map(|url| format!("https://{}", url.authority())),
+        config::data_dir_from_environment().map(|data| data.join("identity")),
+    );
     let server = Server {
         database: database.clone(),
         identity_provider,
+        sign_in: Arc::new(sign_in),
     };
     let app = areas::ALL
         .iter()
@@ -199,6 +215,7 @@ fn start() -> String {
         .arg(settings.log_level.to_string())
         .arg(settings.default_language)
         .arg(format!("https://{}", settings.public_url.authority()))
+        .arg(settings.recent_sign_in_minutes.to_string())
         .env_clear()
         .envs(
             std::env::vars_os()
