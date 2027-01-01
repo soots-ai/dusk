@@ -22,7 +22,8 @@ not record.
 
 ## Try a refusal
 
-No real action asks for a capability yet. A **test build** has some that do nothing. It is built
+Opening a [section of the settings](sign-in.md#what-a-person-sees) asks for a capability. To try
+more, a **test build** has routes that do nothing. It is built
 with the Cargo feature `test-routes`, which is off by default; never release a build that has it.
 With what [the build](build.md) needs:
 

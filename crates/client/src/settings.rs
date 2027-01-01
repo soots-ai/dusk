@@ -1,0 +1,227 @@
+//! The settings pages: a menu of sections beside the section on screen. The menu holds only what
+//! the person may open.
+
+use leptos::prelude::*;
+use leptos_router::{
+    any_nested_route::AnyNestedRoute, hooks::use_navigate, path, NavigateOptions, StaticSegment,
+};
+
+use crate::{
+    account::Account,
+    areas::route,
+    capability::{Capabilities, Capability},
+    components::{card::Card, nav_link::NavLink},
+    i18n::t,
+    icons::Icon,
+    Page,
+};
+
+/// One section of the settings.
+struct Section {
+    href: &'static str,
+    /// The key of its name.
+    label: &'static str,
+    icon: Icon,
+    /// What opening it takes. The server asks for the same.
+    capability: Option<Capability>,
+}
+
+/// The sections under one name in the menu.
+struct Group {
+    /// The key of the name.
+    label: &'static str,
+    sections: &'static [Section],
+}
+
+const ACCOUNT: Section = Section {
+    href: "/settings/account",
+    label: "settings.account.title",
+    icon: Icon::User,
+    capability: None,
+};
+
+/// The section that `/settings` opens for a person who may.
+const PEOPLE: Section = Section {
+    href: "/settings/people",
+    label: "settings.people.title",
+    icon: Icon::Users,
+    capability: Some(Capability::InvitePerson),
+};
+
+const GROUPS: &[Group] = &[
+    Group {
+        label: "settings.group.personal",
+        sections: &[
+            ACCOUNT,
+            Section {
+                href: "/settings/appearance",
+                label: "settings.appearance.title",
+                icon: Icon::Palette,
+                capability: None,
+            },
+            Section {
+                href: "/settings/language",
+                label: "settings.language.title",
+                icon: Icon::Languages,
+                capability: None,
+            },
+        ],
+    },
+    Group {
+        label: "settings.group.workspace",
+        sections: &[
+            Section {
+                href: "/settings/organization",
+                label: "settings.organization.title",
+                icon: Icon::Building,
+                capability: Some(Capability::InvitePerson),
+            },
+            PEOPLE,
+            Section {
+                href: "/settings/invites",
+                label: "settings.invites.title",
+                icon: Icon::Mail,
+                capability: Some(Capability::InvitePerson),
+            },
+            Section {
+                href: "/settings/procedures",
+                label: "settings.procedures.title",
+                icon: Icon::Package,
+                capability: Some(Capability::ManagePacks),
+            },
+        ],
+    },
+    Group {
+        label: "settings.group.security",
+        sections: &[
+            Section {
+                href: "/settings/security",
+                label: "settings.security.title",
+                icon: Icon::Shield,
+                capability: Some(Capability::ReadSecurityEvents),
+            },
+            Section {
+                href: "/settings/events",
+                label: "settings.events.title",
+                icon: Icon::ScrollText,
+                capability: Some(Capability::ReadSecurityEvents),
+            },
+        ],
+    },
+    Group {
+        label: "settings.group.reference",
+        sections: &[
+            Section {
+                href: "/settings/glossary",
+                label: "settings.glossary.title",
+                icon: Icon::BookOpen,
+                capability: None,
+            },
+            Section {
+                href: "/settings/about",
+                label: "settings.about.title",
+                icon: Icon::Info,
+                capability: None,
+            },
+        ],
+    },
+];
+
+/// `/settings` and the address of each section.
+pub fn pages() -> Vec<AnyNestedRoute> {
+    let start = route(path!("/settings"), || view! { <Settings/> });
+    let sections = GROUPS
+        .iter()
+        .flat_map(|group| group.sections)
+        .filter_map(|section| {
+            // Every address is `/settings/` and the name of the section.
+            let (settings, name) = section.href.trim_start_matches('/').split_once('/')?;
+            Some(route(
+                (StaticSegment(settings), StaticSegment(name)),
+                move || view! { <Settings requested=section/> },
+            ))
+        });
+    std::iter::once(start).chain(sections).collect()
+}
+
+/// The section to show at the address of `requested`, or at `/settings` without one. A section
+/// that the person may not open gives the account. `None`: the server has not said yet.
+fn opened(requested: Option<&Section>, person: Capabilities) -> Option<&'static str> {
+    let wanted = requested.unwrap_or(&PEOPLE);
+    let allowed = person.allows(wanted.capability)?;
+    Some(if allowed { wanted.href } else { ACCOUNT.href })
+}
+
+#[component]
+fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoView {
+    let person: Capabilities = expect_context();
+    let open = Memo::new(move |_| opened(requested, person));
+
+    // The address of a section that is not the person's becomes that of what shows instead.
+    let navigate = use_navigate();
+    Effect::new(move |_| {
+        let Some((requested, open)) = requested.zip(open.get()) else {
+            return;
+        };
+        if requested.href != open {
+            let options = NavigateOptions {
+                replace: true,
+                ..Default::default()
+            };
+            navigate(open, options);
+        }
+    });
+
+    let link = move |section: &'static Section| {
+        let current = Signal::derive(move || open.get() == Some(section.href));
+        view! {
+            <NavLink
+                href=section.href
+                label=t(section.label)
+                icon=section.icon
+                current=current
+                capability=section.capability
+            />
+        }
+    };
+    let group = move |group: &'static Group| {
+        // The name of a group shows only above a section.
+        let shown = Memo::new(move |_| {
+            group
+                .sections
+                .iter()
+                .any(|section| person.allows(section.capability) == Some(true))
+        });
+        move || {
+            shown.get().then(|| {
+                view! {
+                    <div class="sg">
+                        <h2>{t(group.label)}</h2>
+                        {group.sections.iter().map(link).collect_view()}
+                    </div>
+                }
+            })
+        }
+    };
+    let body = move || {
+        let open = open.get()?;
+        let mut sections = GROUPS.iter().flat_map(|group| group.sections);
+        let section = sections.find(|section| section.href == open)?;
+        Some(if section.href == ACCOUNT.href {
+            view! { <Account/> }.into_any()
+        } else {
+            // Nothing is in the other sections yet.
+            view! { <Card title=t(section.label)>""</Card> }.into_any()
+        })
+    };
+
+    view! {
+        <Page title=t("nav.settings")/>
+        <div class="setlay">
+            <nav class="setnav" aria-label=t("nav.settings")>
+                {GROUPS.iter().map(group).collect_view()}
+            </nav>
+            <div class="setbody">{body}</div>
+        </div>
+    }
+}

@@ -3,6 +3,7 @@
 
 mod account;
 mod areas;
+mod capability;
 mod components;
 #[cfg(feature = "gallery")]
 mod gallery;
@@ -11,6 +12,7 @@ mod icons;
 mod page_area;
 #[cfg(feature = "test-action")]
 mod recent_sign_in;
+mod settings;
 mod sign_in;
 mod theme;
 
@@ -55,7 +57,9 @@ fn App() -> impl IntoView {
     {
         Some(screen) => screen,
         None => {
-            provide_context(sign_in::require_session());
+            let session = sign_in::require_session();
+            provide_context(session.capabilities());
+            provide_context(session);
             view! { <Workspace/> }.into_any()
         }
     }

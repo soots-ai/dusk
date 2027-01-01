@@ -22,8 +22,17 @@ pub enum Icon {
     FileText,
     Settings,
     LogOut,
-    #[cfg(any(feature = "gallery", test))]
+    User,
+    Palette,
+    Languages,
+    Building,
+    Users,
+    Mail,
+    Shield,
+    ScrollText,
+    BookOpen,
     Package,
+    Info,
     #[cfg(any(feature = "gallery", test))]
     Check,
     #[cfg(any(feature = "gallery", test))]
@@ -32,8 +41,6 @@ pub enum Icon {
     ArrowLeft,
     #[cfg(any(feature = "gallery", test))]
     CircleQuestionMark,
-    #[cfg(any(feature = "gallery", test))]
-    Info,
     #[cfg(feature = "gallery")]
     TriangleAlert,
 }
@@ -91,6 +98,55 @@ impl Icon {
                 Path("M21 12H9"),
                 Path("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"),
             ],
+            Self::User => &[
+                Path("M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"),
+                Path("M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"),
+            ],
+            Self::Palette => &[
+                Path("M14 6.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z"),
+                Path("M18 10.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z"),
+                Path("M9 7.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z"),
+                Path("M7 12.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z"),
+                Path("M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"),
+            ],
+            Self::Languages => &[
+                Path("m5 8 6 6"),
+                Path("m4 14 6-6 2-3"),
+                Path("M2 5h12"),
+                Path("M7 2h1"),
+                Path("m22 22-5-10-5 10"),
+                Path("M14 18h6"),
+            ],
+            Self::Building => &[
+                Path("M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"),
+                Path("M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"),
+                Path("M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"),
+                Path("M10 6h4"),
+                Path("M10 10h4"),
+                Path("M10 14h4"),
+                Path("M10 18h4"),
+            ],
+            Self::Users => &[
+                Path("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"),
+                Path("M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"),
+                Path("M22 21v-2a4 4 0 0 0-3-3.87"),
+                Path("M16 3.13a4 4 0 0 1 0 7.75"),
+            ],
+            Self::Mail => &[
+                Path("M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"),
+                Path("m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"),
+            ],
+            Self::Shield => &[Path("M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z")],
+            Self::ScrollText => &[
+                Path("M15 12h-5"),
+                Path("M15 8h-5"),
+                Path("M19 17V5a2 2 0 0 0-2-2H4"),
+                Path("M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"),
+            ],
+            Self::BookOpen => &[
+                Path("M12 7v14"),
+                Path("M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"),
+            ],
             #[cfg(any(feature = "gallery", test))]
             Self::Check => &[Path("M20 6 9 17l-5-5")],
             #[cfg(any(feature = "gallery", test))]
@@ -103,7 +159,6 @@ impl Icon {
                 Path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"),
                 Path("M12 17h.01"),
             ],
-            #[cfg(any(feature = "gallery", test))]
             Self::Info => &[Circle("10"), Path("M12 16v-4"), Path("M12 8h.01")],
             #[cfg(feature = "gallery")]
             Self::TriangleAlert => &[
@@ -122,7 +177,6 @@ impl Icon {
                 Path("M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"),
                 Circle("3"),
             ],
-            #[cfg(any(feature = "gallery", test))]
             Self::Package => &[
                 Path("M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"),
                 Path("M12 22V12"),
