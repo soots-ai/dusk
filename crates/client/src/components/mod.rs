@@ -9,7 +9,6 @@ pub mod card;
 pub mod checkbox;
 pub mod date_field;
 pub mod dialog;
-#[cfg(any(feature = "gallery", test))]
 pub mod empty_state;
 #[cfg(any(feature = "gallery", test))]
 pub mod file_field;
@@ -30,7 +29,6 @@ pub mod table;
 pub mod tabs;
 pub mod text_area;
 pub mod text_field;
-#[cfg(any(feature = "gallery", test))]
 pub mod toast;
 
 /// An id of its own for a form control, which its label and message point to.

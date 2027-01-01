@@ -8,7 +8,7 @@ use leptos_router::{
 
 use crate::{
     account::Account,
-    areas::route,
+    areas::{route, SecurityEvents},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
     i18n::t,
@@ -46,6 +46,14 @@ const PEOPLE: Section = Section {
     label: "settings.people.title",
     icon: Icon::Users,
     capability: Some(Capability::InvitePerson),
+};
+
+/// The one section that also shows at its address to a person who may not open it: it says so.
+const EVENTS: Section = Section {
+    href: "/settings/events",
+    label: "settings.events.title",
+    icon: Icon::ScrollText,
+    capability: Some(Capability::ReadSecurityEvents),
 };
 
 const GROUPS: &[Group] = &[
@@ -100,12 +108,7 @@ const GROUPS: &[Group] = &[
                 icon: Icon::Shield,
                 capability: Some(Capability::ReadSecurityEvents),
             },
-            Section {
-                href: "/settings/events",
-                label: "settings.events.title",
-                icon: Icon::ScrollText,
-                capability: Some(Capability::ReadSecurityEvents),
-            },
+            EVENTS,
         ],
     },
     Group {
@@ -145,11 +148,13 @@ pub fn pages() -> Vec<AnyNestedRoute> {
 }
 
 /// The section to show at the address of `requested`, or at `/settings` without one. A section
-/// that the person may not open gives the account. `None`: the server has not said yet.
+/// that the person may not open gives the account, except for [`EVENTS`]. `None`: the server has
+/// not said yet.
 fn opened(requested: Option<&Section>, person: Capabilities) -> Option<&'static str> {
     let wanted = requested.unwrap_or(&PEOPLE);
     let allowed = person.allows(wanted.capability)?;
-    Some(if allowed { wanted.href } else { ACCOUNT.href })
+    let shows = allowed || wanted.href == EVENTS.href;
+    Some(if shows { wanted.href } else { ACCOUNT.href })
 }
 
 #[component]
@@ -209,6 +214,8 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
         let section = sections.find(|section| section.href == open)?;
         Some(if section.href == ACCOUNT.href {
             view! { <Account/> }.into_any()
+        } else if section.href == EVENTS.href {
+            view! { <SecurityEvents/> }.into_any()
         } else {
             // Nothing is in the other sections yet.
             view! { <Card title=t(section.label)>""</Card> }.into_any()

@@ -33,9 +33,10 @@ pub fn Button(
     /// Submits the form it stands in, which then does what was asked.
     #[prop(optional)]
     submit: bool,
-    /// A picture before the text, hidden from assistive software.
-    #[prop(optional)]
-    icon: Option<Icon>,
+    /// A picture before the text, hidden from assistive software. It can change while the
+    /// button stays.
+    #[prop(into, optional)]
+    icon: MaybeProp<Icon>,
     /// Only the picture is shown. The label is then the accessible name.
     #[prop(optional)]
     icon_only: bool,
@@ -70,7 +71,7 @@ pub fn Button(
                     aria-busy=move || loading.get().then_some("true")
                     on:click=move |_| press(loading, disabled, on_press)
                 >
-                    {icon.map(|icon| icon.draw("button-icon"))}
+                    {move || icon.get().map(|icon| icon.draw("button-icon"))}
                     {(!icon_only).then_some(move || label.get())}
                 </button>
             }
@@ -233,6 +234,25 @@ mod tests {
                 assert_eq!(marked(&tag, "data-quiet"), quiet, "{tag}");
             }
         }
+    }
+
+    #[test]
+    fn button_draws_the_icon_that_the_caller_holds_before_its_text() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let icon = RwSignal::new(None);
+            let render = || {
+                let icon = Signal::derive(move || icon.get());
+                view! { <Button label="Save" icon=icon on_press=|()| {}/> }.to_html()
+            };
+            assert!(!render().contains("<svg"));
+            icon.set(Some(Icon::LogOut));
+            let (_, inside) = render()
+                .split_once("<svg")
+                .map(|(before, after)| (before.to_string(), after.to_string()))
+                .expect("an icon");
+            assert!(inside.contains("Save"), "{inside}");
+        });
     }
 
     #[test]
