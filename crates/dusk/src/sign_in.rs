@@ -37,7 +37,7 @@ use openidconnect::{
     AdditionalClaims, AuthorizationCode, ClientId, ClientSecret, CsrfToken, EndpointMaybeSet,
     EndpointNotSet, EndpointSet, HttpRequest, HttpResponse, IdToken, IdTokenClaims,
     IdTokenVerifier, IssuerUrl, Nonce, NonceVerifier, OAuth2TokenResponse, PkceCodeChallenge,
-    PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
+    PkceCodeVerifier, RedirectUrl, RequestTokenError, Scope, TokenResponse,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -115,6 +115,16 @@ struct TokenAnswer {
     refresh_token: Option<String>,
     /// In seconds.
     expires_in: Option<u64>,
+}
+
+/// What the identity provider answers a renewal with.
+enum Refreshed {
+    /// New tokens, whose ID token says that the person used MFA.
+    Tokens(Renewed),
+    /// It refuses the refresh token, or gives tokens for another account.
+    Refused,
+    /// No ID token, or one that does not say that the person used MFA.
+    NoMfa,
 }
 
 /// A renewal with one refresh token, while a request to the identity provider for it is under
@@ -376,13 +386,20 @@ impl SignIn {
                 self.answered(&key);
                 Ok(())
             }
-            Ok(Some(Some(renewed))) => {
+            Ok(Some(Refreshed::Tokens(renewed))) => {
                 // Stored first: until then a refusal of the same token must not end it.
                 let stored = self.store(&session, &renewed).await;
                 self.answered(&key);
                 stored
             }
-            Ok(Some(None)) => match self.answered(&key) {
+            Ok(Some(Refreshed::NoMfa)) => {
+                tracing::info!("a session ends: its renewal names no MFA");
+                // Ended first, as new tokens are stored first.
+                let ended = self.end_session(&session, End::MfaMissing).await;
+                self.answered(&key);
+                ended
+            }
+            Ok(Some(Refreshed::Refused)) => match self.answered(&key) {
                 0 => self.refused(&session, &token).await,
                 // Another request for the same token can be the one that used it up.
                 _ => Err(Unavailable(
@@ -448,16 +465,20 @@ impl SignIn {
     }
 
     async fn cannot_renew(&self, session: &[u8]) -> Result<(), Unavailable> {
-        let (_turn, mut connection) = self.connect().await?;
         tracing::info!("a session ends: it cannot be renewed");
-        session::end(&mut connection, session, End::RefreshRefused).await?;
+        self.end_session(session, End::RefreshRefused).await
+    }
+
+    async fn end_session(&self, session: &[u8], why: End) -> Result<(), Unavailable> {
+        let (_turn, mut connection) = self.connect().await?;
+        session::end(&mut connection, session, why).await?;
         let _ = connection.close().await;
         Ok(())
     }
 
-    /// New tokens for `token`. `None`: the identity provider refuses it. The request is made here
-    /// because the sign in library does not tell the status of an answer.
-    async fn refresh(&self, token: &str, subject: &str) -> Result<Option<Renewed>, Unavailable> {
+    /// New tokens for `token`, or why there are none. The request is made here because the sign
+    /// in library does not tell the status of an answer.
+    async fn refresh(&self, token: &str, subject: &str) -> Result<Refreshed, Unavailable> {
         const NOT_RENEWED: Unavailable =
             Unavailable("the identity provider did not renew a session");
         let client = timeout(RENEWAL_LIMIT, self.oidc()).await;
@@ -480,28 +501,35 @@ impl SignIn {
         match answer.status() {
             StatusCode::OK => {}
             // A clear "no" to this token (RFC 6749, 5.2).
-            StatusCode::BAD_REQUEST => return Ok(None),
+            StatusCode::BAD_REQUEST => return Ok(Refreshed::Refused),
             // Anything else, such as a server error, "too many requests" or a secret of the
             // client that it does not take, can be put right.
             _ => return Err(NOT_RENEWED),
         }
         // The error is left out of the log: it can quote the answer.
         let answer: TokenAnswer = serde_json::from_slice(answer.body()).map_err(|_| NOT_RENEWED)?;
-        if let Some(id_token) = &answer.id_token {
-            let verifier = client
-                .id_token_verifier()
-                .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
-            // A renewal has no nonce of its own.
-            let claims = claims(id_token, &verifier, |_: Option<&Nonce>| Ok(()))?;
-            if claims.subject().as_str() != subject {
-                return Ok(None);
-            }
+        let Some(id_token) = answer.id_token else {
+            return Ok(Refreshed::NoMfa);
+        };
+        if unreadable(&id_token) {
+            return Ok(Refreshed::NoMfa);
+        }
+        let verifier = client
+            .id_token_verifier()
+            .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
+        // A renewal has no nonce of its own.
+        let claims = claims(&id_token, &verifier, |_: Option<&Nonce>| Ok(()))?;
+        if claims.subject().as_str() != subject {
+            return Ok(Refreshed::Refused);
+        }
+        if !with_mfa(&claims) {
+            return Ok(Refreshed::NoMfa);
         }
         // The access token's time runs from when it was made, which a late answer is long after.
         let renew_after = renew_after(answer.expires_in.map(Duration::from_secs));
-        Ok(Some(Renewed {
+        Ok(Refreshed::Tokens(Renewed {
             access_token: answer.access_token,
-            id_token: answer.id_token,
+            id_token: Some(id_token),
             refresh_token: answer.refresh_token,
             renew_after: renew_after.saturating_sub(sent.elapsed()),
         }))
@@ -624,9 +652,19 @@ impl SignIn {
             .set_pkce_verifier(PkceCodeVerifier::new(attempt.verifier.clone()))
             .request_async(&http)
             .await;
-        // The error is left out of the log: it can quote the answer.
-        let answer =
-            exchange.map_err(|_| Unavailable("the identity provider gave no tokens for a code"))?;
+        let answer = match exchange {
+            Ok(answer) => answer,
+            // The library reads the ID token with the answer, so an unreadable one fails here.
+            Err(RequestTokenError::Parse(_, answer)) if has_unreadable_id_token(&answer) => {
+                return Ok(Err(refused_without_mfa()));
+            }
+            // The error is left out of the log: it can quote the answer.
+            Err(_) => {
+                return Err(Unavailable(
+                    "the identity provider gave no tokens for a code",
+                ))
+            }
+        };
         let id_token = answer
             .id_token()
             .ok_or(Unavailable("the identity provider gave no identity token"))?
@@ -635,6 +673,10 @@ impl SignIn {
             .id_token_verifier()
             .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
         let claims = claims(&id_token, &verifier, &Nonce::new(attempt.nonce.clone()))?;
+        // Before anything is recorded, a joining person included.
+        if !with_mfa(&claims) {
+            return Ok(Err(refused_without_mfa()));
+        }
         let methods = claims.auth_method_refs().into_iter().flatten();
         let methods: Vec<String> = methods.map(|method| method.to_string()).collect();
         let subject = claims.subject().as_str();
@@ -724,6 +766,30 @@ fn claims(
     const REFUSED: Unavailable = Unavailable("the identity token was not accepted");
     let id_token: SessionIdToken = id_token.parse().map_err(|_| REFUSED)?;
     id_token.into_claims(verifier, nonce).map_err(|_| REFUSED)
+}
+
+/// Whether the claims say that the person used MFA. A missing claim does not say so.
+fn with_mfa(claims: &SessionClaims) -> bool {
+    let mut methods = claims.auth_method_refs().into_iter().flatten();
+    methods.any(|method| method.as_str() == "mfa")
+}
+
+/// Whether `id_token` cannot be read, such as one whose `amr` is not a list of texts. It then
+/// says nothing of MFA.
+fn unreadable(id_token: &str) -> bool {
+    id_token.parse::<SessionIdToken>().is_err()
+}
+
+/// Whether the answer of the token endpoint holds an ID token that cannot be read.
+fn has_unreadable_id_token(answer: &[u8]) -> bool {
+    let answer = serde_json::from_slice::<TokenAnswer>(answer).ok();
+    let id_token = answer.and_then(|answer| answer.id_token);
+    id_token.is_some_and(|id_token| unreadable(&id_token))
+}
+
+fn refused_without_mfa() -> Refusal {
+    tracing::info!("sign in: refused, the identity provider names no MFA");
+    Refusal::Revoked
 }
 
 /// How long until a session is due, whose access token expires `lifetime` from now: before it

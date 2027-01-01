@@ -55,3 +55,67 @@ The first administrator opens the invitation link, makes a passkey and is signed
 
 - Open the link of step 2 again, also in a private window: it is refused (`This link has expired
   already`).
+
+## MFA with a real passkey
+
+Every session of Dusk needs [MFA](sign-in.md#mfa). A person checks here that a sign in with a
+passkey opens one.
+
+### What you need
+
+- A deployment as in [Join with a passkey](#join-with-a-passkey), and the same kind of device.
+- An account with a passkey on that deployment. If you have none yet, do those steps first.
+
+### Steps
+
+1. **Do:** wait until the deployment is ready:
+
+   ```sh
+   docker exec dusk dusk ready
+   ```
+
+   **See:** it prints `ready`.
+
+2. **Do:** open your `DUSK_PUBLIC_URL` in a private window and press **Continue to sign in**.
+
+   **See:** the sign in page of the identity provider. Dusk shows nothing of the workspace.
+
+3. **Do:** type your email address, press **Login** and confirm with the passkey on your device.
+
+   **See:** your device asks for your fingerprint, face or PIN, and then the browser shows
+   **Overview** of Dusk, signed in.
+
+4. **Do:** look at how the newest session was opened (without a container,
+   [sign in with psql](migrations.md#sign-in-with-psql)):
+
+   ```sh
+   docker exec dusk psql -c "SELECT auth_methods, end_reason FROM session ORDER BY issued_at DESC LIMIT 1"
+   ```
+
+   **See:** `auth_methods` is `{mfa}` and `end_reason` is empty.
+
+5. **Do:** make the session due for renewal, reload the page in the browser and run the command of
+   step 4 again:
+
+   ```sh
+   docker exec dusk psql -c "UPDATE session SET renew_at = now() WHERE ended_at IS NULL"
+   ```
+
+   **See:** you are still signed in and `end_reason` is still empty.
+
+### The refusal
+
+A person cannot check that a session without the passkey step is refused. Nobody can open the admin
+console of the identity provider: its first start removes its only administrator,
+`admin@localhost`, and no account that Dusk makes is an administrator there. The identity provider
+also gives a session without MFA no code for Dusk.
+
+The automated test `a_factor_enrolled_in_a_second_session_gives_the_first_no_mfa` in
+`crates/dusk/tests/regress_mfa.rs` covers the refusal. It signs one person in with a password, which
+only the test can set, enrols a passkey in a second session, and sees that the first session gets no
+MFA and that Dusk refuses it. It needs Rauthy, PostgreSQL 17 and `chrome-headless-shell` on the
+machine:
+
+```sh
+cargo test -p dusk --test regress_mfa
+```
