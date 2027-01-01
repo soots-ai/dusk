@@ -9,9 +9,11 @@ before. So a change or a removal shows when the hashes are computed again.
 |---|---|---|---|
 | `invitation.sent` | `dusk invite` makes an invitation or renews it with a new link | none: nobody is signed in on the host's console | `{"account":"<the account at the identity provider>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
+| the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 The event is written in the same transaction as what it records. When it cannot be written, the
-invitation or the session is not made either.
+invitation or the session is not made either. A refusal is different: when its event cannot be
+written, the action stays refused and the log gets an error line.
 
 A payload holds no secret, link, token, key or email address. Rows cannot be erased.
 
