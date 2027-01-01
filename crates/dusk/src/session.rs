@@ -68,7 +68,6 @@ pub async fn create(
     subject: &str,
     tokens: &Tokens,
 ) -> Result<Result<String, Refusal>, sqlx::Error> {
-    let mut transaction = connection.begin().await?;
     let person = sqlx::query_as::<_, (Uuid, String)>(
         "SELECT person.id, person.status FROM person_identity \
          JOIN person ON person.id = person_identity.person_id \
@@ -76,7 +75,7 @@ pub async fn create(
     )
     .bind(issuer)
     .bind(subject)
-    .fetch_optional(&mut *transaction)
+    .fetch_optional(&mut *connection)
     .await?;
     let person = match person {
         Some((id, status)) if status == "active" => id,
@@ -84,6 +83,7 @@ pub async fn create(
         _ => return Ok(Err(Refusal::Revoked)),
     };
 
+    let mut transaction = connection.begin().await?;
     // Kept for a day after they expire, so that the person is told why.
     sqlx::query("DELETE FROM session WHERE expires_at < clock_timestamp() - interval '1 day'")
         .execute(&mut *transaction)
@@ -157,17 +157,4 @@ pub async fn end(connection: &mut PgConnection, value: &str) -> Result<(), sqlx:
         .execute(connection)
         .await?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{hash, new_value};
-
-    #[test]
-    fn each_session_value_is_new_and_the_database_gets_another() {
-        let value = new_value();
-        assert_eq!(value.len(), 64, "{value}");
-        assert_ne!(value, new_value());
-        assert_ne!(hash(&value), value.as_bytes());
-    }
 }

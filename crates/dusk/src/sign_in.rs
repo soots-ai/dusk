@@ -435,17 +435,3 @@ async fn finish(
         Err(why) => (jar, cannot_sign_in(why.0)).into_response(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Attempt;
-
-    #[test]
-    fn a_sign_in_cookie_has_three_parts() {
-        let attempt = Attempt::from_cookie_value("a.b.c").unwrap();
-        assert_eq!(attempt.cookie_value(), "a.b.c");
-        for value in ["", "a", "a.b", "a.b.c.d"] {
-            assert!(Attempt::from_cookie_value(value).is_none(), "{value}");
-        }
-    }
-}

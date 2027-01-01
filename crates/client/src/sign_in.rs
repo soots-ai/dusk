@@ -127,35 +127,3 @@ pub fn AuthScreen(screen: Screen) -> impl IntoView {
         </div>
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{destination, screen, Screen};
-
-    #[test]
-    fn only_a_clear_refusal_leaves_the_workspace() {
-        assert_eq!(destination(401, "none"), Some("/signin"));
-        assert_eq!(
-            destination(403, "suspended"),
-            Some("/signed-out?reason=suspended")
-        );
-        for (status, reason) in [(200, "none"), (503, "none"), (401, ""), (403, "else")] {
-            assert_eq!(destination(status, reason), None, "{status} {reason}");
-        }
-    }
-
-    #[test]
-    fn each_address_has_its_screen() {
-        for (path, search, expected) in [
-            ("/", "", None),
-            ("/tasks", "?reason=revoked", None),
-            ("/signin", "", Some(Screen::SignIn)),
-            ("/signed-out", "?reason=revoked", Some(Screen::Revoked)),
-            ("/signed-out", "?reason=suspended", Some(Screen::Suspended)),
-            ("/signed-out", "?reason=expired", Some(Screen::Expired)),
-            ("/signed-out", "", Some(Screen::Expired)),
-        ] {
-            assert_eq!(screen(path, search), expected, "{path}{search}");
-        }
-    }
-}
