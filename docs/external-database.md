@@ -68,7 +68,8 @@ can change Dusk's data in each database that it can connect to, which is why the
 Dusk sets its role when a connection starts, so let it connect to PostgreSQL itself, not through a
 connection pooler.
 
-At every start Dusk brings the database up to date: see [Migrations](migrations.md).
+At every start Dusk brings the database up to date: see [Migrations](migrations.md). Before you
+start a newer version, read [Upgrade](upgrade.md).
 
 ## TLS
 
@@ -89,9 +90,12 @@ names the setting to fix, without its value, and ends with code 1.
 A server that answers but takes no connection now, for example because it has too many or is still
 starting, is tried for 30 seconds too. The line then gives its SQLSTATE code instead.
 
+After the sign in, a start also stops with code 1 when a [migration](migrations.md) cannot be
+applied, for example for a missing right, or when the database is from a newer version of Dusk. It
+changes nothing in the database: see [When a migration fails](migrations.md#when-a-migration-fails).
+
 A database that stops answering later does not stop Dusk: [`dusk ready`](image.md#ready) names
-`database` until it answers again. A right that is missing for a migration is reported in the log:
-see [When a migration fails](migrations.md#when-a-migration-fails).
+`database` until it answers again.
 
 ## Back up
 

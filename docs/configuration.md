@@ -27,7 +27,8 @@ setup page. An empty value counts as not set.
 | `DUSK_RECENT_SIGN_IN_MINUTES` | no | `15` | In minutes, from 1 to 720: how old a sign in may be for a sensitive action. See [Recent sign in](sign-in.md#recent-sign-in). |
 | `DUSK_INVITE_WAIT_SECONDS` | no | `1800` | How long [`dusk invite`](image.md#invite-the-first-administrator) waits for the person, in seconds, from 1 to 1800. The default is 30 minutes. Only that command reads it. |
 
-The server brings the database up to date at every start: see [Migrations](migrations.md).
+The server brings the database up to date at every start, and ends when it cannot: see
+[Migrations](migrations.md) and [Upgrade](upgrade.md).
 People [sign in](sign-in.md) at the public web address.
 
 No other variable changes a setting: besides these, PostgreSQL, the identity provider and the

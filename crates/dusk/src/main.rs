@@ -207,11 +207,12 @@ async fn serve(
     default_language: Option<&str>,
     bundled_identity: Option<(PathBuf, Option<config::Smtp>)>,
 ) -> anyhow::Result<()> {
-    if let Some((folder, smtp)) = bundled_identity {
+    let identity_folder = bundled_identity.map(|(folder, smtp)| {
         // Before the web server: the identity provider waits for the mail drop.
         tokio::spawn(mail_drop::run(folder.clone(), smtp));
-        tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
-    }
+        folder
+    });
+    let provider = identity_provider.clone();
     let sign_in = SignIn::new(
         database.clone(),
         identity_provider.clone(),
@@ -233,9 +234,21 @@ async fn serve(
         .with_context(|| format!("cannot listen on {listen}"))?;
     tracing::info!("listening on {listen}");
     // The pages are served while the database is not there yet.
-    tokio::spawn(migrations::run(database));
+    tokio::spawn(upgrade(database, identity_folder, provider));
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+/// Brings the database up to date, and ends the server when it cannot be. Only then is the
+/// identity provider set up: a start that is refused changes nothing there either.
+async fn upgrade(database: Database, identity_folder: Option<PathBuf>, provider: Authority) {
+    if let Some(message) = migrations::run(database).await {
+        tracing::error!("{message}");
+        process::exit(1);
+    }
+    if let Some(folder) = identity_folder {
+        identity_setup::run(folder, provider).await;
+    }
 }
 
 /// Checks every setting, and that an external database can be used, before anything is created
