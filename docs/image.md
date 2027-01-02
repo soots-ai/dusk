@@ -51,7 +51,8 @@ last of these until it is turned on again.
 The pages of the identity provider under `/auth/v1/` get Dusk's look through its own theme
 settings:
 
-- All its pages have Dusk's colours, light or dark as the browser asks.
+- All its pages have Dusk's colours, in a light and a dark set. Rauthy takes the browser's setting
+  at the first visit and keeps it in that browser; the button on its pages changes it.
 - The sign in page also shows Dusk's logo, and has Dusk's browser icon.
 - The page that makes a passkey, the account page and the page of a link that no longer works show
   no logo and keep the icon of Rauthy. Rauthy has no setting for them. Layout and texts are
