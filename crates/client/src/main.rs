@@ -7,6 +7,7 @@ mod account;
 mod areas;
 mod capability;
 mod components;
+mod default_language;
 #[cfg(feature = "gallery")]
 mod gallery;
 mod i18n;

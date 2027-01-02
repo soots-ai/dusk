@@ -181,6 +181,29 @@ pre {
   margin-top: var(--space-md);
 }
 
+/* One setting: its name and what it does, and at the right its value or its choices. */
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  padding: var(--space-cell) 0;
+}
+
+.setting-text {
+  flex: 1 1 var(--width-message-text);
+}
+
+.setting-text b {
+  display: block;
+  font-weight: 500;
+}
+
+.setting-text span {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
 /* The invitations, in the settings, and their dialogs. */
 .invitation-sub {
   font-size: var(--font-size-sm);
@@ -215,6 +238,14 @@ pre {
   padding: 0;
   border: 0;
   position: absolute;
+}
+
+/* The few values of a setting side by side: buttons to choose one, or badges to read it. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
 }
 
 /* The list of security events, in the settings. */
@@ -554,6 +585,11 @@ h2 {
 .badge[data-kind="info"] {
   color: var(--color-badge-info-text);
   background: var(--color-badge-info);
+}
+
+.badge[data-accent] {
+  color: var(--color-nav-text-strong);
+  background: var(--color-nav-highlight);
 }
 
 .badge[data-outlined] {

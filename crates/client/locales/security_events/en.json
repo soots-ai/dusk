@@ -52,6 +52,7 @@
   "events.action.invitation.removed": "Invited person removed",
   "events.action.chain.checked": "Chain check",
   "events.action.checkpoint.exported": "Checkpoint exported",
+  "events.action.default_language.changed": "Default language changed",
   "events.action.organization.set_up": "Organization set up",
   "events.action.organization.changed": "Organization changed",
   "events.action.denied": "Action denied",

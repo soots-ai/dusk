@@ -22,19 +22,45 @@ In the client, `t("nav.tasks")` gives the text of a key, and
 
 1. The person's choice, stored on the device: the `localStorage` key `dusk.language`, whose value
    is the language code as plain text, `en` or `nl`. No screen sets it yet.
-2. Else the configured default: the variable `DUSK_DEFAULT_LANGUAGE`, `en` or `nl`, read when the
+2. Else the administrator's choice in Settings, the
+   [organization's default](#the-organizations-default-language).
+3. Else the configured default: the variable `DUSK_DEFAULT_LANGUAGE`, `en` or `nl`, read when the
    server starts. The image [requires it](configuration.md). A server
    [started with arguments](image.md#the-server-without-a-container) may go without.
-3. Else English.
+4. Else English.
 
 A stored choice for a language without a file gives English. Until the client has started, and
-when it cannot start, the page shows its loading message in the configured default, else English.
+when it cannot start, the page shows its loading message in the default, else English. The pages
+before sign in, such as `/signin`, follow the same order.
 
 To run the server with Dutch as its default:
 
 ```sh
 DUSK_DEFAULT_LANGUAGE=nl target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
+
+## The organization's default language
+
+In **Settings**, **Organization**, at `/settings/organization`, a person with `manage_security`
+chooses
+English or Nederlands. Who else may open the section reads which one it is. The choice is kept in
+the database, so it holds after a restart, and each change is a
+[security event](security-events.md#what-is-recorded).
+
+A server that just started serves its pages in the configured default until the database has said
+what was chosen, and for as long as the database does not answer after a start. It is
+[ready](image.md#ready) only once the database has said.
+
+The page asks `POST /api/default-language` with `{"language": "nl"}` or `"en"`. The server takes
+it only from a page of Dusk:
+
+| Status | Meaning |
+|---|---|
+| 204 | saved |
+| 400 | the language is not `en` or `nl` |
+| 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person lacks `manage_security`. The refusal is recorded |
 
 ## A missing text
 

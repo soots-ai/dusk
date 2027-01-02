@@ -1,6 +1,7 @@
 //! The readiness check: whether the server, the database and the identity provider answer.
 //! The database answers once it has the migrations of this program, the identity provider once
-//! its first start is set up.
+//! its first start is set up. The server is ready once it also serves its pages in the default
+//! language that the database holds.
 //! `/ready` and `dusk ready` name only the parts that do not, and nothing else of the deployment.
 
 use std::{
@@ -14,19 +15,26 @@ use std::{
 use axum::{
     body::Body,
     extract::State,
-    http::{header, uri::Authority, StatusCode, Uri},
+    http::{header, uri::Authority, Response, StatusCode, Uri},
     response::IntoResponse,
 };
+use hyper::body::Incoming;
 use hyper_util::{client::legacy::Client, rt::TokioExecutor};
 use sqlx::{postgres::PgConnectOptions, ConnectOptions, Connection, PgConnection};
 use tokio::{sync::Mutex, time::Instant};
 
-use crate::{identity_setup, migrations};
+use crate::{identity_setup, migrations, web};
 
 /// How long the database and the identity provider each have to answer.
 const LIMIT: Duration = Duration::from_secs(3);
+/// How long `/ready` waits for the server to have read what the database holds.
+const READ_LIMIT: Duration = Duration::from_secs(1);
 /// How long the server has: longer than its own check can take.
 const SERVER_LIMIT: Duration = Duration::from_secs(5);
+/// More than the longest report of `/ready`.
+const REPORT_LIMIT: usize = 1024;
+/// The parts the server depends on, in the order a report names them.
+const PARTS: [&str; 2] = ["database", "identity provider"];
 
 /// The socket of the PostgreSQL that image/start.sh runs.
 const BUNDLED_SOCKET_FOLDER: &str = "/var/run/postgresql";
@@ -180,7 +188,15 @@ impl Check {
 
 /// `GET /ready`: 200 when the database and the identity provider answer, 503 otherwise.
 pub async fn answer(State(check): State<Arc<Check>>) -> impl IntoResponse {
-    let not_ready = check.not_ready_shared().await;
+    let mut not_ready = check.not_ready_shared().await;
+    // Until it has, a page can be in another default than the chosen one.
+    if !not_ready.contains(&"database")
+        && tokio::time::timeout(READ_LIMIT, web::choice_read())
+            .await
+            .is_err()
+    {
+        not_ready.insert(0, "database");
+    }
     let status = if not_ready.is_empty() {
         StatusCode::OK
     } else {
@@ -196,15 +212,31 @@ pub async fn answer(State(check): State<Arc<Check>>) -> impl IntoResponse {
 /// `dusk ready`: asks the server, and the other two itself, so that they are known also when the
 /// server is down. Returns the line to print and whether all three answer.
 pub async fn command(server: &Authority, check: &Check) -> (String, bool) {
-    let (server, mut not_ready) =
-        tokio::join!(status(server, "/ready", SERVER_LIMIT), check.not_ready());
-    if !matches!(
-        server,
-        Some(StatusCode::OK | StatusCode::SERVICE_UNAVAILABLE)
-    ) {
-        not_ready.insert(0, "server");
+    let (server, mut not_ready) = tokio::join!(server_answer(server), check.not_ready());
+    match server {
+        Some((StatusCode::OK, _)) => {}
+        // Only the server knows some things, such as whether it has read the default language.
+        Some((StatusCode::SERVICE_UNAVAILABLE, its_report)) => {
+            not_ready = named_by_either(&not_ready, &its_report);
+        }
+        _ => not_ready.insert(0, "server"),
     }
     (report(&not_ready), not_ready.is_empty())
+}
+
+/// The parts that the command or the server's report names, for a server that is not ready.
+fn named_by_either(found: &[&str], its_report: &str) -> Vec<&'static str> {
+    let named = its_report.trim_end().strip_prefix("not ready: ");
+    let named: Vec<&str> = named.unwrap_or_default().split(", ").collect();
+    let mut parts: Vec<_> = PARTS
+        .into_iter()
+        .filter(|part| found.contains(part) || named.contains(part))
+        .collect();
+    if parts.is_empty() {
+        // It does not say which part.
+        parts.push("server");
+    }
+    parts
 }
 
 fn report(not_ready: &[&str]) -> String {
@@ -217,6 +249,23 @@ fn report(not_ready: &[&str]) -> String {
 
 /// The status of `GET http://<authority><path>`, or nothing when no answer came in time.
 async fn status(authority: &Authority, path: &str, limit: Duration) -> Option<StatusCode> {
+    let response = tokio::time::timeout(limit, get(authority, path)).await;
+    Some(response.ok()??.status())
+}
+
+/// The status and report of the server's `/ready`, or nothing when no answer came in time.
+async fn server_answer(server: &Authority) -> Option<(StatusCode, String)> {
+    let answer = async {
+        let response = get(server, "/ready").await?;
+        let status = response.status();
+        let body = axum::body::to_bytes(Body::new(response.into_body()), REPORT_LIMIT).await;
+        let body = body.unwrap_or_default();
+        Some((status, String::from_utf8_lossy(&body).into_owned()))
+    };
+    tokio::time::timeout(SERVER_LIMIT, answer).await.ok()?
+}
+
+async fn get(authority: &Authority, path: &str) -> Option<Response<Incoming>> {
     let uri = Uri::builder()
         .scheme("http")
         .authority(authority.clone())
@@ -224,6 +273,5 @@ async fn status(authority: &Authority, path: &str, limit: Duration) -> Option<St
         .build()
         .ok()?;
     let client = Client::builder(TokioExecutor::new()).build_http::<Body>();
-    let response = tokio::time::timeout(limit, client.get(uri)).await;
-    Some(response.ok()?.ok()?.status())
+    client.get(uri).await.ok()
 }
