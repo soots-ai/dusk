@@ -20,7 +20,10 @@ use axum::{
 };
 use hyper::body::Incoming;
 use hyper_util::{client::legacy::Client, rt::TokioExecutor};
-use sqlx::{postgres::PgConnectOptions, ConnectOptions, Connection, PgConnection};
+use sqlx::{
+    postgres::{PgConnectOptions, PgSslMode},
+    ConnectOptions, Connection, PgConnection,
+};
 use tokio::{sync::Mutex, time::Instant};
 
 use crate::{identity_setup, migrations, web};
@@ -47,8 +50,8 @@ const PASSWORD_FILE: &str = "postgres-password";
 /// The database role the program works as, made by a migration. See docs/security-events.md.
 const APPLICATION_ROLE: &str = "dusk_app";
 
-/// Where the database is: at a given address, or nowhere given, which is the PostgreSQL of the
-/// image.
+/// Where the database is: at a given address, from the arguments or the settings of an external
+/// database, or nowhere given, which is the PostgreSQL of the image.
 #[derive(Clone)]
 pub enum Database {
     Given(Box<PgConnectOptions>),
@@ -69,9 +72,11 @@ impl Database {
             Self::Given(options) => return PgConnectOptions::clone(options),
             Self::Bundled { password_file } => password_file,
         };
+        // It offers no TLS.
         let options = PgConnectOptions::new_without_pgpass()
             .username("postgres")
-            .database("postgres");
+            .database("postgres")
+            .ssl_mode(PgSslMode::Disable);
         // Looked at on every attempt: the server can start before PostgreSQL has made its socket.
         let password = password_file
             .as_ref()

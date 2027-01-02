@@ -1,7 +1,9 @@
 # Process 1 of the image: runs PostgreSQL, Rauthy and the Dusk server, and stops them together.
+# With an external database it runs no PostgreSQL.
 # The Dusk server runs this with bash, once it has checked the settings.
 # Arguments: the data folder, the listen port, the Dusk server program, the log level, the default
-# language, the public web address and the minutes for which a sign in is recent.
+# language, the public web address, the minutes for which a sign in is recent, and the database:
+# bundled or external.
 set -euo pipefail
 # Job control: a background job must not ignore SIGINT, which stops PostgreSQL even while it starts.
 set -m
@@ -21,11 +23,15 @@ log_level="$4"
 language="$5"
 public_url="$6"
 recent_sign_in="$7"
+database="$8"
 # The secret of Dusk's own client at the identity provider, kept for the life of the deployment.
 client_secret="$identity/keys/dusk-client"
 # The mail server is for the Dusk server alone: no other part gets it. Its password is in no
 # argument of a program.
 export -n DUSK_SMTP_HOST DUSK_SMTP_PORT DUSK_SMTP_USER DUSK_SMTP_PASSWORD DUSK_SMTP_FROM DUSK_SMTP_MODE
+# The settings of the database are for the Dusk server alone too.
+export -n DUSK_DATABASE DUSK_DATABASE_HOST DUSK_DATABASE_PORT DUSK_DATABASE_NAME DUSK_DATABASE_USER \
+  DUSK_DATABASE_PASSWORD DUSK_DATABASE_PASSWORD_FILE DUSK_DATABASE_TLS
 
 # Every line of standard output starts with the name of the part that wrote it. The server names
 # its own lines; all other output, errors included, goes through one of these:
@@ -63,7 +69,7 @@ if [ ! -w /var/run/postgresql ]; then
 fi
 
 # Both first start steps write beside the target and rename, so an interrupted one starts over.
-if [ ! -d "$pgdata" ]; then
+if [ "$database" = bundled ] && [ ! -d "$pgdata" ]; then
   rm -rf "$pgdata.new"
   pwfile=()
   if [ -n "$loopback" ]; then
@@ -178,8 +184,13 @@ if [ -n "$loopback" ]; then
 else
   postgres_options+=(-c listen_addresses=)
 fi
-postgres -D "$pgdata" "${postgres_options[@]}" >&4 2>&1 &
-postgres_pid=$!
+postgres_pid=
+parts=2
+if [ "$database" = bundled ]; then
+  postgres -D "$pgdata" "${postgres_options[@]}" >&4 2>&1 &
+  postgres_pid=$!
+  parts=3
+fi
 
 (
   cd "$identity"
@@ -208,6 +219,10 @@ rauthy_pid=$!
 DUSK_SMTP_HOST="${DUSK_SMTP_HOST-}" DUSK_SMTP_PORT="${DUSK_SMTP_PORT-}" \
   DUSK_SMTP_USER="${DUSK_SMTP_USER-}" DUSK_SMTP_PASSWORD="${DUSK_SMTP_PASSWORD-}" \
   DUSK_SMTP_FROM="${DUSK_SMTP_FROM-}" DUSK_SMTP_MODE="${DUSK_SMTP_MODE-}" \
+  DUSK_DATABASE="${DUSK_DATABASE-}" DUSK_DATABASE_HOST="${DUSK_DATABASE_HOST-}" \
+  DUSK_DATABASE_PORT="${DUSK_DATABASE_PORT-}" DUSK_DATABASE_NAME="${DUSK_DATABASE_NAME-}" \
+  DUSK_DATABASE_USER="${DUSK_DATABASE_USER-}" DUSK_DATABASE_PASSWORD="${DUSK_DATABASE_PASSWORD-}" \
+  DUSK_DATABASE_PASSWORD_FILE="${DUSK_DATABASE_PASSWORD_FILE-}" DUSK_DATABASE_TLS="${DUSK_DATABASE_TLS-}" \
   DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" DUSK_PUBLIC_URL="$public_url" DUSK_RECENT_SIGN_IN_MINUTES="$recent_sign_in" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
 dusk_pid=$!
 
@@ -215,11 +230,12 @@ dusk_pid=$!
 stop_all() {
   while [ -n "$(jobs -rp; jobs -sp)" ]; do
     kill -TERM "$dusk_pid" "$rauthy_pid" 2>/dev/null || true
-    kill -INT "$postgres_pid" 2>/dev/null || true # PostgreSQL's fast shutdown
+    [ -z "$postgres_pid" ] || kill -INT "$postgres_pid" 2>/dev/null || true # PostgreSQL's fast shutdown
     # A paused process acts on those only once it runs again. PostgreSQL's own processes are
     # resumed too: the shutdown waits for each of them.
-    kill -CONT "$dusk_pid" "$rauthy_pid" "$postgres_pid" \
-      $(cat "/proc/$postgres_pid/task/$postgres_pid/children" 2>/dev/null) 2>/dev/null || true
+    kill -CONT "$dusk_pid" "$rauthy_pid" $postgres_pid \
+      $([ -z "$postgres_pid" ] || cat "/proc/$postgres_pid/task/$postgres_pid/children" 2>/dev/null) \
+      2>/dev/null || true
     sleep 0.2
   done
 }
@@ -228,12 +244,12 @@ trap 'stop_all; exit 0' TERM INT
 # Bash reports an ended job together with its source text. That stays out of the log.
 exec 2>/dev/null
 
-# One of the three ending ends the container, so a restart policy can act.
+# One of the parts ending ends the container, so a restart policy can act.
 # Not `wait -n`: it can miss a service that exited before the call.
 # A paused service (kill -STOP) has not ended: it counts, and /ready says that it does not answer.
 # Both lists come from one substitution, so they show one moment: with two, a pause or a resume in
 # between would count a service twice or not at all.
-while [ "$(echo $(jobs -rp; jobs -sp) | wc -w)" -eq 3 ]; do
+while [ "$(echo $(jobs -rp; jobs -sp) | wc -w)" -eq "$parts" ]; do
   sleep 1
 done
 echo "a service stopped, stopping the others" >&3

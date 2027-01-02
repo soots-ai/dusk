@@ -5,6 +5,9 @@ server is reachable from outside, over plain HTTP; it forwards `/auth/v1/` to Ra
 Put a proxy in front of it for HTTPS. The container runs as an ordinary user and needs no network
 access.
 
+It can use [a PostgreSQL server of your own](external-database.md) instead. Then the PostgreSQL in
+the image is not started, and the container needs to reach that server.
+
 ## Build
 
 From a clean checkout. The build downloads the base images, the locked Rust dependencies and what
@@ -22,8 +25,8 @@ docker run -d --name dusk -p 8080:8080 -v dusk-data:/var/lib/dusk \
   -e DUSK_DATABASE=bundled -e DUSK_DEFAULT_LANGUAGE=en dusk:dev
 ```
 
-Every variable is described in [Configuration](configuration.md). The database and the identity
-provider's store, keys and secrets are in the volume `dusk-data`. The identity provider names itself
+Every variable is described in [Configuration](configuration.md). The bundled database and the
+identity provider's store, keys and secrets are in the volume `dusk-data`. The identity provider names itself
 after `DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`. How people [sign in](sign-in.md) has
 a page of its own.
 
@@ -234,6 +237,9 @@ A part that is starting or hangs is named. A part that ends stops the whole cont
 restart policy can act: then nothing answers.
 
 ## Data
+
+This is about the bundled database. For your own server see
+[External database](external-database.md#back-up).
 
 Write a row into the database:
 

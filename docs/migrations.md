@@ -4,7 +4,8 @@ Dusk applies its database migrations at every start, by itself. They are built i
 Each one is applied once, oldest first, and they only go forward: there are no down migrations.
 
 The server serves its pages while it does this. When the database does not answer yet, it tries
-again until it does. It is [ready](image.md#ready) once all migrations of the program are applied.
+again until it does. With an [external database](external-database.md#a-start-that-stops) a start
+first checks that it can sign in. It is [ready](image.md#ready) once all migrations of the program are applied.
 
 ## What was applied
 
@@ -42,7 +43,7 @@ migration that the program does not have, as after going back to an older versio
 
 ## Sign in with psql
 
-In the image PostgreSQL listens on its Unix socket only, and `psql` in the container needs no
+For an external database, run `psql` against your server. In the image the bundled PostgreSQL listens on its Unix socket only, and `psql` in the container needs no
 password:
 
 ```sh

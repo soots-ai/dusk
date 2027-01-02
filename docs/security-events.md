@@ -270,15 +270,16 @@ The role is `dusk_app`. On these three tables it may only `SELECT` and `INSERT`:
 an `UPDATE`, `DELETE` or `TRUNCATE` from it. It reads and changes all other tables, except that it
 only reads which [migrations](migrations.md) are applied. It owns no table.
 
-The server, `dusk invite` and `dusk recover` sign in as the owner of the database, which in the image is
-`postgres`, and work as `dusk_app` from the start of each session (the start up option
+The server, `dusk invite` and `dusk recover` sign in as the owner of the database, which in the
+bundled database is `postgres` and in an [external one](external-database.md) is
+`DUSK_DATABASE_USER`, and work as `dusk_app` from the start of each session (the start up option
 `role=dusk_app`). Only the migrations and the look at which of them are applied run as the owner.
 So `dusk_app` keeps the program from changing an event by mistake. It does not stop someone who can
 run statements of their choice on such a connection (`SET ROLE`), or who is the owner: the chain is
 what shows their changes, and a [checkpoint](#checkpoints) shows a chain that they wrote again.
 
-The migration creates the role. With `--database`, its user must therefore own the database and be
-allowed to create roles.
+The migration creates the role. With `--database` or an external database, the user must therefore
+own the database and be [allowed to create roles](external-database.md#prepare-the-database).
 
 ## The writing function
 

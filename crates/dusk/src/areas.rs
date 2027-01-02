@@ -20,7 +20,9 @@ pub struct Server {
 pub struct Deployment {
     /// Where the server and the identity provider listen, when the arguments say so.
     pub served: Option<(Authority, Authority)>,
-    pub database: Database,
+    /// The database, or why the settings name none that can be used: a command that needs it says
+    /// so.
+    pub database: Result<Database, String>,
 }
 
 /// What an area adds to the server. Leave out what it does not have, with `..Area::EMPTY`.
