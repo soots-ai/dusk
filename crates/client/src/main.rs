@@ -22,6 +22,7 @@ mod page_states;
 mod passkeys;
 mod recent_sign_in;
 mod settings;
+mod side_menu;
 mod sign_in;
 mod theme;
 
@@ -37,6 +38,7 @@ use leptos_router::{
     hooks::use_location,
 };
 use page_area::{PageArea, Scrolling};
+use side_menu::{ignore_held_enter, MenuButton, MenuScrim, SideMenu};
 use sign_in::{SessionCheck, Unreachable, WhenAnswered};
 
 /// Whether a page was already on screen: every page after the first one is a page change.
@@ -85,6 +87,9 @@ fn Workspace() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
     provide_context(Scrolling::new());
     provide_context(page_help::NoPage::new());
+    let menu = SideMenu::new();
+    menu.close_on_history();
+    provide_context(menu);
     let language = expect_context::<SessionCheck>().language();
 
     view! {
@@ -100,6 +105,7 @@ fn Workspace() -> impl IntoView {
 #[component]
 fn Frame() -> impl IntoView {
     let scrolling: Scrolling = expect_context();
+    let menu: SideMenu = expect_context();
     let pages: StaticVec<_> = areas::ALL
         .iter()
         .flat_map(|area| (area.pages)())
@@ -107,7 +113,12 @@ fn Frame() -> impl IntoView {
         .into();
 
     view! {
-            <div class="side" node_ref=scrolling.side>
+            <div
+                class="side"
+                node_ref=scrolling.side
+                data-open=move || menu.is_open().then_some("")
+                on:keydown=ignore_held_enter
+            >
                 <p class="brand">
                     <span class="logo"></span>
                     <span class="brand-name" data-test="brand">
@@ -117,13 +128,18 @@ fn Frame() -> impl IntoView {
                 <Navigation/>
                 <div class="side-foot" data-test="side-foot" data-mask=""></div>
             </div>
+            <MenuScrim/>
             <div class="page">
-                <div class="bar" data-test="bar" data-mask=""></div>
+                <div class="bar" data-test="bar" data-mask="">
+                    <MenuButton/>
+                </div>
                 <PageArea>
                     <Routes fallback=not_found children=ToChildren::to_children(move || pages)/>
                 </PageArea>
             </div>
-            <page_help::WorkspaceHelp/>
+            <div class="beside-menu" inert=move || menu.is_open()>
+                <page_help::WorkspaceHelp/>
+            </div>
     }
 }
 
@@ -138,7 +154,9 @@ fn Navigation() -> impl IntoView {
         view! { <NavLink href=href label=t(label) icon=icon current=current test_id=hook/> }
     };
     let scrolling: Scrolling = expect_context();
+    let menu: SideMenu = expect_context();
     // The link to the page on screen opens it at its top too. Other pages do that themselves.
+    // A choice closes the menu of a narrow window, also of the page that is on screen.
     let followed = move |event: MouseEvent| {
         let here = !(event.ctrl_key() || event.meta_key() || event.shift_key() || event.alt_key());
         // A link, or what it holds.
@@ -148,6 +166,7 @@ fn Navigation() -> impl IntoView {
             .is_some_and(|element| element.matches("a, a *").unwrap_or(false));
         if here && on_link {
             scrolling.to_top();
+            menu.dismiss();
         }
     };
 

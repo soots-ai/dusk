@@ -2,6 +2,7 @@
   "app.name": "Dusk",
   "page.title": "{page} - Dusk",
   "nav.label": "Hoofdnavigatie",
+  "nav.menu": "Menu",
   "not-found.title": "Pagina niet gevonden",
   "start.loading": "Dusk wordt geladen. Blijft dit bericht staan, dan kon Dusk niet laden. Laad de pagina opnieuw of gebruik een actuele browser met WebAssembly.",
   "start.no-script": "Dusk heeft JavaScript en WebAssembly nodig.",
