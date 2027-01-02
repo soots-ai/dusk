@@ -76,36 +76,45 @@ fn process_of(folder: &Path, name: &str) -> String {
     .to_string()
 }
 
-/// Starts the image, with parts that only run.
-fn start_image(folder: &Path) -> Server {
+/// Parts that only run. Each secret that they make is another one.
+fn write_parts(folder: &Path) {
     program(folder, "initdb", "mkdir -p \"$2\"");
     program(folder, "postgres", &runs(folder, "postgres"));
-    let secrets = "generate-secrets) printf \"secret_raft = 'a'\\nsecret_api = 'abcdefgh'\\n\" ;;";
-    let key = "generate-enc-key) echo \"$3/AAAA\" ;;";
+    let secrets = "generate-secrets) r=\"secret$RANDOM$RANDOM$RANDOM\"; \
+        printf \"secret_raft = 'raft$r'\\nsecret_api = '$r'\\n\" ;;";
+    let key = "generate-enc-key) echo \"$3/AAAA$RANDOM$RANDOM\" ;;";
     let serve = runs(folder, "rauthy");
     program(
         folder,
         "rauthy",
         &format!("case \"$1\" in\n{secrets}\n{key}\nserve) {serve} ;;\nesac"),
     );
+}
 
+/// The entry point of the image, with the parts of `write_parts`.
+fn image_command(folder: &Path, port: u16) -> Command {
+    // An earlier start left these behind.
+    for name in ["postgres.pid", "rauthy.pid"] {
+        let _ = fs::remove_file(folder.join(name));
+    }
     let path = std::env::var("PATH").unwrap();
-    let (_, image) = common::start("0.0.0.0", WAIT, Some(stop), |address| {
-        // A start on a taken port left these behind.
-        for name in ["postgres.pid", "rauthy.pid"] {
-            let _ = fs::remove_file(folder.join(name));
-        }
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
-        command
-            .env("PATH", format!("{}:{path}", folder.display()))
-            .env("DUSK_PUBLIC_URL", "https://dusk.example.org")
-            .env("DUSK_PORT", address.port().to_string())
-            .env("DUSK_DATA_DIR", folder.join("data"))
-            .env("DUSK_DATABASE", "bundled")
-            .env("DUSK_DEFAULT_LANGUAGE", "en")
-            .env_remove("DUSK_LOG_LEVEL");
-        command
-    });
+    let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+    command
+        .env("PATH", format!("{}:{path}", folder.display()))
+        .env("DUSK_PUBLIC_URL", "https://dusk.example.org")
+        .env("DUSK_PORT", port.to_string())
+        .env("DUSK_DATA_DIR", folder.join("data"))
+        .env("DUSK_DATABASE", "bundled")
+        .env("DUSK_DEFAULT_LANGUAGE", "en")
+        .env_remove("DUSK_LOG_LEVEL");
+    command
+}
+
+/// Starts the image, with parts that only run.
+fn start_image(folder: &Path) -> Server {
+    write_parts(folder);
+    let command = |address: SocketAddr| image_command(folder, address.port());
+    let (_, image) = common::start("0.0.0.0", WAIT, Some(stop), command);
     image
 }
 
@@ -144,6 +153,223 @@ fn the_bundled_database_is_created_and_started() {
     assert!(signal("0", &database), "the database does not run");
     assert!(folder.join("data/postgres").is_dir());
     assert!(folder.join("data/identity").is_dir());
+}
+
+/// Ends the image and its parts at once, as when the machine fails: nothing can clean up.
+fn kill_image(image: &mut Child) {
+    let id = image.id();
+    let parts = fs::read_to_string(format!("/proc/{id}/task/{id}/children")).unwrap();
+    image.kill().unwrap();
+    image.wait().unwrap();
+    for part in parts.split_whitespace() {
+        signal("KILL", part);
+    }
+}
+
+/// Every file with a secret below the data folder, by its path, with what it holds.
+fn secrets_of(data: &Path) -> BTreeMap<String, String> {
+    let keys = fs::read_dir(data.join("identity/keys")).unwrap();
+    let keys = keys.map(|key| key.unwrap().path());
+    let others = ["identity/secrets.env", "postgres-password"].map(|name| data.join(name));
+    // Where PostgreSQL has a folder for its socket there is no password.
+    keys.chain(others.into_iter().filter(|file| file.exists()))
+        .map(|file| {
+            let mode = fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o077, 0, "others can use {}", file.display());
+            let held = fs::read_to_string(&file).unwrap();
+            (file.display().to_string(), held)
+        })
+        .collect()
+}
+
+/// No output of the image holds a value of these files.
+fn assert_not_printed(image: &Server, secrets: &BTreeMap<String, String>) {
+    let log = image.log();
+    for (file, held) in secrets {
+        for line in held.lines() {
+            // `<name>$<value>` in a key file, `<NAME>=<value>` in secrets.env, or the value.
+            let value = line.split_once(['$', '=']).map_or(line, |(_, value)| value);
+            // The identifier of the encryption key, which is no secret.
+            if line.starts_with("ENC_KEY_ACTIVE=") {
+                continue;
+            }
+            assert!(!value.is_empty(), "an empty value in {file}");
+            assert!(!log.contains(value), "a value of {file} is in the log");
+        }
+    }
+}
+
+#[test]
+fn restarts_of_a_finished_installation_change_no_secret_and_no_data() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let data = folder.join("data");
+    let identity = data.join("identity");
+    let mut image = start_image(folder);
+    process_of(folder, "rauthy");
+    process_of(folder, "postgres");
+    // What the identity provider and the server leave once the first start is done.
+    fs::create_dir(identity.join("data")).unwrap();
+    for name in [
+        "keys/dusk-install",
+        "bootstrap/api_keys.json",
+        "bootstrap/clients.json",
+        "first-start",
+    ] {
+        fs::remove_file(identity.join(name)).unwrap();
+    }
+    for store in ["postgres/marker", "identity/data/marker"] {
+        fs::write(data.join(store), "kept").unwrap();
+    }
+    let secrets = secrets_of(&data);
+    assert!(secrets.len() >= 6, "too few secrets: {:?}", secrets.keys());
+    assert_not_printed(&image, &secrets);
+
+    for restart in 1..=2 {
+        stop(&mut image.0);
+        image = start_image(folder);
+        process_of(folder, "rauthy");
+        process_of(folder, "postgres");
+        assert!(secrets_of(&data) == secrets, "restart {restart}: a secret");
+        for store in ["postgres/marker", "identity/data/marker"] {
+            let held = fs::read_to_string(data.join(store)).unwrap_or_default();
+            assert_eq!(held, "kept", "restart {restart}: {store}");
+        }
+        assert_not_printed(&image, &secrets);
+    }
+}
+
+#[test]
+fn a_start_killed_while_it_makes_the_database_is_finished_by_the_next() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let data = folder.join("data");
+    write_parts(folder);
+    let halfway = runs(folder, "initdb");
+    let halfway = format!("mkdir \"$2\"; touch \"$2/halfway\"; {halfway}");
+    program(folder, "initdb", &halfway);
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = port.local_addr().unwrap().port();
+    let mut image = image_command(folder, port)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    process_of(folder, "initdb");
+    kill_image(&mut image);
+
+    let image = start_image(folder);
+    process_of(folder, "rauthy");
+    process_of(folder, "postgres");
+    assert!(data.join("postgres").is_dir());
+    assert!(!data.join("postgres/halfway").exists(), "half a database");
+    assert_not_printed(&image, &secrets_of(&data));
+}
+
+#[test]
+fn a_start_killed_before_the_identity_provider_is_set_up_leaves_one_set_of_keys() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let data = folder.join("data");
+    let identity = data.join("identity");
+    let mut image = start_image(folder);
+    process_of(folder, "rauthy");
+    process_of(folder, "postgres");
+    fs::write(data.join("postgres/marker"), "kept").unwrap();
+    // The identity provider made its store, but the server did not finish with it.
+    fs::create_dir(identity.join("data")).unwrap();
+    let before = secrets_of(&data);
+    kill_image(&mut image.0);
+
+    let image = start_image(folder);
+    process_of(folder, "rauthy");
+    process_of(folder, "postgres");
+    let marker = fs::read_to_string(data.join("postgres/marker"));
+    assert_eq!(marker.unwrap_or_default(), "kept", "the database");
+    // Only an empty store takes keys: those of the files, each once.
+    let secrets = secrets_of(&data);
+    let emptied = !identity.join("data").exists();
+    assert!(emptied || secrets == before, "a store with other keys");
+    let given = |name: &str| -> Vec<serde_json::Value> {
+        let text = fs::read_to_string(identity.join("bootstrap").join(name)).unwrap();
+        serde_json::from_str(&text).unwrap()
+    };
+    let mut keys: Vec<String> = given("api_keys.json")
+        .iter()
+        .map(|key| {
+            let value = key["secret"]["Plain"].as_str().unwrap();
+            format!("{}${value}\n", key["name"].as_str().unwrap())
+        })
+        .collect();
+    let clients = given("clients.json");
+    assert_eq!(clients.len(), 1);
+    keys.push(format!(
+        "{}\n",
+        clients[0]["secret"]["Plain"].as_str().unwrap()
+    ));
+    keys.sort();
+    let mut files: Vec<String> = secrets
+        .iter()
+        .filter(|(file, _)| file.contains("/identity/keys/"))
+        .map(|(_, held)| held.clone())
+        .collect();
+    files.sort();
+    assert_eq!(keys.len(), 6);
+    assert!(
+        keys == files,
+        "the key files are not what the provider gets"
+    );
+    assert_not_printed(&image, &secrets);
+}
+
+/// As when another container uses the same data folder: the lock file is what keeps a second
+/// PostgreSQL out.
+#[test]
+fn a_start_leaves_the_lock_file_of_a_database_that_runs() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let database = folder.join("data/postgres");
+    fs::create_dir_all(&database).unwrap();
+    // It has the name, the arguments and the working folder of a PostgreSQL that runs there, and
+    // it ends when its input does, so also when this test fails.
+    let other = folder.join("other");
+    fs::create_dir(&other).unwrap();
+    program(&other, "postgres", "read -r _");
+    let mut running = Command::new(other.join("postgres"))
+        .arg("-D")
+        .arg(&database)
+        .current_dir(&database)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let lock = database.join("postmaster.pid");
+    let held = format!(
+        "{}\n{}\n1798900000\n5432\n\n127.0.0.1\n",
+        running.id(),
+        database.display()
+    );
+    fs::write(&lock, &held).unwrap();
+
+    write_parts(folder);
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = port.local_addr().unwrap().port();
+    let mut image = image_command(folder, port)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    // The start gives the folder to its own PostgreSQL, or ends before that.
+    until("the start to reach the database", || {
+        let reached = folder.join("postgres.pid").exists();
+        (reached || image.try_wait().unwrap().is_some()).then_some(())
+    });
+    let left = fs::read_to_string(&lock).unwrap_or_default();
+    let still_runs = running.try_wait().unwrap().is_none();
+    stop(&mut image);
+    running.kill().unwrap();
+    running.wait().unwrap();
+    assert_eq!(left, held, "the lock file of a database that runs");
+    assert!(still_runs, "the other database was ended");
 }
 
 #[test]
