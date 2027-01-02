@@ -3,7 +3,14 @@
 //! `POST /api/invitations/{id}/resend` sends an expired one again and
 //! `DELETE /api/invitations/{id}` removes one. See docs/invitations.md.
 
-use std::{future::Future, sync::Arc};
+use std::{
+    future::Future,
+    pin::pin,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+};
 
 use axum::{
     extract::{rejection::JsonRejection, Path, State},
@@ -17,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use time::OffsetDateTime;
-use tokio::time::timeout;
+use tokio::{sync::oneshot, time::timeout};
 use uuid::Uuid;
 
 use crate::{
@@ -243,7 +250,7 @@ async fn invite_person(
         role,
         by: person.id,
     };
-    apart(async move { make(&state, new).await }).await
+    apart(|committing| async move { make(&state, new, &committing).await }).await
 }
 
 struct New {
@@ -281,9 +288,9 @@ impl From<String> for Trouble {
 
 /// Makes the invitation, its account when the link is mailed and its security event, or none of
 /// them.
-async fn make(state: &Invitations, new: New) -> Result<Response, Trouble> {
+async fn make(state: &Invitations, new: New, committing: &AtomicBool) -> Result<Response, Trouble> {
     let sign_in = &state.guard.sign_in;
-    let accounts = sign_in.accounts()?;
+    let accounts = Arc::new(sign_in.accounts()?);
     let (_turn, mut connection) = sign_in.connect().await?;
     let mut transaction = one_at_a_time(&mut connection).await?;
     let taken: bool = sqlx::query_scalar(
@@ -330,47 +337,80 @@ async fn make(state: &Invitations, new: New) -> Result<Response, Trouble> {
         initiator: None,
         payload,
     };
-    send(state, &accounts, transaction, id, &new.email, event).await
+    send(
+        state,
+        accounts,
+        transaction,
+        id,
+        &new.email,
+        event,
+        committing,
+    )
+    .await
+}
+
+/// Asks for the account of `email`, for which the identity provider mails a link. The account is
+/// removed again unless the sender that comes with it is used, also when whoever asked gave up
+/// before the identity provider answered: so the request goes on by itself.
+async fn create_account(
+    accounts: Arc<Accounts>,
+    email: &str,
+    language: &'static str,
+) -> Result<(String, oneshot::Sender<()>), Trouble> {
+    let (answer, answered) = oneshot::channel();
+    let (keep, kept) = oneshot::channel();
+    let email = email.to_string();
+    tokio::spawn(async move {
+        let made = accounts.create(&email, language).await;
+        let account = made.as_ref().ok().cloned();
+        // Nobody may wait for the answer any more.
+        let _ = answer.send(made);
+        if let (Err(_), Some(account)) = (kept.await, account) {
+            if let Err(why) = accounts.delete(&account).await {
+                tracing::warn!("invitations: an account without an invitation stayed: {why}");
+            }
+        }
+    });
+    let account = answered
+        .await
+        .map_err(|_| Trouble::Unavailable("it did not finish".into()))??;
+    Ok((account, keep))
 }
 
 /// Mails the link when there is a mail server, adds the event and commits. Leaves no account
-/// behind when it fails.
+/// behind when it fails or is given up.
 async fn send(
     state: &Invitations,
-    accounts: &Accounts,
+    accounts: Arc<Accounts>,
     mut transaction: Transaction<'_, Postgres>,
     id: Uuid,
     email: &str,
     event: Event,
+    committing: &AtomicBool,
 ) -> Result<Response, Trouble> {
-    let account = match state.mail {
+    let made = match state.mail {
         true => {
             accounts.remove_unused(email).await?;
-            Some(accounts.create(email, state.language).await?)
+            Some(create_account(accounts, email, state.language).await?)
         }
         false => None,
     };
-    let done = async {
-        // The link lives 3 days from when the account is made, so the invitation must too.
-        sqlx::query(
-            "UPDATE invitation SET status = 'pending', account = $2, \
-                 expires_at = clock_timestamp() + interval '3 days' \
-             WHERE id = $1",
-        )
-        .bind(id)
-        .bind(&account)
-        .execute(&mut *transaction)
-        .await?;
-        security_events::write(&mut transaction, event).await?;
-        transaction.commit().await
-    }
-    .await;
-    if let Err(error) = done {
-        if let Some(account) = &account {
-            // The failure is what gets reported; a left over account is replaced the next time.
-            let _ = accounts.delete(account).await;
-        }
-        return Err(error.into());
+    // The link lives 3 days from when the account is made, so the invitation must too.
+    sqlx::query(
+        "UPDATE invitation SET status = 'pending', account = $2, \
+             expires_at = clock_timestamp() + interval '3 days' \
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(made.as_ref().map(|(account, _)| account))
+    .execute(&mut *transaction)
+    .await?;
+    security_events::write(&mut transaction, event).await?;
+    committing.store(true, Ordering::Relaxed);
+    transaction.commit().await?;
+    if let Some((_, keep)) = made {
+        // The invitation is stored: the account stays.
+        let _ = keep.send(());
     }
     let command = (!state.mail).then(|| command(email));
     Ok(sign_in::private(Json(Sent { command })))
@@ -423,12 +463,17 @@ async fn resend(
     .await?
     .ok_or_else(refusal::not_found)?;
     allowed_role(&state, &person, &jar, &role).await?;
-    apart(async move { send_again(&state, id, person.id).await }).await
+    apart(|committing| async move { send_again(&state, id, person.id, &committing).await }).await
 }
 
-async fn send_again(state: &Invitations, id: Uuid, by: Uuid) -> Result<Response, Trouble> {
+async fn send_again(
+    state: &Invitations,
+    id: Uuid,
+    by: Uuid,
+    committing: &AtomicBool,
+) -> Result<Response, Trouble> {
     let sign_in = &state.guard.sign_in;
-    let accounts = sign_in.accounts()?;
+    let accounts = Arc::new(sign_in.accounts()?);
     let (_turn, mut connection) = sign_in.connect().await?;
     let mut transaction = one_at_a_time(&mut connection).await?;
     let found = find(&mut transaction, id).await?;
@@ -452,7 +497,16 @@ async fn send_again(state: &Invitations, id: Uuid, by: Uuid) -> Result<Response,
         initiator: None,
         payload: json!({ "invitation": id, "role": found.role }),
     };
-    send(state, &accounts, transaction, id, &found.email, event).await
+    send(
+        state,
+        accounts,
+        transaction,
+        id,
+        &found.email,
+        event,
+        committing,
+    )
+    .await
 }
 
 /// `DELETE /api/invitations/{id}`: the invited person is deleted.
@@ -464,12 +518,18 @@ async fn remove(
 ) -> Result<Response, Response> {
     let person = changing(&state, &headers, &jar).await?;
     let id = Uuid::parse_str(&id).map_err(|_| refusal::not_found())?;
-    apart(async move { delete_invited(&state, id, person.id).await }).await
+    apart(|committing| async move { delete_invited(&state, id, person.id, &committing).await })
+        .await
 }
 
-async fn delete_invited(state: &Invitations, id: Uuid, by: Uuid) -> Result<Response, Trouble> {
+async fn delete_invited(
+    state: &Invitations,
+    id: Uuid,
+    by: Uuid,
+    committing: &AtomicBool,
+) -> Result<Response, Trouble> {
     let sign_in = &state.guard.sign_in;
-    let accounts = sign_in.accounts()?;
+    let accounts = Arc::new(sign_in.accounts()?);
     let (_turn, mut connection) = sign_in.connect().await?;
     let mut transaction = one_at_a_time(&mut connection).await?;
     let found = find(&mut transaction, id).await?;
@@ -508,6 +568,7 @@ async fn delete_invited(state: &Invitations, id: Uuid, by: Uuid) -> Result<Respo
         payload: json!({ "invitation": id }),
     };
     security_events::write(&mut transaction, event).await?;
+    committing.store(true, Ordering::Relaxed);
     transaction.commit().await?;
     Ok(sign_in::private(StatusCode::NO_CONTENT))
 }
@@ -557,15 +618,22 @@ fn address_taken() -> Trouble {
     Trouble::Refused(refused(StatusCode::CONFLICT, "address_taken"))
 }
 
-/// Does a change in a task of its own, so that it is finished also when the client no longer
-/// waits, and gives its answer. 503 when it cannot be done in time.
-async fn apart(
-    change: impl Future<Output = Result<Response, Trouble>> + Send + 'static,
-) -> Result<Response, Response> {
+/// Does a change in a task of its own, so that it also ends when the client no longer waits. One
+/// that takes too long is given up, unless its commit has begun: only the answer to that says
+/// whether the change was made. A change sets the flag it gets before it commits.
+async fn apart<Doing>(change: impl FnOnce(Arc<AtomicBool>) -> Doing) -> Result<Response, Response>
+where
+    Doing: Future<Output = Result<Response, Trouble>> + Send + 'static,
+{
+    let committing = Arc::new(AtomicBool::new(false));
+    let change = change(Arc::clone(&committing));
     let changing = tokio::spawn(async move {
-        timeout(sign_in::LIMIT, change)
-            .await
-            .unwrap_or_else(|_| Err(Trouble::Unavailable("it took too long".into())))
+        let mut change = pin!(change);
+        match timeout(sign_in::LIMIT, &mut change).await {
+            Ok(done) => done,
+            Err(_) if committing.load(Ordering::Relaxed) => change.await,
+            Err(_) => Err(Trouble::Unavailable("it took too long".into())),
+        }
     });
     let changed = changing
         .await

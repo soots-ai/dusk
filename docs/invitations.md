@@ -45,6 +45,7 @@ lack of a capability 403, as [refusals](refusals.md) says.
 
 The words in the answers are the value of `reason`. A body that cannot be read answers 400, 415 or
 422 with a line of text, an invitation that is not open 404, and 503 means that it could not be
-done now: nothing was changed.
+done now: nothing was changed, except that the link of a removed or expired invitation may already
+have stopped working.
 
 Each change is a [security event](security-events.md).

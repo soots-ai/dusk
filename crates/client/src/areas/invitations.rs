@@ -16,7 +16,7 @@ use crate::{
     capability::Capability,
     components::{
         badge::{Badge, BadgeKind},
-        banner::MessageKind,
+        banner::{MessageKind, Notice},
         button::{Button, ButtonKind},
         card::Card,
         dialog::Dialog,
@@ -158,6 +158,8 @@ struct Page {
     busy: RwSignal<bool>,
     /// The command that the command dialog shows.
     command: RwSignal<Option<String>>,
+    /// Whether the command was copied, once that was asked. The command dialog says it.
+    copied: RwSignal<Option<bool>>,
     /// The id of the invitation that the remove dialog asks about, and what the person is called.
     removing: RwSignal<Option<(String, String)>>,
     sign_in_again: RwSignal<bool>,
@@ -180,6 +182,7 @@ impl Page {
             failed: RwSignal::new(false),
             busy: RwSignal::new(false),
             command: RwSignal::new(None),
+            copied: RwSignal::new(None),
             removing: RwSignal::new(None),
             sign_in_again: RwSignal::new(false),
             said: RwSignal::new(None),
@@ -361,14 +364,14 @@ impl Page {
     }
 
     fn copy(self, command: String) {
+        // Said anew each time.
+        self.copied.set(None);
         spawn_local(async move {
             let copied = write_to_clipboard(&command).await;
-            if self.busy.try_get_untracked().is_none() {
-                return;
-            }
-            match copied {
-                true => self.say(MessageKind::Info, t("invitations.command.copied")),
-                false => self.say(MessageKind::Error, t("invitations.command.not-copied")),
+            // The dialog may be closed by now.
+            let open = self.command.try_get_untracked().flatten();
+            if open.is_some_and(|open| open == command) {
+                self.copied.set(Some(copied));
             }
         });
     }
@@ -673,7 +676,15 @@ fn role_field(page: Page) -> impl IntoView {
 }
 
 fn command_dialog(page: Page) -> impl IntoView {
-    let close = move |()| page.command.set(None);
+    let close = move |()| {
+        page.command.set(None);
+        page.copied.set(None);
+    };
+    let copied = move || match page.copied.get() {
+        Some(true) => t("invitations.command.copied"),
+        Some(false) => t("invitations.command.not-copied"),
+        None => String::new(),
+    };
 
     view! {
         <Dialog
@@ -700,6 +711,8 @@ fn command_dialog(page: Page) -> impl IntoView {
                     }
                 />
             </div>
+            // Here and not in a toast: the page behind an open dialog cannot be reached.
+            <Notice text=copied/>
         </Dialog>
     }
 }

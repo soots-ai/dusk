@@ -210,6 +210,13 @@ pre {
   overflow-wrap: anywhere;
 }
 
+/* Empty, it takes no room and is still there to be told of a change. */
+.dialog-body > .notice:empty {
+  padding: 0;
+  border: 0;
+  position: absolute;
+}
+
 /* The list of security events, in the settings. */
 .events-head {
   display: flex;
