@@ -11,6 +11,8 @@ pub enum Capability {
     ManagePacks,
     EditRecords,
     ManageSecurity,
+    ReadProcedureHistory,
+    ManageProcedure,
 }
 
 impl Capability {
@@ -22,6 +24,8 @@ impl Capability {
             "manage_packs" => Some(Self::ManagePacks),
             "edit_records" => Some(Self::EditRecords),
             "manage_security" => Some(Self::ManageSecurity),
+            "read_procedure_history" => Some(Self::ReadProcedureHistory),
+            "manage_procedure" => Some(Self::ManageProcedure),
             _ => None,
         }
     }

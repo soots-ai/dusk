@@ -50,5 +50,11 @@
   "invitation-domains.loading": "Bezig met laden",
   "invitation-domains.load-failed": "De e-maildomeinen konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.",
   "invitation-domains.failed": "Dat is niet gelukt. Probeer het opnieuw.",
-  "invitation-domains.close": "Sluiten"
+  "invitation-domains.close": "Sluiten",
+  "settings.help.intro": "De instellingen die voor jou beschikbaar zijn.",
+  "settings.help.personal": "Je account, weergave en taal.",
+  "settings.help.workspace": "De organisatie, personen en uitnodigingen.",
+  "settings.help.workspace.with-packs": "De organisatie, personen, uitnodigingen en procedurepakketten.",
+  "settings.help.security": "Aanmeldregels voor de organisatie en het logboek van beveiligingsgebeurtenissen.",
+  "settings.help.reference": "Een begrippenlijst en informatie over Dusk."
 }

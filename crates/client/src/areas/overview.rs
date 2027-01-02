@@ -9,7 +9,7 @@ use super::{
     organization::{self, OverviewSetup},
     route,
     tasks::data::{load, Failure, Status, Task},
-    Area, Link,
+    Area, Help, HelpPart, Link,
 };
 use crate::{
     components::{
@@ -33,6 +33,7 @@ pub const AREA: Area = Area {
         label: "nav.overview",
         icon: Icon::House,
     }),
+    help: &[HELP],
     pages: || {
         vec![route(path!("/"), || {
             view! {
@@ -43,6 +44,41 @@ pub const AREA: Area = Area {
         })]
     },
     ..Area::EMPTY
+};
+
+const HELP: Help = Help {
+    page: "/",
+    title: "nav.overview",
+    intro: "overview.help.intro",
+    parts: &[
+        HelpPart::new(
+            "overview.help.procedure.title",
+            "overview.help.procedure.text",
+        ),
+        HelpPart::new(
+            "overview.help.progress.title",
+            "overview.help.progress.text",
+        ),
+        HelpPart::new(
+            "overview.help.preparedness.title",
+            "overview.help.preparedness.text",
+        ),
+        HelpPart::new(
+            "overview.help.exposures.title",
+            "overview.help.exposures.text",
+        ),
+        HelpPart::new("overview.help.missing.title", "overview.help.missing.text"),
+        HelpPart::new(
+            "overview.help.attention.title",
+            "overview.help.attention.text",
+        ),
+        HelpPart::new("overview.help.actions.title", "overview.help.actions.text"),
+        HelpPart::new(
+            "overview.help.decisions.title",
+            "overview.help.decisions.text",
+        ),
+        HelpPart::new("overview.help.changed.title", "overview.help.changed.text"),
+    ],
 };
 
 /// The card with what needs attention.

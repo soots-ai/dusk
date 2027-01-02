@@ -66,5 +66,20 @@
   "inventory.error.name-too-long": "Geef het een kortere naam",
   "inventory.error.description-too-long": "De beschrijving is te lang",
   "inventory.error.not-allowed": "Je mag de inventaris niet wijzigen.",
-  "inventory.error.not-saved": "Dit kon niet worden opgeslagen. Probeer het opnieuw."
+  "inventory.error.not-saved": "Dit kon niet worden opgeslagen. Probeer het opnieuw.",
+  "registers.help.intro": "De gedeelde registratie. Die blijft bestaan als een procedure klaar is.",
+  "registers.help.inventory.title": "Inventaris",
+  "registers.help.inventory.text": "Wat je moet beschermen: systemen, gegevens, leveranciers en teams.",
+  "registers.help.risks.title": "Risico’s",
+  "registers.help.risks.text": "Wat er mis kan gaan met onderdelen uit de inventaris.",
+  "registers.help.safeguards.title": "Maatregelen",
+  "registers.help.safeguards.text": "Wat je doet, of wilt doen, om een risico te beheersen. Toegepast op een systeem, leverancier of team is het een ingevoerde maatregel.",
+  "registers.help.checks.title": "Controles",
+  "registers.help.checks.text": "Een controle of een maatregel is ingevoerd en werkt.",
+  "registers.help.evidence.title": "Bewijs",
+  "registers.help.evidence.text": "Waarop een controle is gebaseerd, zoals een rapport of schermafbeelding.",
+  "registers.help.findings.title": "Bevindingen",
+  "registers.help.findings.text": "Een tekortkoming die uit een controle kwam.",
+  "registers.help.fit.title": "Hoe het samenhangt",
+  "registers.help.fit.text": "Bij een onderdeel van de inventaris horen risico’s. Maatregelen verkleinen een risico. Een controle toetst een maatregel met bewijs. Wat tekortschiet wordt een bevinding, die je met taken opvolgt."
 }

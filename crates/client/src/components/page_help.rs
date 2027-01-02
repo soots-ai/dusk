@@ -12,7 +12,7 @@ use leptos::{
 
 use super::{
     button::{Button, ButtonKind},
-    controls, elements, held_enter,
+    controls, held_enter, modals_opened,
     side_panel::focus_first,
 };
 use crate::icons::Icon;
@@ -22,6 +22,7 @@ use crate::icons::Icon;
 pub struct Part {
     heading: TextProp,
     text: TextProp,
+    hidden: Signal<bool>,
 }
 
 impl Part {
@@ -29,12 +30,20 @@ impl Part {
         Self {
             heading: heading.into(),
             text: text.into(),
+            hidden: Signal::default(),
         }
+    }
+
+    /// Not rendered while `hidden` holds.
+    pub fn hidden(mut self, hidden: impl Into<Signal<bool>>) -> Self {
+        self.hidden = hidden.into();
+        self
     }
 }
 
 /// A button at the lower right that opens the help at the right side. The page beside the open help
-/// stays usable. Both stand in the nearest positioned element.
+/// stays usable, and a dialog or a side panel that opens closes it. Both stand in the nearest
+/// positioned element.
 #[component]
 pub fn PageHelp(
     /// The accessible name of the button and of the panel.
@@ -110,7 +119,7 @@ fn page_help(help: Help, open: RwSignal<bool>, hidden: Signal<bool>) -> impl Int
         let help = help.clone();
         shown.get().map(|open_now| {
             if open_now {
-                view! { <OpenPanel help=help on_close=close/> }.into_any()
+                view! { <OpenPanel help=help open=open on_close=close/> }.into_any()
             } else {
                 let name = help.name;
                 view! {
@@ -118,7 +127,11 @@ fn page_help(help: Help, open: RwSignal<bool>, hidden: Signal<bool>) -> impl Int
                         node_ref=button
                         type="button"
                         class="page-help-button"
-                        aria-label=move || name.get()
+                        aria-label={
+                            let name = name.clone();
+                            move || name.get()
+                        }
+                        title=move || name.get()
                         on:click=move |_| open.set(true)
                         on:keydown=ignore_held_enter
                     >
@@ -133,7 +146,7 @@ fn page_help(help: Help, open: RwSignal<bool>, hidden: Signal<bool>) -> impl Int
 
 /// The panel while it is open.
 #[component]
-fn OpenPanel(help: Help, on_close: Callback<()>) -> impl IntoView {
+fn OpenPanel(help: Help, open: RwSignal<bool>, on_close: Callback<()>) -> impl IntoView {
     let Help {
         name,
         title,
@@ -142,11 +155,28 @@ fn OpenPanel(help: Help, on_close: Callback<()>) -> impl IntoView {
         parts,
     } = help;
     let panel = NodeRef::<html::Aside>::new();
+    let body = NodeRef::<html::Div>::new();
     if cfg!(target_arch = "wasm32") {
         // Once the panel is in the page.
         Effect::new(move |_| {
             if let Some(panel) = panel.get() {
                 focus_first(&panel);
+            }
+        });
+        // Another help in the same panel is read from its start.
+        let title = title.clone();
+        Effect::new(move |_| {
+            title.get();
+            if let Some(body) = body.get_untracked() {
+                body.set_scroll_top(0);
+            }
+        });
+        // What opens over the page takes the place of the help, and has the focus itself.
+        let modals = modals_opened();
+        let before = modals.get_untracked();
+        Effect::new(move |_| {
+            if modals.get() != before {
+                open.try_set(false);
             }
         });
         // Escape closes wherever the focus is, so the window listens.
@@ -160,13 +190,11 @@ fn OpenPanel(help: Help, on_close: Callback<()>) -> impl IntoView {
             if event.key() != "Escape" || event.is_composing() {
                 return;
             }
-            // A dialog or a side panel over the page keeps its Escape to itself.
-            let under_dialog = !elements(document().query_selector_all("dialog:modal")).is_empty();
             // What else uses the key, such as an open list, prevents its default. It may hear of
             // the key after this listener, so the answer is read once the key has been everywhere.
             set_timeout(
                 move || {
-                    let taken = under_dialog || event.default_prevented();
+                    let taken = event.default_prevented();
                     key_down(&event.key(), event.repeat(), taken, on_close);
                 },
                 Duration::ZERO,
@@ -177,12 +205,23 @@ fn OpenPanel(help: Help, on_close: Callback<()>) -> impl IntoView {
 
     let parts = parts
         .into_iter()
-        .map(|Part { heading, text }| {
-            view! {
-                <h3 class="page-help-heading">{move || heading.get()}</h3>
-                <p class="page-help-text">{move || text.get()}</p>
-            }
-        })
+        .map(
+            |Part {
+                 heading,
+                 text,
+                 hidden,
+             }| {
+                move || {
+                    let (heading, text) = (heading.clone(), text.clone());
+                    (!hidden.get()).then(|| {
+                        view! {
+                            <h3 class="page-help-heading">{move || heading.get()}</h3>
+                            <p class="page-help-text">{move || text.get()}</p>
+                        }
+                    })
+                }
+            },
+        )
         .collect_view();
 
     view! {
@@ -206,7 +245,7 @@ fn OpenPanel(help: Help, on_close: Callback<()>) -> impl IntoView {
                     small=true
                 />
             </div>
-            <div class="page-help-body" data-scrolls="true">
+            <div node_ref=body class="page-help-body" data-scrolls="true">
                 {parts}
             </div>
         </aside>

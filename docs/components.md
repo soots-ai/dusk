@@ -690,8 +690,10 @@ it stands between the head and the body.
 `components::page_help::PageHelp`, the explanation of a page: a round question mark button at the
 lower right, and the panel it opens at the right side, at most 360 px wide, in place of the button.
 Unlike the [side panel](#side-panel) it is not modal: it does not dim the page, and the page beside
-it stays usable. It is styled by `.page-help-button` and `.page-help` in `crates/client/style.css`,
-takes its head from the side panel and closes with the [button](#button).
+it stays usable. A [dialog](#dialog) or a side panel that opens closes it. It is styled by
+`.page-help-button` and `.page-help` in `crates/client/style.css`, takes its head from the side
+panel and closes with the [button](#button). The workspace has one for all its pages: an area gives
+the text of its pages, see [areas](areas.md#the-help-of-a-page).
 
 | Input | Meaning |
 |---|---|
@@ -699,7 +701,7 @@ takes its head from the side panel and closes with the [button](#button).
 | `title` | The visible title of the panel |
 | `intro` | The introduction below the title |
 | `close_label` | The accessible name of the close button, which shows a cross |
-| `parts` | Optional. The parts of the body: `Part::new(heading, text)` |
+| `parts` | Optional. The parts of the body: `Part::new(heading, text)`, with `.hidden(signal)` for one that is not always there |
 | `hidden` | Optional. Not rendered at all |
 
 The component opens and closes the panel itself. The caller puts it in a positioned element, such
@@ -716,11 +718,11 @@ parts are headings.
 | Tab, Shift+Tab | Reach the button. From the open panel, go on to its controls and out to the page. A body that scrolls is a stop of its own |
 | Enter or Space on the button | Opens, and moves the focus to the close button |
 | Arrow keys, Page Up, Page Down, Home, End | With the focus in a body that scrolls, scroll it |
-| Escape | Closes, wherever the focus is. With a dialog, a side panel, an open list or an open menu, only that closes |
+| Escape | Closes, wherever the focus is. With an open list or an open menu, only that closes |
 | Enter or Space on the close button | Closes |
 
-Closing with Escape or with the close button gives the focus to the help button. An Enter that is
-held down counts once.
+Closing with Escape or with the close button gives the focus to the help button. A dialog or a side
+panel that opens keeps the focus. An Enter that is held down counts once.
 
 | State | Applies | Behaviour, or why not |
 |---|---|---|
@@ -731,9 +733,8 @@ held down counts once.
 | Read only | No | A help holds no value of its own |
 
 The mockup does not have a Tab stop or focus mark for a body that scrolls, or a title long enough to
-wrap, so these are not compared. It differs in three ways: it shows the name of the button as a
-tooltip, which the component does not; it closes the help when a dialog opens, while here the help
-stays open below it; and its pictures are its own, with thinner lines than the icons of the library.
+wrap, so these are not compared. It differs in one way: its pictures are its own, with thinner lines
+than the icons of the library.
 
 ## Page header
 

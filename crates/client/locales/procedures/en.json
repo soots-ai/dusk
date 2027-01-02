@@ -1,3 +1,19 @@
 {
-  "nav.procedures": "Procedures"
+  "nav.procedures": "Procedures",
+  "procedures.help.intro": "A procedure is a guided piece of work from a procedure pack.",
+  "procedures.help.checklist.title": "Checklist",
+  "procedures.help.checklist.text": "The work packages in phases, each with steps and an owner. Ticking steps is how progress is made.",
+  "procedures.help.overview.title": "Overview",
+  "procedures.help.overview.text": "The aim, the goals, the phases and what is needed from management. The goals turn to yes from the checklist.",
+  "procedures.help.templates.title": "Templates",
+  "procedures.help.templates.text": "Ready-made documents that the work packages ask you to fill in or send.",
+  "procedures.help.brief.title": "The brief",
+  "procedures.help.brief.text": "Why the procedure exists, its scope, who is involved and its limits.",
+  "procedures.help.history.title": "History",
+  "procedures.help.history.text": "Who changed what in this procedure, and when.",
+  "procedures.help.settings.title": "Settings",
+  "procedures.help.settings.text": "The name and owner of the procedure, and archiving it.",
+  "procedures.help.fit.title": "How they fit",
+  "procedures.help.fit.text": "The brief says why. The checklist is the work, using the templates. The overview shows where that work leads.",
+  "procedures.help.fit.with-history": "The brief says why. The checklist is the work, using the templates. The overview shows where that work leads. History records it."
 }
