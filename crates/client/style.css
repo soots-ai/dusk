@@ -177,6 +177,10 @@ pre {
   }
 }
 
+.setbody > .card + .card {
+  margin-top: var(--space-md);
+}
+
 /* One setting: its name and what it does, and at the right its value or its choices. */
 .setting {
   display: flex;
@@ -198,10 +202,6 @@ pre {
 .setting-text span {
   font-size: var(--font-size-sm);
   color: var(--color-muted);
-}
-
-.setbody > .card + .card {
-  margin-top: var(--space-md);
 }
 
 /* The invitations, in the settings, and their dialogs. */
