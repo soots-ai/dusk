@@ -355,12 +355,12 @@ async fn create(
         let (_turn, mut connection) = guard.sign_in.connect().await?;
         let mut transaction = connection.begin().await?;
         // Of creations at the same moment, the others wait here and then find this one.
-        let installed: Option<(String, String)> =
-            sqlx::query_as("SELECT title, version FROM installed_pack WHERE pack = $1 FOR UPDATE")
+        let installed: Option<String> =
+            sqlx::query_scalar("SELECT title FROM installed_pack WHERE pack = $1 FOR UPDATE")
                 .bind(&pack)
                 .fetch_optional(&mut *transaction)
                 .await?;
-        let Some((pack_name, version)) = installed else {
+        let Some(pack_name) = installed else {
             return Ok(Err(refusal::not_found()));
         };
         let active = active(&mut transaction, &pack).await?.unwrap_or_default();
@@ -377,7 +377,7 @@ async fn create(
         .bind(id)
         .bind(name)
         .bind(&pack)
-        .bind(&version)
+        .bind(&outline.version)
         .bind(filled.sponsor)
         .bind(types::Json(&answers))
         .bind(types::Json(&outline.plan))
@@ -403,7 +403,7 @@ async fn create(
             action: security_events::PROCEDURE_CREATED,
             actor: Some(person.id),
             initiator: None,
-            payload: json!({ "procedure": id, "pack": pack_name, "version": version }),
+            payload: json!({ "procedure": id, "pack": pack_name, "version": outline.version }),
         };
         security_events::write(&mut transaction, event).await?;
         transaction.commit().await?;

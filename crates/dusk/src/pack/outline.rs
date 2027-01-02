@@ -10,6 +10,8 @@ pub(crate) type Words = BTreeMap<String, String>;
 
 #[derive(Debug, Default)]
 pub(crate) struct Outline {
+    /// The version of the pack that the rest was read from.
+    pub version: String,
     /// How many procedures from the pack can be active at once. None: as many as wanted.
     pub max_active: Option<i64>,
     /// The questions of `intake.toml`, in its order.

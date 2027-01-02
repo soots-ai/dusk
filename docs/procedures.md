@@ -22,6 +22,10 @@ The person who creates a procedure is its owner. The procedure keeps the answers
 the pack it started from and that version's phases and work packages. It has its own address,
 `/procedures/<id>`, and everyone who may view it can open that.
 
+The questions, phases and work packages are those of the pack that ships with the server, and the
+version that the procedure keeps is the version of that pack. After a server update it can be newer
+than the version shown as installed.
+
 A pack says [how many procedures](procedure-packs.md#packtoml) from it can be active at once. The
 bundled pack allows one. Every procedure is active: none can be archived yet.
 

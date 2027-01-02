@@ -63,6 +63,7 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
     if !is_version(&version) {
         return Err(about.refuse("version", "must be three numbers, such as 1.0.0"));
     }
+    pack.outline.version.clone_from(&version);
     let author = about.line("author")?;
     let description = about.line("description")?;
     pack.name_text(&about, "description", description.clone())?;

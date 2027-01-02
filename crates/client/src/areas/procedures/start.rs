@@ -230,6 +230,14 @@ impl Form {
         self.save();
     }
 
+    /// Saves a change the person made to the review. Once they create, nothing more is saved.
+    fn edited(self) {
+        self.said.set(None);
+        if !self.busy.get_untracked() {
+            self.save();
+        }
+    }
+
     /// Saves what is on screen. One save runs at a time, and the next one takes all that changed
     /// in between.
     fn save(self) {
@@ -677,7 +685,7 @@ fn reviewed(form: Form) -> impl IntoView {
         let mut sponsors = sponsors().into_iter();
         if let Some((id, _)) = sponsors.find(|(_, other)| *other == label) {
             form.sponsor.set(id);
-            form.save();
+            form.edited();
         }
     };
     let row = |name: String, value: String| {
@@ -726,6 +734,7 @@ fn reviewed(form: Form) -> impl IntoView {
             on_input=move |name| {
                 form.name_wrong.set(None);
                 form.name.set(name);
+                form.edited();
             }
         />
         <p class="start-hint">{t("procedures.review.name.hint")}</p>
