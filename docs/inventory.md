@@ -16,6 +16,18 @@ Every signed in person with a role sees the inventory. Adding and changing takes
 `edit_records`: without it the buttons are not there, and the server [refuses](refusals.md) the
 request.
 
+## Search, filter and sort
+
+The field above the list searches by a part of the name, whatever the letter case. **Filters** has
+**Type** and **Criticality**, and the heading **Name** sorts by name, either way. Without it the
+oldest record comes first. The server searches, filters, sorts and counts, over the records that
+the person may view and no others. The page gets 50 records at a time: **Show more** gets the next
+ones.
+
+**Save for next time** keeps the search, the filters and the sort for the person who saves, and for
+no one else: the list opens like that for them, in any browser. **Clear**, and **Show everything**,
+show all records again and remove what was saved.
+
 ## Open a record
 
 A click on a row, or on the name in it, opens the record in a side window over the list. The
@@ -40,10 +52,31 @@ All kinds are in the table `inventory_record`. Every record has one row in the
 
 | Request | Takes | Answer |
 | --- | --- | --- |
-| `GET /api/inventory` | `view` | 200 with the records, oldest first |
+| `GET /api/inventory` | `view` | 200 with a part of the list |
 | `GET /api/inventory/{id}` | `view` | 200 with the record |
 | `POST /api/inventory` | `edit_records` | 201 with the new record |
 | `PUT /api/inventory/{id}` | `edit_records` | 200 with the changed record |
+| `GET /api/inventory/saved-view` | `view` | 200 with the person's saved view, or `null` |
+| `PUT /api/inventory/saved-view` | `view` | 200 with the view, which is now saved |
+| `DELETE /api/inventory/saved-view` | `view` | 200 with `null`: nothing is saved |
+
+`GET /api/inventory` reads these query parameters, each of which can be left out: `search`, `type`
+(`system`, `third_party`, `data` or `operation`), `criticality`, `order` (`asc` or `desc`, by
+name) and `from`, the number of records to pass over. Anything else in one of them gives 400. The
+answer holds at most 50 records:
+
+```json
+{"items":[…],"matched":120,"total":500}
+```
+
+`total` counts the records, and `matched` those that the search and the filters leave. `matched`
+is left out when there are none.
+
+A saved view is JSON such as:
+
+```json
+{"search":"","type":"system","criticality":null,"order":"desc"}
+```
 
 `POST` takes JSON such as:
 

@@ -204,43 +204,51 @@ pre {
 /* The search field takes the width beside the button of the filters. */
 .events-actions,
 .events-tools,
-.events-panel-actions {
+.events-panel-actions,
+.list-tools,
+.list-panel-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
 }
 
-.events-tools {
+.events-tools,
+.list-tools {
   margin-bottom: var(--space-cell);
 }
 
-.events-tools .field-input.table-search {
+.events-tools .field-input.table-search,
+.list-tools .field-input.table-search {
   flex: 1 1 var(--width-message-text);
   width: auto;
   margin-bottom: 0;
 }
 
-.events-filters {
+.events-filters,
+.list-filters {
   margin-bottom: var(--space-cell);
   padding: var(--space-md) var(--space-lg) var(--space-lg);
   border: var(--width-border) solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
-.events-fields {
+.events-fields,
+.list-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(var(--width-message-text), 100%), 1fr));
   gap: var(--space-section-group);
   margin-bottom: var(--space-section-group);
 }
 
-.events-fields .field-input {
+.events-fields .field-input,
+.list-fields .field-input {
   width: 100%;
 }
 
 /* What the list is filtered by, as wide as its words. */
-.events-filtered {
+.events-filtered,
+.list-filtered {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -257,13 +265,15 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.events-filtered-icon {
+.events-filtered-icon,
+.list-filtered-icon {
   flex: none;
   width: var(--size-icon);
   height: var(--size-icon);
 }
 
-.events-link .button[data-quiet] {
+.events-link .button[data-quiet],
+.list-link .button[data-quiet] {
   color: var(--color-link);
   text-decoration: underline;
 }
@@ -274,7 +284,8 @@ pre {
 
 .events-filtered + .card,
 .events-tools ~ .card,
-.events-tools ~ .empty-state {
+.events-tools ~ .empty-state,
+.list-more {
   margin-top: var(--space-cell);
 }
 

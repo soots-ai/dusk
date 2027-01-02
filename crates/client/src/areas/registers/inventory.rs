@@ -1,6 +1,8 @@
 //! The inventory register: the list, one record in its window and on its page, and the form that
 //! adds or changes a record. The server decides what a person may do; see docs/inventory.md.
 
+mod list;
+
 use std::pin::pin;
 
 use futures::future::{select, Either};
@@ -10,11 +12,13 @@ use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
 use leptos_router::hooks::{use_location, use_navigate, use_query_map};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
+use self::list::List;
 use crate::{
     areas::records::{self, Detail, Loaded, Problem, RecordPage, RecordWindow, Terms},
     capability::{Capabilities, Capability},
     components::{
         button::{Button, ButtonKind},
+        card::Card,
         dialog::Dialog,
         select::Select,
         table::Table,
@@ -234,12 +238,10 @@ fn criticality(value: Criticality) -> impl IntoView {
     view! { <span class:muted=value == Criticality::unknown>{t(value.key())}</span> }
 }
 
-/// `/registers`: every record of the inventory.
+/// `/registers`: the inventory, as the server narrows and sorts it for the person.
 #[component]
 pub fn Register() -> impl IntoView {
-    let items = RwSignal::new(None::<Result<Vec<Item>, Failure>>);
-    let address = Memo::new(|_| Some("/api/inventory".to_string()));
-    load(address, items);
+    let list = List::new();
     let adding = RwSignal::new(false);
 
     // The record in the window is the one that the address names.
@@ -285,9 +287,9 @@ pub fn Register() -> impl IntoView {
     });
     let changed = Callback::new(move |item: Item| {
         editing.set(false);
-        items.update(|items| {
-            if let Some(Ok(items)) = items {
-                if let Some(old) = items.iter_mut().find(|old| old.id == item.id) {
+        list.shown.update(|shown| {
+            if let Some(Ok(shown)) = shown {
+                if let Some(old) = shown.items.iter_mut().find(|old| old.id == item.id) {
                     *old = item.clone();
                 }
             }
@@ -297,8 +299,8 @@ pub fn Register() -> impl IntoView {
         }
     });
     let show_row = Callback::new(move |at: usize| {
-        let id = items.with_untracked(|items| match items {
-            Some(Ok(items)) => items.get(at).map(|item| item.id.clone()),
+        let id = list.shown.with_untracked(|shown| match shown {
+            Some(Ok(shown)) => shown.items.get(at).map(|item| item.id.clone()),
             _ => None,
         });
         if let Some(id) = id {
@@ -307,7 +309,10 @@ pub fn Register() -> impl IntoView {
     });
 
     let rows = Signal::derive(move || {
-        let records = items.get().and_then(Result::ok).unwrap_or_default();
+        let records = list.shown.with(|shown| match shown {
+            Some(Ok(shown)) => shown.items.clone(),
+            _ => Vec::new(),
+        });
         records
             .into_iter()
             .map(|item| {
@@ -346,26 +351,21 @@ pub fn Register() -> impl IntoView {
     .into_iter()
     .map(|key| t(key).into())
     .collect();
-    let loading =
-        Signal::derive(move || items.with(Option::is_none).then(|| t("inventory.loading")));
+    let loading = Signal::derive(move || {
+        list.shown
+            .with(Option::is_none)
+            .then(|| t("inventory.loading"))
+    });
     let failed = Signal::derive(move || {
-        items
-            .with(|items| matches!(items, Some(Err(_))))
+        list.shown
+            .with(|shown| matches!(shown, Some(Err(_))))
             .then(|| t("inventory.load-failed"))
     });
-    let count = Signal::derive(move || {
-        items.with(|items| match items {
-            Some(Ok(items)) => u32::try_from(items.len()).ok(),
-            _ => None,
-        })
-    });
-    let added = Callback::new(move |item: Item| {
+    let count = Signal::derive(move || list.total());
+    let added = Callback::new(move |_: Item| {
         adding.set(false);
-        items.update(|items| {
-            if let Some(Ok(items)) = items {
-                items.push(item);
-            }
-        });
+        // The server says where the new record stands.
+        list.load();
     });
 
     view! {
@@ -388,15 +388,21 @@ pub fn Register() -> impl IntoView {
             selected=0
             on_select=|_: usize| {}
         />
-        <Table
-            name=t("inventory.title")
-            columns=columns
-            rows=rows
-            empty_text=t("inventory.empty")
-            loading=loading
-            error=failed
-            on_row_press=show_row
-        />
+        {list.tools()}
+        <Card title=move || list.heading() hidden=list.nothing_matches()>
+            <Table
+                name=t("inventory.title")
+                columns=columns.clone()
+                rows=rows
+                empty_text=t("inventory.empty")
+                loading=loading
+                error=failed
+                sortable=vec![0]
+                sorted=list.sorted
+                on_row_press=show_row
+            />
+        </Card>
+        {list.below()}
         <RecordWindow
             terms=TERMS
             open=Signal::derive(move || open.with(Option::is_some))
