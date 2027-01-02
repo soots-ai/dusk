@@ -142,8 +142,9 @@ impl Entry {
 }
 
 /// What to show of the payload: its values. A refusal's outcome is its action, and a changed
-/// value shows as the old and the new one.
-fn detail(payload: Value, invited: &HashMap<String, String>) -> (bool, String) {
+/// value shows as the old and the new one, after the person it is about if there is one.
+/// `addresses` holds the email address behind each id of an account, invitation or person.
+fn detail(payload: Value, addresses: &HashMap<String, String>) -> (bool, String) {
     let text = |value: Value| match value {
         Value::String(text) => text,
         other => other.to_string(),
@@ -157,6 +158,21 @@ fn detail(payload: Value, invited: &HashMap<String, String>) -> (bool, String) {
             format!("{} → {}", text(old.clone()), text(new.clone())),
         );
     }
+    if let (3, Some(person), Some(old), Some(new)) = (
+        fields.len(),
+        fields.get("person"),
+        fields.get("old"),
+        fields.get("new"),
+    ) {
+        let person = text(person.clone());
+        let person = addresses.get(&person).cloned().unwrap_or(person);
+        // A person who joined without a role had none.
+        let old = match old {
+            Value::Null => "none".to_string(),
+            old => text(old.clone()),
+        };
+        return (false, format!("{person}, {old} → {}", text(new.clone())));
+    }
     let denied = fields.get("outcome").and_then(Value::as_str) == Some("denied");
     if denied {
         fields.remove("outcome");
@@ -166,7 +182,7 @@ fn detail(payload: Value, invited: &HashMap<String, String>) -> (bool, String) {
         .map(|(name, value)| {
             let value = text(value);
             // An invitation names itself or the account, whose address says more to a reader.
-            match invited.get(&value) {
+            match addresses.get(&value) {
                 Some(email) if name == "account" || name == "invitation" => email.clone(),
                 _ => value,
             }
@@ -188,9 +204,10 @@ struct Stored {
 
 /// Every event, newest first.
 async fn read(connection: &mut PgConnection) -> Result<Vec<Entry>, sqlx::Error> {
-    let invited: HashMap<String, String> = sqlx::query_as(
+    let addresses: HashMap<String, String> = sqlx::query_as(
         "SELECT account, email FROM invitation WHERE account IS NOT NULL \
-         UNION ALL SELECT id::text, email FROM invitation",
+         UNION ALL SELECT id::text, email FROM invitation \
+         UNION ALL SELECT id::text, email FROM person",
     )
     .fetch_all(&mut *connection)
     .await?
@@ -208,14 +225,14 @@ async fn read(connection: &mut PgConnection) -> Result<Vec<Entry>, sqlx::Error> 
     .await?;
     Ok(stored
         .into_iter()
-        .map(|stored| entry(stored, &invited))
+        .map(|stored| entry(stored, &addresses))
         .collect())
 }
 
-fn entry(stored: Stored, invited: &HashMap<String, String>) -> Entry {
+fn entry(stored: Stored, addresses: &HashMap<String, String>) -> Entry {
     let content = stored.content.unwrap_or_default();
     let payload = serde_json::from_str(&content).unwrap_or(Value::String(content));
-    let (denied, detail) = detail(payload, invited);
+    let (denied, detail) = detail(payload, addresses);
     let (action, capability) = match denied {
         true => (DENIED.to_string(), Some(stored.action)),
         false => (stored.action, None),

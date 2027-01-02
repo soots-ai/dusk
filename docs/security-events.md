@@ -11,6 +11,7 @@ before. So a change or a removal shows when the hashes are computed again.
 | `invitation.resent` | a person sends an expired invitation again | the person who asked | `{"invitation":"<id>","role":"<role>"}` |
 | `invitation.removed` | a person removes an invited person | the person who asked | `{"invitation":"<id>"}` |
 | `invitation.accepted` | an invited person [joins](sign-in.md#joining) | the person who joined | `{"invitation":"<id>","role":"<role>"}` |
+| `role.changed` | an administrator [changes a person's role](sign-in.md#change-a-role) | the person who asked | `{"person":"<id>","old":"member","new":"viewer"}`; `old` is `null` for a person who had no role |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
 | `account.recovery` | [`dusk recover`](image.md#recover-an-administrator) is run | none: nobody is signed in on the host's console | `{"outcome":"<outcome>","person":"<id>"}`, see below |
 | `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |
@@ -49,7 +50,7 @@ sees that the list is not available for their role.
 | When | `occurred_at` in UTC, as `YYYY-MM-DD HH:MM`. The filters take these days |
 | Who | the email address of the acting person, or that it was the server's console |
 | Action | the action in words. Every [refusal](refusals.md) is **Action denied** |
-| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, an invitation's `invitation` or `account` shows as the invited email address, and a changed setting as `old → new` |
+| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, an invitation's `invitation` or `account` shows as the invited email address, a changed setting as `old → new`, and a changed role as the person's email address and `old → new`, with `none` for no role |
 | Hash | the first 8 hexadecimal digits of `hash` |
 
 The newest event is first. **Save for next time** keeps the search and the filters of the signed

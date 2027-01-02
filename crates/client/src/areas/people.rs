@@ -1,0 +1,515 @@
+//! The people of the organization, in the settings: who has which role, and the dialog to change
+//! one. The server decides and stores: this asks and shows. See `docs/sign-in.md`.
+
+use std::pin::pin;
+
+use futures::future::{select, Either};
+use gloo_net::http::{Request, Response};
+use gloo_timers::future::TimeoutFuture;
+use leptos::{prelude::*, task::spawn_local};
+use serde::{Deserialize, Serialize};
+
+use super::{role_name, role_texts, Area};
+use crate::{
+    capability::Capability,
+    components::{
+        badge::{Badge, BadgeKind},
+        banner::{Banner, MessageKind},
+        button::{Button, ButtonKind},
+        card::Card,
+        dialog::Dialog,
+        person::Person,
+        select::Select,
+        table::Table,
+        toast::{Toast, ToastStack},
+    },
+    i18n::{t, t_with},
+    icons::Icon,
+    recent_sign_in::SignInPrompt,
+    sign_in,
+};
+
+pub const AREA: Area = Area {
+    texts: [
+        include_str!("../../locales/people/en.json"),
+        include_str!("../../locales/people/nl.json"),
+    ],
+    ..Area::EMPTY
+};
+
+const API: &str = "/api/people";
+/// How long a toast that only confirms stays, in milliseconds.
+const CONFIRMED_MS: u32 = 5_000;
+
+/// What the server lists.
+#[derive(Clone, Deserialize)]
+struct Listed {
+    /// The roles that a person can be given.
+    roles: Vec<String>,
+    /// The role that the dialog starts with for a person who has none.
+    default_role: String,
+    people: Vec<Member>,
+}
+
+#[derive(Clone, Deserialize)]
+struct Member {
+    id: String,
+    email: String,
+    name: Option<String>,
+    role: Option<String>,
+    status: String,
+    may_change: bool,
+}
+
+impl Member {
+    /// What the person is called: by name, when one was given.
+    fn called(&self) -> String {
+        self.name.clone().unwrap_or_else(|| self.email.clone())
+    }
+
+    /// The first letters of the first two words of a name, else the first two of the address.
+    fn initials(&self) -> String {
+        let letters: String = match &self.name {
+            Some(name) if name.split_whitespace().nth(1).is_some() => name
+                .split_whitespace()
+                .take(2)
+                .filter_map(|word| word.chars().next())
+                .collect(),
+            _ => self.called().chars().take(2).collect(),
+        };
+        letters.to_uppercase()
+    }
+}
+
+/// The person of the open dialog.
+#[derive(Clone)]
+struct Chosen {
+    id: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+struct Typed {
+    role: String,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    reason: String,
+}
+
+/// Why the server did not do what was asked.
+#[derive(Clone, Copy)]
+enum Trouble {
+    LastAdministrator,
+    OwnRole,
+    NotAllowed,
+    /// Refused until the person signs in again.
+    SignInAgain,
+    /// The list is not as it is any more.
+    Changed,
+    Failed,
+}
+
+impl Trouble {
+    /// The key of the text that says it.
+    fn text(self) -> &'static str {
+        match self {
+            Self::LastAdministrator => "people.error.last-administrator",
+            Self::OwnRole => "people.error.own-role",
+            Self::NotAllowed => "people.error.not-allowed",
+            _ => "people.error.failed",
+        }
+    }
+}
+
+/// Sends `request`. A person whose session has ended leaves the workspace.
+async fn send(request: Result<Request, gloo_net::Error>) -> Result<Response, Trouble> {
+    let request = request.map_err(|_| Trouble::Failed)?;
+    let answer = pin!(async {
+        let response = request.send().await.map_err(|_| Trouble::Failed)?;
+        if response.ok() {
+            return Ok(response);
+        }
+        let refusal = response.json::<Refusal>().await;
+        let reason = refusal.map(|refusal| refusal.reason).unwrap_or_default();
+        if let Some(address) = sign_in::destination(response.status(), &reason) {
+            // Fails only for an address that is none, which these are not.
+            let _ = window().location().replace(address);
+        }
+        Err(match reason.as_str() {
+            "last_administrator" => Trouble::LastAdministrator,
+            "own_role" => Trouble::OwnRole,
+            "not_allowed" => Trouble::NotAllowed,
+            "sign_in_not_recent" => Trouble::SignInAgain,
+            "person_not_active" => Trouble::Changed,
+            _ if response.status() == 404 => Trouble::Changed,
+            _ => Trouble::Failed,
+        })
+    });
+    match select(answer, TimeoutFuture::new(sign_in::LIMIT_MS)).await {
+        Either::Left((answer, _)) => answer,
+        Either::Right(_) => Err(Trouble::Failed),
+    }
+}
+
+async fn fetch() -> Result<Listed, Trouble> {
+    let response = send(Request::get(API).build()).await?;
+    response.json().await.map_err(|_| Trouble::Failed)
+}
+
+/// What is on screen. Every field is a signal, so the dialog's contents can all hold it.
+#[derive(Clone, Copy)]
+struct Page {
+    /// `None`: on its way. `Some(None)`: the server did not say.
+    listed: RwSignal<Option<Option<Listed>>>,
+    /// The list is asked for again after a failure.
+    retrying: RwSignal<bool>,
+    /// The person whose role the dialog changes.
+    changing: RwSignal<Option<Chosen>>,
+    /// The role chosen in the dialog.
+    role: RwSignal<String>,
+    /// What went wrong with the last change: the key of its text.
+    wrong: RwSignal<Option<&'static str>>,
+    /// A request is under way.
+    busy: RwSignal<bool>,
+    sign_in_again: RwSignal<bool>,
+    /// What just happened.
+    said: RwSignal<Option<(MessageKind, String)>>,
+    /// Counts what was said, so that an older timer leaves a newer text.
+    saying: StoredValue<u32>,
+}
+
+impl Page {
+    fn new() -> Self {
+        Self {
+            listed: RwSignal::new(None),
+            retrying: RwSignal::new(false),
+            changing: RwSignal::new(None),
+            role: RwSignal::new(String::new()),
+            wrong: RwSignal::new(None),
+            busy: RwSignal::new(false),
+            sign_in_again: RwSignal::new(false),
+            said: RwSignal::new(None),
+            saying: StoredValue::new(0),
+        }
+    }
+
+    fn load(self) {
+        spawn_local(async move {
+            let answer = fetch().await;
+            // The page may be gone by now.
+            let _ = self.retrying.try_set(false);
+            let _ = self.listed.try_set(Some(answer.ok()));
+        });
+    }
+
+    /// Asks for the list after a change that was saved. Without an answer the list stays, which
+    /// has the change already.
+    fn reload(self) {
+        spawn_local(async move {
+            if let Ok(listed) = fetch().await {
+                let _ = self.listed.try_set(Some(Some(listed)));
+            }
+        });
+    }
+
+    fn retry(self) {
+        if !self.retrying.get_untracked() {
+            self.retrying.set(true);
+            self.load();
+        }
+    }
+
+    fn say(self, kind: MessageKind, text: String) {
+        self.saying.update_value(|saying| *saying += 1);
+        let saying = self.saying.get_value();
+        self.said.set(Some((kind, text)));
+        // An error stays until the person closes it.
+        if !matches!(kind, MessageKind::Error) {
+            spawn_local(async move {
+                TimeoutFuture::new(CONFIRMED_MS).await;
+                if self.saying.try_get_value() == Some(saying) {
+                    let _ = self.said.try_set(None);
+                }
+            });
+        }
+    }
+
+    fn start_changing(self, member: &Member) {
+        let role = member.role.clone().or_else(|| {
+            self.listed.with_untracked(|listed| {
+                let listed = listed.as_ref().and_then(Option::as_ref);
+                listed.map(|listed| listed.default_role.clone())
+            })
+        });
+        self.role.set(role.unwrap_or_default());
+        self.wrong.set(None);
+        self.changing.set(Some(Chosen {
+            id: member.id.clone(),
+            name: member.called(),
+        }));
+    }
+
+    /// Whether the dialog of the person `id` is still open.
+    fn is_changing(self, id: &str) -> bool {
+        self.changing
+            .with_untracked(|chosen| chosen.as_ref().is_some_and(|chosen| chosen.id == id))
+    }
+
+    fn save(self) {
+        let Some(Chosen { id, .. }) = self.changing.get_untracked() else {
+            return;
+        };
+        if self.busy.get_untracked() {
+            return;
+        }
+        self.busy.set(true);
+        self.wrong.set(None);
+        self.said.set(None);
+        let role = self.role.get_untracked();
+        spawn_local(async move {
+            let typed = Typed { role: role.clone() };
+            let request = Request::post(&format!("/api/people/{id}/role")).json(&typed);
+            let answer = send(request).await;
+            // The page may be gone by now.
+            if self.busy.try_get_untracked().is_none() {
+                return;
+            }
+            self.busy.set(false);
+            match answer {
+                Ok(_) => self.saved(&id, role),
+                Err(trouble) => self.refused(&id, trouble),
+            }
+        });
+    }
+
+    fn saved(self, id: &str, role: String) {
+        if self.is_changing(id) {
+            self.changing.set(None);
+        }
+        self.listed.update(|listed| {
+            let people = listed.iter_mut().flatten();
+            let mut people = people.flat_map(|listed| &mut listed.people);
+            if let Some(member) = people.find(|member| member.id == id) {
+                member.role = Some(role);
+            }
+        });
+        self.say(MessageKind::Info, t("people.changed"));
+        self.reload();
+    }
+
+    fn refused(self, id: &str, trouble: Trouble) {
+        if matches!(trouble, Trouble::SignInAgain) {
+            self.changing.set(None);
+            self.sign_in_again.set(true);
+            return;
+        }
+        // The dialog says it, or a toast once the person has closed the dialog.
+        if self.is_changing(id) {
+            self.wrong.set(Some(trouble.text()));
+        } else {
+            self.say(MessageKind::Error, t(trouble.text()));
+        }
+        // What was refused says that the list may be out of date.
+        if !matches!(trouble, Trouble::Failed) {
+            self.load();
+        }
+    }
+}
+
+/// The card with the people and their roles, and its dialog.
+#[component]
+pub fn People() -> impl IntoView {
+    let page = Page::new();
+    page.load();
+
+    let loading = Memo::new(move |_| {
+        page.listed
+            .with(Option::is_none)
+            .then(|| t("people.loading"))
+    });
+    // A memo: another failed try leaves the button, and the focus on it, where they are.
+    let failed = Memo::new(move |_| page.listed.with(|listed| matches!(listed, Some(None))));
+    let rows = Signal::derive(move || {
+        page.listed.with(|listed| {
+            let listed = listed.as_ref().and_then(Option::as_ref);
+            listed
+                .map(|listed| {
+                    listed
+                        .people
+                        .iter()
+                        .map(|member| row(page, member.clone()))
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+    });
+
+    view! {
+        <Card
+            title=t("people.title")
+            description=Some(t("people.description"))
+            loading=loading
+        >
+            {move || {
+                if failed.get() {
+                    view! {
+                        <Banner
+                            text=t("people.load-failed")
+                            kind=MessageKind::Error
+                            close_label=t("state.retry")
+                            on_close=move |()| page.retry()
+                            loading=page.retrying
+                        />
+                    }
+                        .into_any()
+                } else {
+                    view! {
+                        <Table
+                            name=t("people.title")
+                            columns=[
+                                "people.column.person",
+                                "people.column.role",
+                                "people.column.status",
+                            ]
+                                .into_iter()
+                                .map(|key| t(key).into())
+                                // The buttons need no heading.
+                                .chain([String::new().into()])
+                                .collect()
+                            rows=rows
+                            empty_text=t("people.empty")
+                        />
+                    }
+                        .into_any()
+                }
+            }}
+        </Card>
+        {change_dialog(page)}
+        <SignInPrompt open=page.sign_in_again/>
+        {toast(page)}
+    }
+}
+
+/// The cells of one person.
+fn row(page: Page, member: Member) -> Vec<ViewFn> {
+    let person = {
+        let (called, initials) = (member.called(), member.initials());
+        let email = member.name.is_some().then(|| member.email.clone());
+        ViewFn::from(move || {
+            view! {
+                <Person name=called.clone() initials=initials.clone()/>
+                {email.clone().map(|email| view! { <div class="people-sub">{email}</div> })}
+            }
+        })
+    };
+    let role = {
+        let role = match &member.role {
+            Some(key) => role_name(key),
+            None => t("people.role.none"),
+        };
+        ViewFn::from(move || role.clone())
+    };
+    let status = {
+        let status = member.status.clone();
+        ViewFn::from(move || {
+            let (text, kind) = match status.as_str() {
+                "active" => (t("people.status.active"), BadgeKind::Good),
+                "suspended" => (t("people.status.suspended"), BadgeKind::Warning),
+                _ => (t("people.status.removed"), BadgeKind::Outlined),
+            };
+            view! { <Badge text=text kind=kind/> }
+        })
+    };
+    let actions = ViewFn::from(move || {
+        let member = member.clone();
+        member.may_change.then(|| {
+            view! {
+                <div class="people-actions">
+                    <Button
+                        label=t("people.change")
+                        icon=Icon::UserCog
+                        kind=ButtonKind::Quiet
+                        small=true
+                        capability=Capability::ManagePeople
+                        on_press=move |()| page.start_changing(&member)
+                    />
+                </div>
+            }
+        })
+    });
+    vec![person, role, status, actions]
+}
+
+/// The dialog that changes a role, with what the chosen role can do.
+fn change_dialog(page: Page) -> impl IntoView {
+    let title = move || {
+        let name = page
+            .changing
+            .with(|chosen| chosen.as_ref().map(|chosen| chosen.name.clone()));
+        t_with(
+            "people.change.title",
+            &[("name", &name.unwrap_or_default())],
+        )
+    };
+    let roles = move || {
+        page.listed.with(|listed| {
+            let listed = listed.as_ref().and_then(Option::as_ref);
+            listed
+                .map(|listed| listed.roles.clone())
+                .unwrap_or_default()
+        })
+    };
+
+    view! {
+        <Dialog
+            open=Signal::derive(move || page.changing.with(Option::is_some))
+            title=title
+            text=t("people.change.text")
+            confirm_label=t("people.change.save")
+            cancel_label=t("people.cancel")
+            on_confirm=move |()| page.save()
+            on_cancel=move |()| page.changing.set(None)
+            loading=page.busy
+            error=Signal::derive(move || page.wrong.get().map(t))
+        >
+            <div class="people-role">
+                <Select
+                    label=t("people.change.role")
+                    options=Signal::derive(move || {
+                        roles().iter().map(|key| role_name(key)).collect()
+                    })
+                    value=Signal::derive(move || Some(page.role.with(|key| role_name(key))))
+                    on_change=move |name: String| {
+                        if let Some(key) = roles().into_iter().find(|key| role_name(key) == name) {
+                            page.role.set(key);
+                        }
+                    }
+                />
+                <p class="people-sub">{move || page.role.with(|key| t(role_texts(key).1))}</p>
+            </div>
+        </Dialog>
+    }
+}
+
+fn toast(page: Page) -> impl IntoView {
+    view! {
+        <ToastStack>
+            {move || {
+                page.said
+                    .get()
+                    .map(|(kind, text)| {
+                        view! {
+                            <Toast
+                                text=text
+                                kind=kind
+                                close_label=t("people.close")
+                                on_close=move |()| page.said.set(None)
+                            />
+                        }
+                    })
+            }}
+        </ToastStack>
+    }
+}
