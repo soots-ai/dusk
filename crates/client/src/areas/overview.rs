@@ -4,7 +4,7 @@ use leptos::prelude::*;
 use leptos_router::{hooks::use_navigate, path};
 
 use super::{
-    route,
+    organization, route,
     tasks::data::{load, Failure, Status, Task},
     Area, Link,
 };
@@ -32,6 +32,7 @@ pub const AREA: Area = Area {
         vec![route(path!("/"), || {
             view! {
                 <Page title=t("nav.overview")/>
+                {organization::confirmation()}
                 <NeedsAttention/>
             }
         })]
@@ -39,7 +40,7 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-/// The card with what is blocked.
+/// The card with what is to be done: an unfinished setup and what is blocked.
 #[component]
 fn NeedsAttention() -> impl IntoView {
     let tasks = RwSignal::new(None::<Result<Vec<Task>, Failure>>);
@@ -56,22 +57,28 @@ fn NeedsAttention() -> impl IntoView {
             .with(|tasks| matches!(tasks, Some(Err(_))))
             .then(|| t("overview.load-failed"))
     });
+    let setup_due = organization::setup_due();
     let none = Signal::derive(move || {
         blocked
-            .with(Vec::is_empty)
+            .with(|blocked| blocked.is_empty() && !setup_due.get())
             .then(|| t("overview.attention.none"))
     });
     let count = Signal::derive(move || {
         let answered = tasks.with(|tasks| matches!(tasks, Some(Ok(_))));
-        answered.then(|| match blocked.with(Vec::len) {
-            1 => t("overview.attention.one"),
-            count => t_with("overview.attention.many", &[("count", &count.to_string())]),
-        })
+        answered.then(
+            || match blocked.with(Vec::len) + usize::from(setup_due.get()) {
+                1 => t("overview.attention.one"),
+                count => t_with("overview.attention.many", &[("count", &count.to_string())]),
+            },
+        )
     });
     // A person who may not see tasks has nothing here to attend to.
-    let hidden =
-        Signal::derive(move || tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed)))));
+    let hidden = Signal::derive(move || {
+        !setup_due.get() && tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed))))
+    });
     let navigate = use_navigate();
+    let to = navigate.clone();
+    let open_setup = Callback::new(move |path: &'static str| to(path, Default::default()));
     let row = move |task: Task| {
         let navigate = navigate.clone();
         let page = format!("/tasks/{}", task.id);
@@ -105,7 +112,10 @@ fn NeedsAttention() -> impl IntoView {
             empty=none
             hidden=hidden
         >
-            <ul class="attention">{blocked.get().into_iter().map(row.clone()).collect_view()}</ul>
+            <ul class="attention">
+                {setup_due.get().then(|| organization::setup_item(open_setup))}
+                {blocked.get().into_iter().map(row.clone()).collect_view()}
+            </ul>
         </Card>
     }
 }

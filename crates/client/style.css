@@ -1796,3 +1796,52 @@ main:focus-visible,
 .attention-text .task-note {
   font-weight: 400;
 }
+
+/* The organization's setup page. */
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-width: var(--width-setup);
+}
+
+.setup-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-field);
+}
+
+.setup-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-cell);
+}
+
+.setup-name .field {
+  flex: 1;
+}
+
+.setup-value {
+  min-width: 0;
+  font-size: var(--font-size-lg);
+}
+
+/* The card's title says what its one field is. The label stays for assistive software. */
+.setup .field-label {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.setup-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.setup-forward {
+  display: flex;
+  justify-content: flex-end;
+}

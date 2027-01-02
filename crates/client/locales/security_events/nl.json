@@ -50,6 +50,8 @@
   "events.action.invitation.sent": "Uitnodiging verstuurd",
   "events.action.chain.checked": "Controle van de keten",
   "events.action.checkpoint.exported": "Controlepunt geëxporteerd",
+  "events.action.organization.set_up": "Organisatie ingesteld",
+  "events.action.organization.changed": "Organisatie gewijzigd",
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",
