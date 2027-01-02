@@ -39,6 +39,9 @@ pub const AREA: Area = Area {
 };
 
 const API: &str = "/api/security-settings";
+/// How long a change may take, in milliseconds: longer than the server takes in all, so that the
+/// page does not say that a change did not work which is then made.
+const CHANGE_LIMIT_MS: u32 = 120_000;
 /// How long a toast that only confirms stays, in milliseconds.
 const CONFIRMED_MS: u32 = 5_000;
 /// The maximum session lengths to choose from, in hours.
@@ -144,8 +147,12 @@ enum Trouble {
     Failed,
 }
 
-/// Sends `request`. A person whose session has ended leaves the workspace.
-async fn send(request: Result<Request, gloo_net::Error>) -> Result<Response, Trouble> {
+/// Sends `request` and waits `limit_ms` for the answer. A person whose session has ended leaves
+/// the workspace.
+async fn send(
+    request: Result<Request, gloo_net::Error>,
+    limit_ms: u32,
+) -> Result<Response, Trouble> {
     let request = request.map_err(|_| Trouble::Failed)?;
     let answer = pin!(async {
         let response = request.send().await.map_err(|_| Trouble::Failed)?;
@@ -163,14 +170,15 @@ async fn send(request: Result<Request, gloo_net::Error>) -> Result<Response, Tro
             _ => Trouble::Failed,
         })
     });
-    match select(answer, TimeoutFuture::new(sign_in::LIMIT_MS)).await {
+    match select(answer, TimeoutFuture::new(limit_ms)).await {
         Either::Left((answer, _)) => answer,
         Either::Right(_) => Err(Trouble::Failed),
     }
 }
 
 async fn fetch() -> Option<Settings> {
-    let response = send(Request::get(API).build()).await.ok()?;
+    let request = Request::get(API).build();
+    let response = send(request, sign_in::LIMIT_MS).await.ok()?;
     response.json().await.ok()
 }
 
@@ -299,10 +307,9 @@ impl Page {
         self.failed.set(false);
         self.said.set(None);
         spawn_local(async move {
-            let answer = send(Request::post(API).json(&change)).await;
-            if answer.is_ok() {
-                self.load().await;
-            }
+            let answer = send(Request::post(API).json(&change), CHANGE_LIMIT_MS).await;
+            // Also after a failure: what the server has now is shown.
+            self.load().await;
             // The page may be gone by now.
             if self.busy.try_set(false).is_some() {
                 return;

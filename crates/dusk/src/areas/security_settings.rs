@@ -47,7 +47,8 @@ pub const AREA: Area = Area {
 const CONFIRMATION_STRENGTHS: [&str; 2] = ["standard", "strict"];
 /// The longest maximum session length, which takes a confirmation to choose.
 const LONGEST_HOURS: i32 = SESSION_HOURS[3];
-/// How long one change may take in all, the identity provider included.
+/// How long one change may take in all, the wait for its turn and the identity provider included.
+/// The web client waits longer than this for its answer.
 const CHANGE_LIMIT: Duration = Duration::from_secs(60);
 /// How long to wait before looking again whether the identity provider is to be told anew.
 const PAUSE: Duration = Duration::from_secs(2);
@@ -216,8 +217,11 @@ async fn change(
     let sign_in = Arc::clone(&guard.sign_in);
     // A task of its own: a change that has begun is finished when the client no longer waits.
     let saving = tokio::spawn(async move {
-        let _turn = CHANGE.lock().await;
-        let saved = timeout(CHANGE_LIMIT, save(&sign_in, person.id, change, recent)).await;
+        let saved = timeout(CHANGE_LIMIT, async {
+            let _turn = CHANGE.lock().await;
+            save(&sign_in, person.id, change, recent).await
+        })
+        .await;
         saved.unwrap_or_else(|_| {
             UNSURE.store(true, Ordering::Relaxed);
             Err(Unavailable("it took too long"))
@@ -264,8 +268,13 @@ async fn save(
         }
     }
     if let Err(error) = store(&mut connection, person, change, old).await {
-        if mfa_changes {
-            restore(sign_in, old.mfa_required).await;
+        // A commit that fails may have happened all the same: UNSURE stays, so that the database
+        // is read again and the identity provider told what it holds. Passwords are blocked
+        // meanwhile.
+        if mfa_changes && !new.mfa_required {
+            if let Err(why) = tell_provider(sign_in, true).await {
+                tracing::warn!("security settings: could not {why}");
+            }
         }
         return Err(error.into());
     }
@@ -310,8 +319,8 @@ async fn tell_provider(sign_in: &SignIn, mfa_required: bool) -> Result<(), Strin
     identity_setup::require_mfa(identity, sign_in.identity_provider(), mfa_required).await
 }
 
-/// Takes the identity provider back to `mfa_required` after a change that failed. What cannot be
-/// done now is done by [`keep_in_step`].
+/// Takes the identity provider back to `mfa_required` after it did not take a change whole. What
+/// cannot be done now is done by [`keep_in_step`].
 async fn restore(sign_in: &SignIn, mfa_required: bool) {
     match tell_provider(sign_in, mfa_required).await {
         Ok(()) => UNSURE.store(false, Ordering::Relaxed),
