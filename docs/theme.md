@@ -5,6 +5,12 @@ pairs each theme value with its counterpart there: a custom property, or the dec
 it. Change a value in both files: a test fails when the theme differs from the table
 (`cargo test --package dusk listed_for_the_mockup`).
 
+## Choosing a theme
+
+In **Settings**, **Appearance** a person chooses **Light**, **Dark** or **System**, which follows
+the device. Light counts until chosen. The choice is kept on the device, in the `localStorage` key
+`dusk.theme`, and shows at once.
+
 ## Pairs
 
 | Theme value | Mockup | Light | Dark |

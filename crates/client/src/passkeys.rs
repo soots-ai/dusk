@@ -175,7 +175,7 @@ pub fn Passkeys() -> impl IntoView {
     };
 
     view! {
-        <div class="passkeys">
+        <div class="account-row">
             <b>{t("passkeys.label")}</b>
             <div>
                 <PageStates

@@ -20,8 +20,7 @@ In the client, `t("nav.tasks")` gives the text of a key, and
 
 ## Which language a page is in
 
-1. The person's choice, stored on the device: the `localStorage` key `dusk.language`, whose value
-   is the language code as plain text, `en` or `nl`. No screen sets it yet.
+1. The signed in person's [own choice](#a-persons-own-language).
 2. Else the administrator's choice in Settings, the
    [organization's default](#the-organizations-default-language).
 3. Else the configured default: the variable `DUSK_DEFAULT_LANGUAGE`, `en` or `nl`, read when the
@@ -29,15 +28,36 @@ In the client, `t("nav.tasks")` gives the text of a key, and
    [started with arguments](image.md#the-server-without-a-container) may go without.
 4. Else English.
 
-A stored choice for a language without a file gives English. Until the client has started, and
-when it cannot start, the page shows its loading message in the default, else English. The pages
-before sign in, such as `/signin`, follow the same order.
+Until the client has started, and when it cannot start, the page shows its loading message in the
+default, else English. Before anybody is known, as on `/signin`, the page is in the default.
 
 To run the server with Dutch as its default:
 
 ```sh
 DUSK_DEFAULT_LANGUAGE=nl target/release/dusk --listen 127.0.0.1:8080 --identity-provider 127.0.0.1:8081
 ```
+
+## A person's own language
+
+In **Settings**, **Language**, at `/settings/language`, a person chooses English, Nederlands or the
+organization's default. The choice is stored with the person, so it holds in every browser, and
+the page changes at once.
+
+The device keeps a copy in the `localStorage` key `dusk.language`, `en` or `nl`, so that the next
+page starts in it. The server's answer counts over the copy, and the pages on which nobody is
+known remove it.
+
+The page asks `POST /api/account/language` with `{"language": "nl"}`, `"en"` or `null` for the
+organization's default. It takes no id: it changes the language of the person who asks. The server
+takes it only from a page of Dusk:
+
+| Status | Meaning |
+|---|---|
+| 204 | saved |
+| 400 | the body does not name `en`, `nl` or `null` |
+| 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person lacks `view`. The refusal is recorded |
 
 ## The organization's default language
 

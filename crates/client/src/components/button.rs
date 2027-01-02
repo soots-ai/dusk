@@ -40,9 +40,9 @@ pub fn Button(
     /// Only the picture is shown. The label is then the accessible name.
     #[prop(optional)]
     icon_only: bool,
-    /// Filled when the caller gives none.
-    #[prop(optional)]
-    kind: ButtonKind,
+    /// Filled when the caller gives none. It can change while the button stays.
+    #[prop(into, optional)]
+    kind: Signal<ButtonKind>,
     /// The lower button, for tight places.
     #[prop(optional)]
     small: bool,
@@ -62,8 +62,8 @@ pub fn Button(
                 <button
                     type=if submit { "submit" } else { "button" }
                     class="button"
-                    data-outlined=(kind == ButtonKind::Outlined).then_some("true")
-                    data-quiet=(kind == ButtonKind::Quiet).then_some("true")
+                    data-outlined=move || (kind.get() == ButtonKind::Outlined).then_some("true")
+                    data-quiet=move || (kind.get() == ButtonKind::Quiet).then_some("true")
                     data-small=small.then_some("true")
                     aria-label=icon_only.then_some(move || name.get())
                     disabled=move || disabled.get()
