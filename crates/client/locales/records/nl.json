@@ -3,6 +3,8 @@
   "records.open-page": "Volledige pagina openen",
   "records.close": "Sluiten",
   "records.back": "Terug",
+  "records.back-to": "Terug naar {label} · {name}",
+  "records.steps-back": "{count} stappen terug",
   "records.loading": "Bezig met laden",
   "records.load-failed": "Dit kon niet worden geladen.",
   "records.hidden": "Dit record kan niet worden getoond",

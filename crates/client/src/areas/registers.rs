@@ -1,5 +1,5 @@
-//! Registers: the inventory and the risks, each behind its tab. See docs/inventory.md and
-//! docs/risks.md.
+//! Registers: the inventory, the risks and the safeguards, each behind its tab. See
+//! docs/inventory.md, docs/risks.md and docs/safeguards.md.
 
 use leptos::prelude::*;
 use leptos_router::{
@@ -23,6 +23,7 @@ use crate::{
 
 mod inventory;
 mod risks;
+mod safeguards;
 
 pub const AREA: Area = Area {
     texts: [
@@ -46,24 +47,35 @@ pub const AREA: Area = Area {
                 path!("/registers/risks/:id"),
                 || view! { <risks::Record/> },
             ),
+            route(
+                path!("/registers/safeguards/:id"),
+                || view! { <safeguards::Record/> },
+            ),
         ]
     },
+    record_section: safeguards::section,
     ..Area::EMPTY
 };
 
-/// The place of the tab of the risks; the inventory stands before it.
+/// The places of the tabs of the risks and the safeguards; the inventory stands before them.
 const RISKS: usize = 1;
+const SAFEGUARDS: usize = 2;
 
 /// `/registers`: the registers. The address names the tab and the record in the window.
 #[component]
 fn Register() -> impl IntoView {
     let query = use_query_map();
     let tab = Memo::new(move |_| {
-        let risks = query
+        let named = query
             .get()
             .into_iter()
-            .any(|(name, value)| name == "tab" && value == "risks");
-        usize::from(risks)
+            .find(|(name, _)| name == "tab")
+            .map(|(_, value)| value);
+        match named {
+            Some(value) if value == "risks" => RISKS,
+            Some(value) if value == "safeguards" => SAFEGUARDS,
+            _ => 0,
+        }
     });
     // The record in the window is one of the register whose tab is open.
     let record = Memo::new(move |_| {
@@ -73,12 +85,15 @@ fn Register() -> impl IntoView {
             .find(|(name, id)| name == "record" && !id.is_empty())
             .map(|(_, id)| id)
     });
-    let in_inventory = Memo::new(move |_| record.get().filter(|_| tab.get() != RISKS));
+    let in_inventory = Memo::new(move |_| record.get().filter(|_| tab.get() == 0));
     let in_risks = Memo::new(move |_| record.get().filter(|_| tab.get() == RISKS));
+    let in_safeguards = Memo::new(move |_| record.get().filter(|_| tab.get() == SAFEGUARDS));
 
     let inventory = Inventory::new();
     let risks = risks::List::new();
+    let safeguards = safeguards::List::new();
     let adding_risk = RwSignal::new(false);
+    let adding_safeguard = RwSignal::new(false);
     // The supplier that a risk is being added from.
     let supplier = RwSignal::new(None::<risks::Source>);
 
@@ -86,10 +101,10 @@ fn Register() -> impl IntoView {
     // A change of tab is no history entry of its own: Back leaves the registers.
     let select = Callback::new(move |at: usize| {
         if at != tab.get_untracked() {
-            let to = if at == RISKS {
-                risks::LIST_PAGE
-            } else {
-                "/registers"
+            let to = match at {
+                RISKS => risks::LIST_PAGE,
+                SAFEGUARDS => safeguards::LIST_PAGE,
+                _ => "/registers",
             };
             let options = NavigateOptions {
                 scroll: false,
@@ -107,6 +122,15 @@ fn Register() -> impl IntoView {
     });
     let answered = Signal::derive(move || risks.state().answered());
     let risk_count = Signal::derive(move || risks.total());
+    let safeguard_count = Signal::derive(move || safeguards.total());
+    let safeguards_answered = Signal::derive(move || safeguards.state().answered());
+    // What there is in the other registers.
+    let others = Signal::derive(move || {
+        match (risk_count.get(), safeguard_count.get()) {
+            (None, None) => None,
+            (risks, safeguards) => Some(risks.unwrap_or(0) + safeguards.unwrap_or(0)),
+        }
+    });
     let session = confirmed();
 
     view! {
@@ -115,51 +139,71 @@ fn Register() -> impl IntoView {
             actions=move || {
                 view! {
                     {move || {
-                        if tab.get() == RISKS {
-                            view! {
-                                <Button
-                                    label=t("risks.add")
-                                    icon=Icon::Plus
-                                    capability=Capability::EditRecords
-                                    hidden=Signal::derive(move || !answered.get())
-                                    on_press=move |()| adding_risk.set(true)
-                                />
+                        match tab.get() {
+                            RISKS => {
+                                view! {
+                                    <Button
+                                        label=t("risks.add")
+                                        icon=Icon::Plus
+                                        capability=Capability::EditRecords
+                                        hidden=Signal::derive(move || !answered.get())
+                                        on_press=move |()| adding_risk.set(true)
+                                    />
+                                }
+                                    .into_any()
                             }
-                                .into_any()
-                        } else {
-                            inventory.add_button().into_any()
+                            SAFEGUARDS => {
+                                view! {
+                                    <Button
+                                        label=t("safeguards.add")
+                                        icon=Icon::Plus
+                                        capability=Capability::EditRecords
+                                        hidden=Signal::derive(move || !safeguards_answered.get())
+                                        on_press=move |()| adding_safeguard.set(true)
+                                    />
+                                }
+                                    .into_any()
+                            }
+                            _ => inventory.add_button().into_any(),
                         }
                     }}
                 }
             }
         />
-        // Nothing of either register shows before the server has confirmed the session.
+        // Nothing of any register shows before the server has confirmed the session.
         <Tabs
             name=t("nav.registers")
             tabs=vec![
                 Tab::new(t("inventory.title")).count(inventory.count()),
                 Tab::new(t("risks.title")).count(risk_count),
+                Tab::new(t("safeguards.title")).count(safeguard_count),
             ]
             selected=tab
             on_select=select
             hidden=Signal::derive(move || !session.get())
         />
         {move || {
-            if tab.get() == RISKS {
-                view! { <risks::Panel list=risks adding=adding_risk/> }.into_any()
-            } else {
-                view! {
-                    <inventory::Panel
-                        inventory=inventory
-                        risks=risk_count
-                        on_risk=Callback::new(move |from| supplier.set(Some(from)))
-                    />
+            match tab.get() {
+                RISKS => view! { <risks::Panel list=risks adding=adding_risk/> }.into_any(),
+                SAFEGUARDS => {
+                    view! { <safeguards::Panel list=safeguards adding=adding_safeguard/> }
+                        .into_any()
                 }
-                    .into_any()
+                _ => {
+                    view! {
+                        <inventory::Panel
+                            inventory=inventory
+                            others=others
+                            on_risk=Callback::new(move |from| supplier.set(Some(from)))
+                        />
+                    }
+                        .into_any()
+                }
             }
         }}
         <inventory::Over inventory=inventory open=in_inventory/>
         <risks::Window open=in_risks list=risks/>
+        <safeguards::Window open=in_safeguards list=safeguards/>
         {move || {
             supplier
                 .get()

@@ -1953,6 +1953,84 @@ main:focus-visible,
   color: var(--color-muted);
 }
 
+/* The links of an open record: how many there are, each linked record with what is known about it,
+   and the choice that links another one. */
+.record-count {
+  margin-left: var(--space-count);
+  padding: 0 var(--space-input);
+  border-radius: var(--radius-count);
+  background: var(--color-badge-neutral);
+  letter-spacing: normal;
+  color: var(--color-text);
+}
+
+.record-links {
+  padding: 0;
+  list-style: none;
+}
+
+.record-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-field);
+}
+
+.record-links .badge {
+  flex: none;
+}
+
+/* On a narrow screen the name takes a row of its own, above what is said about it. */
+.record-link {
+  flex: 1 1 calc(3 * var(--width-link-kind));
+  min-width: 0;
+}
+
+.record-link .button {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: var(--space-cell);
+  width: 100%;
+  padding-top: var(--space-input);
+  padding-bottom: var(--space-input);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* What kind of record it opens. It is no part of the button's name. */
+.record-link .button::before {
+  content: attr(data-kind-name) / "";
+  flex: none;
+  min-width: var(--width-link-kind);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-muted);
+}
+
+.record-link-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-field);
+}
+
+.record-link-add .field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The heading of the section says what is chosen here. The label stays for assistive software. */
+.record-link-add .field-label {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--color-muted);
 }

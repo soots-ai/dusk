@@ -92,6 +92,7 @@ areas! {
     packs,
     inventory,
     risks,
+    safeguards,
     tasks,
     test_routes,
     security_events,
