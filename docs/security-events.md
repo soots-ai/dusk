@@ -9,6 +9,7 @@ before. So a change or a removal shows when the hashes are computed again.
 |---|---|---|---|
 | `invitation.sent` | `dusk invite` makes an invitation or renews it with a new link | none: nobody is signed in on the host's console | `{"account":"<the account at the identity provider>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
+| `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 The event is written in the same transaction as what it records. When it cannot be written, the
@@ -55,6 +56,30 @@ the browser did not do it.
 | 400 | a parameter cannot be used |
 | 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
 | 403 `{"reason": "not_allowed", …}` | the person lacks the capability. The refusal is recorded |
+
+## Checking the chain
+
+On the same page, **Verify the chain** recomputes every hash of the chain and checks that no number
+is missing. It shows either how many events the chain has, or the first number that fails and how:
+
+| Kind | Means |
+|---|---|
+| changed | the event or its payload is not what was written, or its link to the event before does not fit |
+| gap | there is no event with that number |
+
+The check only reads, apart from recording itself as one event afterwards, which the next check
+counts. Events written while it runs are not part of it. It cannot see a chain whose later hashes
+were all made to fit again, or whose newest events were removed: see [The hashes](#the-hashes).
+
+The page asks `POST /api/security-events/verify`, with no body. The server takes it only from a page
+of Dusk:
+
+| Status | Meaning |
+|---|---|
+| 200 | `{"verified":<count>}`, or `{"changed":<number>}` or `{"gap":<number>}` |
+| 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person lacks `read_security_events`. The refusal is recorded |
 
 ## Tables
 
