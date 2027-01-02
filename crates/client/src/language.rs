@@ -73,22 +73,23 @@ pub fn OwnLanguage() -> impl IntoView {
                 (label, Some(Icon::Building))
             }
         };
-        move || {
-            let kind = if marked.get() {
+        let kind = Signal::derive(move || {
+            if marked.get() {
                 ButtonKind::Filled
             } else {
                 ButtonKind::Quiet
-            };
-            view! {
-                <Button
-                    label=label.clone()
-                    icon=icon
-                    kind=kind
-                    attr:aria-pressed=marked.get().to_string()
-                    loading=saving
-                    on_press=move |()| choose(choice)
-                />
             }
+        });
+        // Made once, so that it keeps the focus when it is chosen.
+        view! {
+            <Button
+                label=label
+                icon=icon
+                kind=kind
+                attr:aria-pressed=move || marked.get().to_string()
+                loading=saving
+                on_press=move |()| choose(choice)
+            />
         }
     };
     let hidden = Memo::new(move |_| failed.get().is_none());

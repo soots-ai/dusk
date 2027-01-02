@@ -22,22 +22,25 @@ const THEMES: [(Theme, &str, Icon); 3] = [
 #[component]
 pub fn Appearance() -> impl IntoView {
     let chosen = RwSignal::new(theme::chosen());
+    // Reads nothing that changes, so each button is made once and keeps the focus.
     let buttons = move || {
-        let marked = chosen.get();
         THEMES
             .into_iter()
             .map(|(theme, label, icon)| {
-                let kind = if theme == marked {
-                    ButtonKind::Filled
-                } else {
-                    ButtonKind::Quiet
-                };
+                let marked = Memo::new(move |_| chosen.get() == theme);
+                let kind = Signal::derive(move || {
+                    if marked.get() {
+                        ButtonKind::Filled
+                    } else {
+                        ButtonKind::Quiet
+                    }
+                });
                 view! {
                     <Button
                         label=t(label)
                         icon=icon
                         kind=kind
-                        attr:aria-pressed=(theme == marked).to_string()
+                        attr:aria-pressed=move || marked.get().to_string()
                         on_press=move |()| {
                             theme::choose(theme);
                             chosen.set(theme);
