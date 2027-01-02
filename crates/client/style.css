@@ -214,7 +214,8 @@ pre {
 }
 
 .events-tools,
-.list-tools {
+.list-tools,
+.list-unloaded {
   margin-bottom: var(--space-cell);
 }
 

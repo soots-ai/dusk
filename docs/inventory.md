@@ -22,11 +22,12 @@ The field above the list searches by a part of the name, whatever the letter cas
 **Type** and **Criticality**, and the heading **Name** sorts by name, either way. Without it the
 oldest record comes first. The server searches, filters, sorts and counts, over the records that
 the person may view and no others. The page gets 50 records at a time: **Show more** gets the next
-ones.
+ones. After a record is added or changed, the list is asked for again, from its first records.
 
 **Save for next time** keeps the search, the filters and the sort for the person who saves, and for
 no one else: the list opens like that for them, in any browser. **Clear**, and **Show everything**,
 show all records again and remove what was saved.
+When what was saved cannot be loaded, the page says so and offers **Try again**.
 
 ## Open a record
 

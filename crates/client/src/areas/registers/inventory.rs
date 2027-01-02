@@ -287,13 +287,8 @@ pub fn Register() -> impl IntoView {
     });
     let changed = Callback::new(move |item: Item| {
         editing.set(false);
-        list.shown.update(|shown| {
-            if let Some(Ok(shown)) = shown {
-                if let Some(old) = shown.items.iter_mut().find(|old| old.id == item.id) {
-                    *old = item.clone();
-                }
-            }
-        });
+        // The change can move the record, or take it out of the view: the server says.
+        list.load();
         if open.get_untracked().as_ref() == Some(&item.id) {
             record.set(Some(Ok(item)));
         }

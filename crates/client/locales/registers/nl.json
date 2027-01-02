@@ -17,6 +17,8 @@
   "inventory.view.saved": "Opgeslagen. Deze lijst opent de volgende keer zo voor jou",
   "inventory.view.cleared": "Alles wordt getoond",
   "inventory.view.not-cleared": "De bewaarde weergave kon niet worden verwijderd.",
+  "inventory.view.not-loaded": "Je bewaarde weergave kon niet worden geladen.",
+  "inventory.view.retry": "Opnieuw proberen",
   "inventory.filtered": "Gefilterd:",
   "inventory.filtered.saved": "Gefilterd · bewaard:",
   "inventory.filtered.part": "{label}: {value}",

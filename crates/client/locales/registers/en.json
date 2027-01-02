@@ -17,6 +17,8 @@
   "inventory.view.saved": "Saved. This list opens like this for you next time",
   "inventory.view.cleared": "Showing everything",
   "inventory.view.not-cleared": "The saved view could not be removed.",
+  "inventory.view.not-loaded": "Your saved view could not be loaded.",
+  "inventory.view.retry": "Try again",
   "inventory.filtered": "Filtered:",
   "inventory.filtered.saved": "Filtered · saved:",
   "inventory.filtered.part": "{label}: {value}",

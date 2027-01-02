@@ -12,7 +12,7 @@ use super::{ask, Choice, Criticality, Failure, Item, Kind};
 use crate::{
     capability::{Capabilities, Capability},
     components::{
-        banner::MessageKind,
+        banner::{Banner, MessageKind},
         button::{Button, ButtonKind},
         empty_state::EmptyState,
         select::Select,
@@ -167,8 +167,12 @@ pub(super) struct List {
     saved: RwSignal<Option<Wanted>>,
     /// What the controls ask for now.
     current: Memo<Wanted>,
-    /// What was saved is in the controls.
+    /// What was saved has been asked for, and is in the controls when there is an answer.
     ready: RwSignal<bool>,
+    /// What was saved could not be had: it is not known.
+    saved_unknown: RwSignal<bool>,
+    /// What was saved is being asked for.
+    asking_saved: RwSignal<bool>,
     /// The number of the newest request for the list: the answer to an older one is dropped.
     newest: StoredValue<u64>,
     /// The next part of the list is on its way.
@@ -197,27 +201,15 @@ impl List {
             saved: RwSignal::new(None),
             current,
             ready: RwSignal::new(false),
+            saved_unknown: RwSignal::new(false),
+            asking_saved: RwSignal::new(false),
             newest: StoredValue::new(0),
             loading_more: RwSignal::new(false),
             said: RwSignal::new(None),
             messages: StoredValue::new(0),
         };
 
-        spawn_local(async move {
-            // Without an answer the list opens with everything.
-            let kept = ask::<Option<Wanted>>(Request::get(SAVED).build()).await;
-            let kept = kept.ok().flatten();
-            // The page may be gone by now.
-            if list.ready.try_get_untracked().is_none() {
-                return;
-            }
-            if let Some(kept) = &kept {
-                list.sorted.set(kept.sort());
-                list.filters.set(kept.clone());
-            }
-            list.saved.set(kept);
-            list.ready.set(true);
-        });
+        list.ask_saved();
         let query = Memo::new(move |_| list.ready.get().then(|| current.get()));
         Effect::new(move |_| {
             // Read, not only tracked: a memo that was never read follows nothing.
@@ -235,8 +227,41 @@ impl List {
             if answered && failed {
                 list.load();
             }
+            if answered && list.saved_unknown.get_untracked() {
+                list.ask_saved();
+            }
         });
         list
+    }
+
+    /// Asks what the person saved, and puts it into the controls. Without an answer the list
+    /// opens with everything, and the page says that the saved view is missing.
+    fn ask_saved(self) {
+        if self.asking_saved.get_untracked() {
+            return;
+        }
+        self.asking_saved.set(true);
+        spawn_local(async move {
+            let answer = ask::<Option<Wanted>>(Request::get(SAVED).build()).await;
+            // The page may be gone by now.
+            let Some(ready) = self.ready.try_get_untracked() else {
+                return;
+            };
+            self.asking_saved.set(false);
+            // Saved or cleared in the meantime: this answer is old.
+            if ready && !self.saved_unknown.get_untracked() {
+                return;
+            }
+            self.saved_unknown.set(answer.is_err());
+            if let Ok(kept) = answer {
+                if let Some(kept) = &kept {
+                    self.sorted.set(kept.sort());
+                    self.filters.set(kept.clone());
+                }
+                self.saved.set(kept);
+            }
+            self.ready.set(true);
+        });
     }
 
     /// Asks for the first part of the list.
@@ -323,6 +348,7 @@ impl List {
             let answer = ask::<Wanted>(Request::put(SAVED).json(&wanted)).await;
             if answer.is_ok() {
                 let _ = self.saved.try_set(Some(wanted));
+                let _ = self.saved_unknown.try_set(false);
                 self.say(Said::Saved);
             } else {
                 self.say(Said::NotSaved);
@@ -338,6 +364,7 @@ impl List {
             let answer = ask::<Option<Wanted>>(Request::delete(SAVED).build()).await;
             if answer.is_ok() {
                 let _ = self.saved.try_set(None);
+                let _ = self.saved_unknown.try_set(false);
                 self.say(Said::Cleared);
             } else {
                 self.say(Said::NotRemoved);
@@ -408,10 +435,29 @@ impl List {
             })
         });
         let ready = Memo::new(move |_| self.ready.get());
+        // A memo: another failed try leaves the button, and the focus on it, where they are.
+        let unknown = Memo::new(move |_| self.saved_unknown.get());
 
         move || {
             ready.get().then(|| {
                 view! {
+                    {move || {
+                        unknown
+                            .get()
+                            .then(|| {
+                                view! {
+                                    <div class="list-unloaded">
+                                        <Banner
+                                            text=t("inventory.view.not-loaded")
+                                            kind=MessageKind::Error
+                                            close_label=t("inventory.view.retry")
+                                            on_close=move |()| self.ask_saved()
+                                            loading=self.asking_saved
+                                        />
+                                    </div>
+                                }
+                            })
+                    }}
                     <div class="list-tools">
                         <SearchField
                             label=t("inventory.search")
