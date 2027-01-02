@@ -2186,6 +2186,12 @@ body > .loading {
     flex-wrap: wrap;
   }
 
+  /* A name in a table keeps its words, so that the table scrolls instead of setting it one letter
+     to a line. */
+  .table .person-name {
+    overflow-wrap: normal;
+  }
+
   /* The column takes the width of the page, not that of the widest thing in it. */
   .setlay {
     grid-template-columns: minmax(0, 1fr);

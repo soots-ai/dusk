@@ -1025,7 +1025,8 @@ The mockup has every part and state of the progress bar.
 | `initials` | The text in the mark. It is hidden from assistive software, so that the name is read once |
 | `hidden` | Optional. Not rendered at all |
 
-The name is plain text. A long one wraps beside the mark, which keeps its size. It takes no
+The name is plain text. A long one wraps beside the mark, which keeps its size; in a table in a
+[narrow window](#narrow-windows) it breaks between words only, and the table scrolls. It takes no
 keyboard focus, as it does nothing.
 
 | State | Applies | Behaviour, or why not |
