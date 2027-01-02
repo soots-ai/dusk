@@ -220,8 +220,10 @@ impl List {
         });
         let query = Memo::new(move |_| list.ready.get().then(|| current.get()));
         Effect::new(move |_| {
-            query.track();
-            list.load();
+            // Read, not only tracked: a memo that was never read follows nothing.
+            if query.get().is_some() {
+                list.load();
+            }
         });
         // Again after a failure, once the session is asked anew.
         let person: Capabilities = expect_context();
