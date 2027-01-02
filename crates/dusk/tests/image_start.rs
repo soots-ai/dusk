@@ -3,17 +3,19 @@
 mod common;
 
 use std::{
+    collections::BTreeMap,
     fs,
-    io::{self, BufRead, BufReader, Write},
-    net::TcpStream,
+    io::{self, BufRead, BufReader, Read, Write},
+    net::{SocketAddr, TcpListener, TcpStream},
     os::unix::fs::PermissionsExt,
     path::Path,
     process::{Child, Command, Stdio},
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use common::Server;
+use serde_json::json;
 
 const WAIT: Duration = Duration::from_secs(20);
 
@@ -174,6 +176,149 @@ fn the_recovery_key_has_three_rights_and_one_reader() {
         ],
     });
     assert_eq!(named.collect::<Vec<_>>(), [&wanted]);
+}
+
+/// The keys that the identity provider gets at its first start.
+#[test]
+fn a_key_that_stays_has_only_the_rights_of_its_daily_work() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let _image = start_image(folder);
+    process_of(folder, "rauthy");
+
+    let keys = folder.join("data/identity/bootstrap/api_keys.json");
+    let keys: Vec<serde_json::Value> =
+        serde_json::from_str(&fs::read_to_string(keys).unwrap()).unwrap();
+    let tomorrow = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        + 86400;
+    let (passing, staying): (Vec<_>, Vec<_>) =
+        keys.iter().partition(|key| key.get("exp").is_some());
+    assert!(!passing.is_empty(), "no key for the first start");
+    for key in passing {
+        let expires = key["exp"].as_u64().unwrap();
+        assert!(expires <= tomorrow, "{} lives too long", key["name"]);
+    }
+    let staying: BTreeMap<_, _> = staying
+        .iter()
+        .map(|key| (key["name"].as_str().unwrap(), key["access"].clone()))
+        .collect();
+    let wanted = BTreeMap::from([
+        (
+            "dusk",
+            json!([
+                { "group": "Users", "access_rights": ["read", "create", "update", "delete"] },
+                { "group": "Sessions", "access_rights": ["read", "delete"] },
+            ]),
+        ),
+        (
+            "dusk-mfa",
+            json!([{ "group": "Clients", "access_rights": ["read", "update"] }]),
+        ),
+        (
+            "dusk-password-policy",
+            json!([{ "group": "Secrets", "access_rights": ["update"] }]),
+        ),
+        (
+            "dusk-recovery",
+            json!([
+                { "group": "Users", "access_rights": ["read", "delete"] },
+                { "group": "Sessions", "access_rights": ["delete"] },
+            ]),
+        ),
+    ]);
+    assert_eq!(staying, wanted);
+}
+
+/// An identity provider that is healthy and refuses every key.
+fn provider_that_refuses_keys() -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            thread::spawn(move || refuse_keys(stream));
+        }
+    });
+    address
+}
+
+fn refuse_keys(stream: TcpStream) -> io::Result<()> {
+    let mut reader = BufReader::new(stream);
+    let mut first = String::new();
+    reader.read_line(&mut first)?;
+    let mut length = 0;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line)? == 0 || line.trim().is_empty() {
+            break;
+        }
+        if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+            length = value.trim().parse().unwrap();
+        }
+    }
+    io::copy(&mut reader.by_ref().take(length), &mut io::sink())?;
+    let status = if first.starts_with("GET /auth/v1/health ") {
+        "200 OK"
+    } else {
+        "403 Forbidden"
+    };
+    let answer = format!("HTTP/1.1 {status}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}");
+    reader.get_mut().write_all(answer.as_bytes())
+}
+
+/// The body of `/ready`.
+fn readiness(server: SocketAddr) -> String {
+    let mut stream = TcpStream::connect(server).unwrap();
+    stream.set_read_timeout(Some(WAIT)).unwrap();
+    stream
+        .write_all(b"GET /ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    answer.split_once("\r\n\r\n").unwrap().1.to_string()
+}
+
+/// An installation made by an earlier version: its first start is done, and none of its keys can
+/// do what a later version does at a first start.
+#[test]
+fn an_earlier_installation_is_ready_when_its_keys_are_refused() {
+    let data = tempfile::tempdir().unwrap();
+    let identity = data.path().join("identity");
+    fs::create_dir_all(identity.join("keys")).unwrap();
+    for name in [
+        "dusk",
+        "dusk-client",
+        "dusk-password-policy",
+        "dusk-recovery",
+    ] {
+        fs::write(identity.join("keys").join(name), format!("{name}$value\n")).unwrap();
+    }
+    let provider = provider_that_refuses_keys();
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command
+            .env("DUSK_DATA_DIR", data.path())
+            .env("DUSK_PUBLIC_URL", "https://dusk.example.org")
+            .args(["--listen", &listen.to_string()])
+            .args(["--identity-provider", &provider.to_string()])
+            .args(["--database", "postgres://nobody@127.0.0.1:9/none"])
+            .arg("--bundled-identity")
+            .arg(&identity);
+        command
+    });
+
+    // There is no database here. The identity provider is not named, and stays that way.
+    let only_the_database = "not ready: database\n";
+    until("the identity provider to be ready", || {
+        (readiness(listen) == only_the_database).then_some(())
+    });
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_secs(2) {
+        assert_eq!(readiness(listen), only_the_database);
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// Sends one mail to the mail drop of the image, and says whether it was accepted.

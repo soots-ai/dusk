@@ -1,6 +1,7 @@
 //! The setup of the identity provider of the image. At its first start it removes the default
-//! administrator and sets a password policy under which no password can be saved.
-//! image/start.sh creates the keys and marks the first start as pending until this is done.
+//! administrator, sets a password policy under which no password can be saved and applies the
+//! branding. image/start.sh creates the keys and marks the first start as pending until this is
+//! done. The branding is applied again at every later start.
 //! Later it lifts that block and no longer asks for MFA, or does both again, as the security
 //! settings say. No request, header or answer is logged: they can hold a key.
 
@@ -18,7 +19,7 @@ use hyper_util::{client::legacy::Client, rt::TokioExecutor};
 use serde_json::{Map, Value};
 use tokio::time::{sleep, timeout};
 
-use crate::sign_in::CLIENT_ID;
+use crate::{branding, sign_in::CLIENT_ID};
 
 /// The file in the identity provider's folder that exists until its first start is complete.
 pub const PENDING: &str = "first-start";
@@ -32,7 +33,8 @@ const PASSWORDS_ALLOWED: &str = concat!(
     r#"{"length_min":14,"length_max":128,"include_lower_case":1,"include_upper_case":1,"#,
     r#""include_digits":1,"include_special":1,"valid_days":180,"not_recently_used":3}"#,
 );
-/// The key that changes whether Dusk's client asks for MFA, below the identity provider's folder.
+/// The key that changes whether Dusk's client asks for MFA, and applies the branding, below the
+/// identity provider's folder.
 const CLIENT_KEY: &str = "keys/dusk-mfa";
 /// How long the identity provider has to answer one request.
 const LIMIT: Duration = Duration::from_secs(10);
@@ -41,28 +43,47 @@ const PAUSE: Duration = Duration::from_millis(500);
 /// Far more than the list of users of a first start needs.
 const ANSWER_LIMIT: usize = 1024 * 1024;
 
-/// Completes a pending first start, waiting for as long as the identity provider does not
-/// answer. `identity` is its folder.
+/// Completes a pending first start, or else applies the branding, waiting for as long as the
+/// identity provider does not answer. `identity` is its folder.
 pub async fn run(identity: PathBuf, identity_provider: Authority) {
-    let pending = identity.join(PENDING);
-    if !pending.exists() {
+    let pending = identity.join(PENDING).exists();
+    // An installation of an earlier version may have no key for the branding.
+    if !pending && !identity.join(CLIENT_KEY).exists() {
         return;
     }
     let provider = Provider::new(identity_provider);
     while !provider.healthy().await {
         sleep(PAUSE).await;
     }
+    let (not_yet, done) = if pending {
+        (
+            "the identity provider is not set up yet",
+            "the identity provider is set up",
+        )
+    } else {
+        (
+            "the identity provider does not have the branding yet",
+            "the branding of the identity provider is applied",
+        )
+    };
     let mut reported = String::new();
-    while let Err(failure) = set_up(&identity, &provider).await {
+    while let Err(failure) = if pending {
+        set_up(&identity, &provider).await
+    } else {
+        brand(&identity, &provider).await
+    } {
         if failure != reported {
-            tracing::warn!(
-                "the identity provider is not set up yet, trying again: could not {failure}"
-            );
+            tracing::warn!("{not_yet}, trying again: could not {failure}");
             reported = failure;
         }
         sleep(PAUSE).await;
     }
-    tracing::info!("the identity provider is set up");
+    tracing::info!("{done}");
+}
+
+async fn brand(identity: &Path, provider: &Provider) -> Result<(), String> {
+    let key = key(&identity.join(CLIENT_KEY))?;
+    branding::apply(provider, &key).await
 }
 
 /// Each step can be done again. The pending mark goes last.
@@ -72,6 +93,7 @@ async fn set_up(identity: &Path, provider: &Provider) -> Result<(), String> {
     remove_default_administrator(provider, &install).await?;
 
     set_password_policy(identity, provider, PASSWORDS_BLOCKED).await?;
+    brand(identity, provider).await?;
 
     // The install key has done its work, and the file that gave the keys to the provider too.
     remove(&keys.join("dusk-install"))?;
@@ -233,17 +255,29 @@ impl Provider {
         key: Option<&HeaderValue>,
         json: impl Into<String>,
     ) -> Option<(StatusCode, Vec<u8>)> {
-        let json = json.into();
+        self.send_as(method, path, key, "application/json", json.into())
+            .await
+    }
+
+    /// As `send`, with a body of another type.
+    pub async fn send_as(
+        &self,
+        method: Method,
+        path: &str,
+        key: Option<&HeaderValue>,
+        content_type: &str,
+        body: String,
+    ) -> Option<(StatusCode, Vec<u8>)> {
         let mut request = Request::builder()
             .method(method)
             .uri(format!("http://{}{path}", self.authority));
         if let Some(key) = key {
             request = request.header(header::AUTHORIZATION, key);
         }
-        if !json.is_empty() {
-            request = request.header(header::CONTENT_TYPE, "application/json");
+        if !body.is_empty() {
+            request = request.header(header::CONTENT_TYPE, content_type);
         }
-        let request = request.body(Body::from(json)).ok()?;
+        let request = request.body(Body::from(body)).ok()?;
         let answer = async {
             let response = self.client.request(request).await.ok()?;
             let status = response.status();
