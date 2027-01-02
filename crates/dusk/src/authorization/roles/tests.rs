@@ -182,8 +182,9 @@ async fn joining_gives_the_invited_role_once_and_records_it_only_with_the_accoun
             .await
             .unwrap();
     }
-    let joined: Vec<(String, String, String)> = sqlx::query_as(
-        "SELECT r.role, c.content::json ->> 'role', e.action FROM person p \
+    let joined: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT i.subject, r.role, c.content::json ->> 'role', e.action FROM person p \
+         JOIN person_identity i ON i.person_id = p.id \
          JOIN role_assignment r ON r.person_id = p.id \
          JOIN security_event e ON e.actor_id = p.id \
          JOIN security_event_payload c ON c.sequence = e.sequence",
@@ -193,6 +194,7 @@ async fn joining_gives_the_invited_role_once_and_records_it_only_with_the_accoun
     .unwrap();
     let viewer = "viewer".to_string();
     let accepted = "invitation.accepted".to_string();
-    assert_eq!(joined, [(viewer.clone(), viewer, accepted)]);
+    let account = "kim1".to_string();
+    assert_eq!(joined, [(account, viewer.clone(), viewer, accepted)]);
     connection.close().await.unwrap();
 }
