@@ -4,6 +4,8 @@
 use gloo_net::http::Request;
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
+use wasm_bindgen::JsCast;
+use web_sys::HtmlElement;
 
 use super::{ask, day, Failure, Item};
 use crate::{
@@ -40,6 +42,16 @@ impl Said {
 
     fn failed(&self) -> bool {
         !matches!(self, Self::Confirmed(_))
+    }
+}
+
+/// The record is drawn again when it changes, and with it the button, which keeps the focus.
+fn focus_button() {
+    let found = document().query_selector_all(".record-confirmation button").ok();
+    let button = found.and_then(|found| found.item(0));
+    if let Some(button) = button.and_then(|button| button.dyn_into::<HtmlElement>().ok()) {
+        // It fails only for a document that is not shown.
+        let _ = button.focus();
     }
 }
 
@@ -103,7 +115,17 @@ impl Confirm {
             let still_open = self.open.get_untracked().as_ref() == Some(&id);
             match answer {
                 Ok(item) => {
+                    let focused = document()
+                        .active_element()
+                        .is_some_and(|element| {
+                            element
+                                .matches(".record-confirmation button")
+                                .unwrap_or(false)
+                        });
                     self.on_done.run(item);
+                    if focused {
+                        request_animation_frame(focus_button);
+                    }
                     if still_open {
                         self.say(Said::Confirmed(name));
                     }
