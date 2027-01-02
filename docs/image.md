@@ -30,12 +30,35 @@ identity provider's store, keys and secrets are in the volume `dusk-data`. The i
 after `DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`. How people [sign in](sign-in.md) has
 a page of its own.
 
+## A first start that did not finish
+
+A first start that was stopped or that failed is finished by the next one: `docker start dusk`.
+What is there already is kept. A restart policy does this by itself.
+
+When it cannot be finished, a line that starts with `dusk:` says so, and
+[`dusk ready`](#ready) does not say `ready`. Remove the cause and start Dusk again:
+
+| The log says | What to do |
+|---|---|
+| the data folder cannot be written to | Give the user that the container runs as, `999`, the right to write to the data folder and to the folders in it. |
+| the data folder cannot be used | Remove the cause that the line names, for example a full disk. |
+| could not make the database | The lines above say why, for example that no space is left. |
+| could not set up the identity provider | The lines above say why. |
+| the identity provider is not set up yet | Dusk tries again by itself. If this goes on, `docker restart dusk`: the identity provider is then set up anew. |
+| a service stopped | The lines above say why. |
+
+Do not delete anything in the data folder to get past a failed start.
+
+When Dusk or the machine was killed, PostgreSQL leaves a lock file behind. The start removes it
+once no PostgreSQL works in the data folder anymore. Never let two containers use one data folder.
+
 ## The identity provider's first start
 
 There is no default administrator: the first start removes the account `admin@localhost` that
 Rauthy creates, and no administrator password is written to a file or to the log. Until that is
-done, [`dusk ready`](#ready) does not say `ready`. A first start that did not finish begins again
-at the next start.
+done, [`dusk ready`](#ready) does not say `ready`. A setup that did not finish begins again at the
+next start, with new keys and an empty store: nobody could use it yet. A finished one is never
+redone.
 
 From the first start on:
 

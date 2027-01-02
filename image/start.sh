@@ -9,6 +9,7 @@ set -euo pipefail
 set -m
 umask 077
 
+data="$1"
 pgdata="$1/postgres"
 identity="$1/identity"
 secrets="$identity/secrets.env"
@@ -53,7 +54,16 @@ flush_lines() {
     tries=$((tries + 1))
   done
 }
-trap flush_lines EXIT
+# Names the step of the setup that runs, so that a setup that fails says how to go on.
+step=
+at_exit() {
+  code=$?
+  if [ "$code" -ne 0 ] && [ -n "$step" ]; then
+    echo "could not $step in the data folder $data: the lines above say why. Once the cause is gone, start Dusk again" >&2
+  fi
+  flush_lines
+}
+trap at_exit EXIT
 trap 'exit 0' TERM INT
 
 # A random value from the identity provider's own generator.
@@ -70,6 +80,7 @@ fi
 
 # Both first start steps write beside the target and rename, so an interrupted one starts over.
 if [ "$database" = bundled ] && [ ! -d "$pgdata" ]; then
+  step="make the database"
   rm -rf "$pgdata.new"
   pwfile=()
   if [ -n "$loopback" ]; then
@@ -86,6 +97,7 @@ if [ "$database" = bundled ] && [ ! -d "$pgdata" ]; then
   mv "$pgdata.new" "$pgdata"
 fi
 
+step="set up the identity provider"
 if [ ! -f "$secrets" ]; then
   # A key id of its own, so that a search of the log for it finds no other word.
   key_id="$(new_secret)"
@@ -162,6 +174,8 @@ if [ -z "$admin_password" ]; then
   exit 1
 fi
 
+step=
+
 postgres_level=warning
 # Above info the identity provider logs what requests carry, tokens included.
 rauthy_level=info
@@ -184,9 +198,26 @@ if [ -n "$loopback" ]; then
 else
   postgres_options+=(-c listen_addresses=)
 fi
+# A PostgreSQL that was killed leaves its lock file. Process numbers begin again in a container,
+# so the number in it can by now be another program's, and PostgreSQL would not start. A
+# PostgreSQL that runs works in its data folder: then the file stays, and no second one starts.
+# Arguments: the lock file and the data folder it is for.
+remove_left_lock() {
+  [ -f "$1" ] && [ -O "$1" ] || return 0
+  local owner
+  owner="$(head -n 1 "$1")"
+  # A minus sign stands before the number of a server for one user only.
+  [ "/proc/${owner#-}/cwd" -ef "$2" ] || rm -f "$1"
+}
 postgres_pid=
 parts=2
 if [ "$database" = bundled ]; then
+  remove_left_lock "$pgdata/postmaster.pid" "$pgdata"
+  # The lock of the socket, which stays with the container. Its second line names the data folder.
+  socket_lock=/var/run/postgresql/.s.PGSQL.5432.lock
+  if [ -z "$loopback" ] && [ -f "$socket_lock" ]; then
+    remove_left_lock "$socket_lock" "$(sed -n 2p "$socket_lock")"
+  fi
   postgres -D "$pgdata" "${postgres_options[@]}" >&4 2>&1 &
   postgres_pid=$!
   parts=3
@@ -252,6 +283,6 @@ exec 2>/dev/null
 while [ "$(echo $(jobs -rp; jobs -sp) | wc -w)" -eq "$parts" ]; do
   sleep 1
 done
-echo "a service stopped, stopping the others" >&3
+echo "a service stopped, stopping the others. The lines above say why: once the cause is gone, start Dusk again" >&3
 stop_all
 exit 1
