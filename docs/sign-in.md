@@ -352,7 +352,8 @@ sign in makes a new session for whoever signs in: somebody else gets their own, 
 the first person stays as it was.
 
 [Inviting an administrator](invitations.md#who-may), sending such an invitation again, or
-[making someone an administrator](#change-a-role), asks for a recent sign in. With [Strict confirmation](#confirmation-strength), so do the confirmations of the
+[making someone an administrator](#change-a-role), or [installing a procedure pack](procedure-packs.md#install-a-bundled-pack),
+asks for a recent sign in. With [Strict confirmation](#confirmation-strength), so do the confirmations of the
 security settings.
 
 For a developer: an endpoint asks with `Window::require` from

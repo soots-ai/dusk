@@ -1,5 +1,11 @@
 {
   "nav.procedures": "Procedures",
+  "procedures.yours.title": "Your procedures",
+  "procedures.yours.none": "None started yet",
+  "procedures.yours.empty": "You have not started a procedure yet.",
+  "procedures.available.title": "Available to start",
+  "procedures.available.install": "Install more under Settings, Procedure packs.",
+  "procedures.available.ask": "An administrator can install more procedure packs.",
   "procedures.help.intro": "A procedure is a guided piece of work from a procedure pack.",
   "procedures.help.checklist.title": "Checklist",
   "procedures.help.checklist.text": "The work packages in phases, each with steps and an owner. Ticking steps is how progress is made.",

@@ -75,6 +75,7 @@
   "events.action.person.removed": "Persoon verwijderd",
   "events.action.items.reassigned": "Onderdelen overgedragen",
   "events.action.person.restored": "Persoon hersteld",
+  "events.action.pack.installed": "Procedurepakket geïnstalleerd",
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",

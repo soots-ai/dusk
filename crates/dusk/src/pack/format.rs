@@ -27,6 +27,8 @@ pub(crate) struct Summary {
     pub default_language: String,
     /// The other languages of the pack.
     pub languages: Vec<String>,
+    /// The description in each language that has it, by the code of the language.
+    pub description: BTreeMap<String, String>,
     /// The ids of what the pack adds, by what it is.
     pub adds: Vec<(&'static str, Vec<String>)>,
 }
@@ -54,7 +56,8 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
         return Err(about.refuse("version", "must be three numbers, such as 1.0.0"));
     }
     let author = about.line("author")?;
-    pack.text_key(&mut about, "description")?;
+    let description = about.line("description")?;
+    pack.name_text(&about, "description", description.clone())?;
     let default_language = about.line("default_language")?;
     match about.take("signature") {
         None => {}
@@ -80,7 +83,7 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
     };
     let rules = pack.rules(&mut decisions_file, &known)?;
     decisions_file.finish()?;
-    let areas = pack.areas(&files, &questions, &rules)?;
+    let (phases, areas) = pack.areas(&files, &questions, &rules)?;
     pack.intake(&files, &questions)?;
 
     for (what, ids, used) in [
@@ -117,7 +120,7 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
         let texts = &files.texts[language];
         let mut gaps = Vec::new();
         for (key, named_in) in &pack.keys {
-            if !texts.contains(key) {
+            if !texts.contains_key(key) {
                 gaps.push(format!("{file}: {key}: missing, {named_in} names it"));
             }
         }
@@ -136,7 +139,7 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
         } else if let Some(gap) = gaps.into_iter().next() {
             return Err(Refusal(gap));
         }
-        if let Some(key) = texts.iter().find(|key| !pack.keys.contains_key(*key)) {
+        if let Some(key) = texts.keys().find(|key| !pack.keys.contains_key(*key)) {
             return Err(Refusal::new(
                 format!("{file}: {key}"),
                 "the key is not used",
@@ -146,22 +149,33 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
 
     let ids = |ids: &BTreeMap<String, String>| ids.keys().cloned().collect::<Vec<_>>();
     let set = |set: &BTreeSet<String>| set.iter().cloned().collect::<Vec<_>>();
+    let mut adds = vec![
+        ("work areas", areas),
+        ("questions", ids(&questions)),
+        ("rules", ids(&rules)),
+        ("decisions", ids(&decisions)),
+        ("confirmations", ids(&confirmations)),
+        ("templates", set(&pack.used.templates)),
+        ("record types", set(&pack.used.record_types)),
+        ("capabilities", set(&pack.used.capabilities)),
+    ];
+    // A pack may have none.
+    if !phases.is_empty() {
+        adds.insert(0, ("phases", phases));
+    }
+    let description = files
+        .texts
+        .iter()
+        .filter_map(|(code, texts)| Some((code.clone(), texts.get(&description)?.clone())))
+        .collect();
     let summary = Summary {
         name,
         version,
         author,
         languages: others.cloned().collect(),
         default_language,
-        adds: vec![
-            ("work areas", areas),
-            ("questions", ids(&questions)),
-            ("rules", ids(&rules)),
-            ("decisions", ids(&decisions)),
-            ("confirmations", ids(&confirmations)),
-            ("templates", set(&pack.used.templates)),
-            ("record types", set(&pack.used.record_types)),
-            ("capabilities", set(&pack.used.capabilities)),
-        ],
+        description,
+        adds,
     };
     Ok(Checked { summary, warnings })
 }
@@ -228,8 +242,8 @@ impl Catalog {
 /// The files of a pack, read and found to hold plain text only.
 struct Files {
     tables: BTreeMap<String, Table>,
-    /// The keys of each language.
-    texts: BTreeMap<String, BTreeSet<String>>,
+    /// The texts of each language, by their key.
+    texts: BTreeMap<String, BTreeMap<String, String>>,
     /// The file of each template body, by template and language.
     templates: BTreeMap<(String, String), String>,
 }
@@ -290,8 +304,7 @@ impl Files {
                         return Err(Refusal::new(format!("{file}: {key}"), problem));
                     }
                 }
-                read.texts
-                    .insert(code.to_string(), texts.into_keys().collect());
+                read.texts.insert(code.to_string(), texts);
             } else {
                 plain_table(&file, "", &table, &variables)?;
                 read.tables.insert(file, table);
@@ -694,14 +707,21 @@ impl Pack {
         Ok(ids)
     }
 
-    /// The work areas of structure.toml.
+    /// The phases and the work areas of structure.toml, each in the order of the file.
     fn areas(
         &mut self,
         files: &Files,
         questions: &BTreeMap<String, String>,
         rules: &BTreeMap<String, String>,
-    ) -> Result<Vec<String>, Refusal> {
+    ) -> Result<(Vec<String>, Vec<String>), Refusal> {
         let mut file = files.fields("structure.toml")?;
+        let mut phases = Vec::new();
+        for (id, mut phase) in file.entries("phase", &mut BTreeMap::new())? {
+            self.text_key(&mut phase, "title")?;
+            phase.finish()?;
+            phases.push(id);
+        }
+        let mut empty: BTreeSet<&String> = phases.iter().collect();
         let entries = file.entries("work_area", &mut BTreeMap::new())?;
         if entries.is_empty() {
             return Err(file.refuse("work_area", "a pack has at least one work area"));
@@ -718,6 +738,12 @@ impl Pack {
                 ));
             }
             self.capability(&mut area)?;
+            if let Some(phase) = area.optional_line("phase")? {
+                if !phases.contains(&phase) {
+                    return Err(area.refuse("phase", format!("there is no phase \"{phase}\"")));
+                }
+                empty.remove(&phase);
+            }
             let done_when = area.line("done_when")?;
             if !rules.contains_key(&done_when) {
                 return Err(area.refuse("done_when", format!("there is no rule \"{done_when}\"")));
@@ -762,7 +788,13 @@ impl Pack {
             added.push(format!("{id} ({kind})"));
         }
         file.finish()?;
-        Ok(added)
+        if let Some(id) = empty.into_iter().next() {
+            return Err(Refusal::new(
+                format!("structure.toml: phase.{id}"),
+                "the phase is not used",
+            ));
+        }
+        Ok((phases, added))
     }
 
     fn intake(
