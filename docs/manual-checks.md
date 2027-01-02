@@ -250,3 +250,28 @@ prints on the server host. The old passkey and the old sessions stop working.
 10. **Do:** open the link of step 3 again, also in a private window.
 
     **See:** it is refused (`This link has already been used`).
+
+## Dusk on a phone
+
+A person uses the [menu of a narrow window](components.md#narrow-windows) by touch and with a
+screen reader.
+
+### What you need
+
+- A current iPhone or Android phone.
+- A deployment that the phone reaches over `https`, with a person who can sign in on it, and at
+  least one record in the inventory. See [the image](image.md#run).
+
+### Steps
+
+1. Sign in on the phone.
+2. Press the menu button at the top left and choose **Registers**.
+3. Open a record and close it.
+4. Swipe the table sideways until its last column shows.
+5. Turn VoiceOver or TalkBack on, find the menu button, open the menu and close it with the same
+   button.
+
+### What you must see
+
+- Each step works by touch, and no page moves sideways as a whole.
+- The screen reader says `Menu`, that it is a button, and whether it is expanded.

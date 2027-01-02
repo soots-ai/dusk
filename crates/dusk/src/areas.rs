@@ -92,6 +92,8 @@ areas! {
     packs,
     inventory,
     risks,
+    safeguards,
+    checks,
     tasks,
     test_routes,
     security_events,
@@ -102,4 +104,5 @@ areas! {
     security_settings,
     account,
     people,
+    needs_attention,
 }

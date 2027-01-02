@@ -664,7 +664,7 @@ impl List {
 }
 
 /// The select of one filter: nothing, named by the text of `none`, or one of `values`.
-fn filter<C: Choice>(
+pub(in super::super) fn filter<C: Choice>(
     label: &str,
     none: &str,
     values: &'static [C],

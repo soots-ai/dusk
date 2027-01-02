@@ -49,9 +49,9 @@ mod visible_text;
 mod web;
 
 use std::{
-    fs,
+    fs, io,
     os::unix::{fs::DirBuilderExt, process::CommandExt},
-    path::{self, PathBuf},
+    path::{self, Path, PathBuf},
     process,
     sync::Arc,
 };
@@ -260,7 +260,7 @@ async fn start() -> String {
     }
     let data = match prepare(&settings) {
         Ok(data) => data,
-        Err(error) => return format!("DUSK_DATA_DIR cannot be used: {error}"),
+        Err(error) => return unusable(&settings.data_dir, &error),
     };
     let server = match std::env::current_exe() {
         Ok(server) => server,
@@ -288,15 +288,43 @@ async fn start() -> String {
     format!("cannot run bash: {error}")
 }
 
+/// Why a start with a data folder that cannot be used stops, and what to do about it.
+fn unusable(data_dir: &Path, error: &io::Error) -> String {
+    // The full path, also when it was given as a relative one.
+    let folder = std::env::current_dir().unwrap_or_default().join(data_dir);
+    let (state, remedy) = if error.kind() == io::ErrorKind::PermissionDenied {
+        (
+            "cannot be written to",
+            "Give the user that Dusk runs as the right to write to it and to the folders in it",
+        )
+    } else {
+        ("cannot be used", "Remove that cause")
+    };
+    format!(
+        "the data folder {} (DUSK_DATA_DIR) {state}: {error}. {remedy}, then start Dusk again",
+        folder.display()
+    )
+}
+
+/// Fails when no file can be made in `folder`.
+fn writable(folder: &Path) -> io::Result<()> {
+    let file = folder.join(".write-check");
+    fs::write(&file, "")?;
+    fs::remove_file(file)
+}
+
 /// Creates the data folder and writes the identity provider's configuration into it.
 /// Returns the folder's full path.
-fn prepare(settings: &Settings) -> std::io::Result<PathBuf> {
+fn prepare(settings: &Settings) -> io::Result<PathBuf> {
     let data = path::absolute(&settings.data_dir)?;
     let identity = data.join("identity");
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(&identity)?;
+    // Folders that were there already may not take a file.
+    writable(&data)?;
+    writable(&identity)?;
     let public = &settings.public_url;
     // Without a mail server nothing leaves the mail drop, whoever the sender is.
     let sender = config::smtp_from_environment(&public.host)

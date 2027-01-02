@@ -63,6 +63,9 @@ pub enum Icon {
     Terminal,
     Copy,
     CircleQuestionMark,
+    Link,
+    ClipboardCheck,
+    Menu,
     #[cfg(feature = "gallery")]
     TriangleAlert,
 }
@@ -214,6 +217,15 @@ impl Icon {
                 Path("m21.854 2.147-10.94 10.939"),
             ],
             Self::Terminal => &[Path("M12 19h8"), Path("m4 17 6-6-6-6")],
+            Self::Link => &[
+                Path("M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"),
+                Path("M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"),
+            ],
+            Self::ClipboardCheck => &[
+                Path("M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"),
+                Path("M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"),
+                Path("m9 14 2 2 4-4"),
+            ],
             Self::Copy => &[
                 Path("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"),
                 Path("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"),
@@ -245,6 +257,7 @@ impl Icon {
                 Path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"),
                 Path("M12 17h.01"),
             ],
+            Self::Menu => &[Path("M4 6h16"), Path("M4 12h16"), Path("M4 18h16")],
             Self::SlidersHorizontal => &[
                 Path("M21 4h-7"),
                 Path("M10 4H3"),

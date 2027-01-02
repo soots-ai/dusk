@@ -12,6 +12,9 @@ use leptos::{
     web_sys::{Element, KeyboardEvent},
 };
 use leptos_router::hooks::use_location;
+use serde::Deserialize;
+
+use crate::side_menu::SideMenu;
 
 /// How far an arrow key scrolls, and how much of what shows a page key does.
 const LINE: i32 = 40;
@@ -98,8 +101,9 @@ impl Scrolling {
         let outside = target.matches("body").unwrap_or(false)
             || (target.matches(".side a").unwrap_or(false)
                 && side.scroll_height() <= side.client_height());
+        // A dialog, or the menu of a narrow window: the page behind it stays where it is.
         let modal = document()
-            .query_selector_all("dialog[open]")
+            .query_selector_all("dialog[open], .side[data-open]")
             .is_ok_and(|open| open.length() > 0);
         if !outside || modal {
             return;
@@ -125,7 +129,22 @@ impl Scrolling {
 /// The number of the history entry in the address, when it has one.
 fn entry() -> Option<u64> {
     let state = window().history().ok()?.state().ok()?;
-    state.as_f64().map(f64::to_bits)
+    number_of(&state).map(f64::to_bits)
+}
+
+/// The number a history state carries: the state itself, or the `number` of a state that holds
+/// more, as JSON.
+pub fn number_of(state: &JsValue) -> Option<f64> {
+    state.as_f64().or_else(|| {
+        serde_json::from_str::<Numbered>(&state.as_string()?)
+            .ok()
+            .map(|state| state.number)
+    })
+}
+
+#[derive(Deserialize)]
+struct Numbered {
+    number: f64,
 }
 
 /// Gives the entry a number. The router leaves the state of its entries empty.
@@ -144,6 +163,7 @@ fn number_entry() -> Option<u64> {
 #[component]
 pub fn PageArea(children: Children) -> impl IntoView {
     let scrolling: Scrolling = expect_context();
+    let menu: SideMenu = expect_context();
     let path = use_location().pathname;
     let history = window_event_listener(ev::popstate, move |_| scrolling.restore());
     let keys = window_event_listener(ev::keydown, move |event| scrolling.by_key(&event));
@@ -157,6 +177,8 @@ pub fn PageArea(children: Children) -> impl IntoView {
             node_ref=scrolling.area
             data-test="content"
             data-mask=""
+            // Out of reach while the menu of a narrow window is over it.
+            inert=move || menu.is_open()
             on:scroll=move |_| scrolling.remember(&path.read_untracked())
         >
             {children()}

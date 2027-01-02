@@ -25,6 +25,23 @@ then. An expired invitation is sent again in the settings first.
 - There is no revoke. **Remove** deletes the invited person, their account at the identity
   provider included, so their link stops working. The address can be invited again.
 
+## On the Overview
+
+**Needs attention** on the Overview also says this, counted each time the page is opened:
+
+| Entry | Shows to a person with | While | Its button opens |
+|---|---|---|---|
+| **No second administrator** | `invite_administrator` | fewer than two active people have the role `administrator` | Invitations, with the dialog to invite an administrator |
+| **No second administrator yet** | `invite_administrator` | the same, and an invitation of an administrator is open | Invitations |
+| **1 invitation has expired**, or their number | `invite_person` | the list here holds expired invitations | Invitations |
+
+The page reads them from `GET /api/needs-attention`, which takes `invite_person`. It answers
+`second_administrator`, which is `missing`, `invited` or `null`, and `expired_invitations`, a
+number. A person without `invite_administrator` gets `null` for the first.
+
+The address `/settings/invites?invite=<role>` opens the dialog with that role filled in, when the
+person may invite with it.
+
 ## Limit to the organization's domains
 
 **Settings, Organization** lists the organization's **Email domains** and holds the switch **Allow

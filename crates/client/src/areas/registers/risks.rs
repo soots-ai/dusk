@@ -131,7 +131,7 @@ pub(super) fn Window(
         move |()| {
             if !closing.get_value() {
                 closing.set_value(true);
-                records::leave(&navigate, LIST_PAGE, true);
+                records::close(&navigate, LIST_PAGE);
             }
         }
     });
@@ -273,6 +273,7 @@ fn loaded(risk: Option<Result<Risk, Failure>>) -> Loaded {
                 &risk.changed_on,
             ),
             summary: ViewFn::from(move || summary(&risk)),
+            sections: ViewFn::default(),
         }),
         Err(Failure::NotFound) => Err(Problem::Hidden),
         Err(_) => Err(Problem::Failed),
@@ -392,7 +393,14 @@ pub(super) fn RiskForm(
         None | Some(Failure::NameRequired | Failure::NameTooLong) => None,
         Some(Failure::DescriptionTooLong) => Some(t("inventory.error.description-too-long")),
         Some(Failure::NotAllowed) => Some(t("risks.error.not-allowed")),
-        Some(Failure::NotFound | Failure::Unusable) => Some(t("inventory.error.not-saved")),
+        // The last three are about checks only.
+        Some(
+            Failure::NotFound
+            | Failure::WhyRequired
+            | Failure::AlreadyChecked
+            | Failure::UnknownChoice
+            | Failure::Unusable,
+        ) => Some(t("inventory.error.not-saved")),
     });
     let source = source.map(|source| source.name);
 

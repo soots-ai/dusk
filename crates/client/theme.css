@@ -55,6 +55,9 @@
   /* Dims the page behind a dialog or a side panel. */
   --color-scrim: rgb(9 9 11 / 0.28);
   --color-panel-shadow: rgb(0 0 0 / 0.12);
+  /* Dims the page beside the open menu of a narrow window, and the menu's shadow. */
+  --color-side-scrim: rgb(0 0 0 / 0.4);
+  --color-side-shadow: rgb(0 0 0 / 0.3);
   --color-menu-shadow: rgb(0 0 0 / 0.18);
   --color-help-shadow: rgb(0 0 0 / 0.08);
   /* A link, and the page help button under the pointer or with the focus. */
@@ -108,6 +111,14 @@
   --radius-input: 8px;
   --radius-banner: 10px;
   --width-side: 220px;
+  /* A narrow window: the navigation opens over the page, from its menu button, with higher
+     entries and less room at the sides of the bar and the page. */
+  --width-side-menu: 264px;
+  --size-menu-button: 40px;
+  --size-menu-icon: 20px;
+  --height-menu-link: 44px;
+  --space-page-narrow: 14px;
+  --shadow-side: 0 0 30px var(--color-side-shadow);
   /* An icon, and the logo: its tile and how much of the tile the picture takes. */
   --size-icon: 16px;
   --size-logo: 28px;
@@ -159,6 +170,7 @@
   --width-panel: 500px;
   /* The widest the page of one record grows. */
   --width-record: 760px;
+  --width-link-kind: 78px;
   --letter-spacing-title: -0.03em;
   --shadow-panel: -8px 0 30px var(--color-panel-shadow);
   /* A button: its height and the room at its sides, and those of the small one. */

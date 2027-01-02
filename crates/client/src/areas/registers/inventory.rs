@@ -12,6 +12,7 @@ use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
 use leptos_router::hooks::{use_location, use_navigate};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
+pub(super) use self::list::filter;
 use self::list::List;
 use super::risks::Source;
 use crate::{
@@ -148,6 +149,12 @@ pub(super) enum Failure {
     DescriptionTooLong,
     NotAllowed,
     NotFound,
+    /// A safeguard that is said not to apply, without the reason.
+    WhyRequired,
+    /// A check that has its answers already.
+    AlreadyChecked,
+    /// A safeguard or a place that can no longer be chosen.
+    UnknownChoice,
     Unusable,
 }
 
@@ -178,7 +185,10 @@ pub(super) async fn ask<T: DeserializeOwned>(request: Result<Request, gloo_net::
         Err(match reason.as_str() {
             "name_required" | "title_required" => Failure::NameRequired,
             "name_too_long" | "title_too_long" => Failure::NameTooLong,
-            "description_too_long" => Failure::DescriptionTooLong,
+            "description_too_long" | "why_too_long" => Failure::DescriptionTooLong,
+            "why_required" => Failure::WhyRequired,
+            "already_checked" => Failure::AlreadyChecked,
+            "safeguard_unknown" | "place_unknown" => Failure::UnknownChoice,
             "not_allowed" => Failure::NotAllowed,
             _ => Failure::Unusable,
         })
@@ -231,7 +241,7 @@ where
 }
 
 /// The day `iso`, written `YYYY-MM-DD`, as a person reads it.
-fn day(iso: &str) -> String {
+pub(super) fn day(iso: &str) -> String {
     let months = t("inventory.months");
     let mut parts = iso.split('-');
     let (year, month, day) = (parts.next(), parts.next(), parts.next());
@@ -314,8 +324,8 @@ impl Inventory {
 #[component]
 pub(super) fn Panel(
     inventory: Inventory,
-    /// How many risks there are, once that is known.
-    risks: Signal<Option<u32>>,
+    /// How many records the other registers have, once that is known.
+    others: Signal<Option<u32>>,
     /// Runs with the supplier on whose row a risk is to be added.
     on_risk: Callback<Source>,
 ) -> impl IntoView {
@@ -414,7 +424,7 @@ pub(super) fn Panel(
                 // Of an organization without any record, the page says what it waits for.
                 view! {
                     {move || {
-                        if risks.get().is_some_and(|risks| risks > 0) {
+                        if others.get().is_some_and(|others| others > 0) {
                             table().into_any()
                         } else {
                             view! { <NoPack/> }.into_any()
@@ -599,6 +609,7 @@ fn loaded(record: Option<Result<Item, Failure>>) -> Loaded {
                 &item.changed_on,
             ),
             summary: ViewFn::from(move || summary(&item)),
+            sections: ViewFn::default(),
         }),
         Err(Failure::NotFound) => Err(Problem::Hidden),
         Err(_) => Err(Problem::Failed),
@@ -743,7 +754,14 @@ fn RecordForm(
         None | Some(Failure::NameRequired | Failure::NameTooLong) => None,
         Some(Failure::DescriptionTooLong) => Some(t("inventory.error.description-too-long")),
         Some(Failure::NotAllowed) => Some(t("inventory.error.not-allowed")),
-        Some(Failure::NotFound | Failure::Unusable) => Some(t("inventory.error.not-saved")),
+        // The last three are about checks only.
+        Some(
+            Failure::NotFound
+            | Failure::WhyRequired
+            | Failure::AlreadyChecked
+            | Failure::UnknownChoice
+            | Failure::Unusable,
+        ) => Some(t("inventory.error.not-saved")),
     });
     let example = move || match kind.get() {
         Kind::third_party => t("inventory.form.name-example.third-party"),
