@@ -14,7 +14,7 @@ use crate::{
     i18n::t,
     icons::Icon,
     page_states::Retry,
-    sign_in::{SessionCheck, LIMIT_MS},
+    sign_in::{self, SessionCheck, LIMIT_MS},
 };
 
 /// The identity provider's page of the person's own account, on this server.
@@ -37,12 +37,27 @@ struct Reply {
     count: Option<u32>,
 }
 
+#[derive(Deserialize)]
+struct Refusal {
+    reason: String,
+}
+
 async fn ask_server() -> Count {
     let Ok(response) = gloo_net::http::Request::get("/api/passkeys").send().await else {
         return Count::Failed;
     };
     if response.status() != 200 {
-        return Count::Failed;
+        let refusal = response.json::<Refusal>().await;
+        let reason = refusal.map(|refusal| refusal.reason).unwrap_or_default();
+        if let Some(address) = sign_in::destination(response.status(), &reason) {
+            // Fails only for an address that is none, which these are not.
+            let _ = window().location().replace(address);
+        }
+        // Refused is an answer too: asking again would not change it.
+        return match reason.as_str() {
+            "not_allowed" => Count::Unknown,
+            _ => Count::Failed,
+        };
     }
     match response.json::<Reply>().await {
         Ok(reply) => reply.count.map_or(Count::Unknown, Count::Known),
