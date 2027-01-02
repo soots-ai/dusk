@@ -19,6 +19,7 @@ use crate::authorization::roles;
 pub const INVITATION_SENT: &str = "invitation.sent";
 pub const INVITATION_RESENT: &str = "invitation.resent";
 pub const INVITATION_REMOVED: &str = "invitation.removed";
+pub const ACCOUNT_RECOVERY: &str = "account.recovery";
 pub const PERSON_SIGNED_IN: &str = "person.signed_in";
 pub const CHAIN_CHECKED: &str = "chain.checked";
 pub const CHECKPOINT_EXPORTED: &str = "checkpoint.exported";

@@ -165,3 +165,87 @@ machine:
 ```sh
 cargo test -p dusk --test regress_mfa
 ```
+
+## Recover a locked out administrator
+
+The administrator makes a new passkey with a link that [`dusk recover`](image.md#recover-an-administrator)
+prints on the server host. The old passkey and the old sessions stop working.
+
+### What you need
+
+- A deployment as in [Join with a passkey](#join-with-a-passkey), and the same kind of device.
+- The first administrator of that deployment, with a passkey. If you have none yet, do those steps
+  first. The commands below use `first@example.org`: put that person's address in its place.
+
+### Steps
+
+1. **Do:** open your `DUSK_PUBLIC_URL`, sign in with your passkey and leave the window open.
+
+   **See:** **Overview** of Dusk, signed in.
+
+2. **Do:** look at who you are in the database:
+
+   ```sh
+   docker exec dusk psql -c "SELECT id, email, status FROM person"
+   ```
+
+   **See:** your address, `active`. Note the `id`.
+
+3. **Do:** on the server host, run:
+
+   ```sh
+   docker exec dusk dusk recover first@example.org
+   ```
+
+   **See:** it says that the passkeys are removed and the sessions are ended, prints one link that
+   lasts 30 minutes, and ends with success: `echo $?` right after it prints `0`.
+
+4. **Do:** reload the window of step 1.
+
+   **See:** you are signed out: the page says **Your session was ended**.
+
+5. **Do:** in a new private window, open your `DUSK_PUBLIC_URL`, press **Continue to sign in**,
+   type your address and press **Login**. Then open the window again, press **Passkey** and, if your
+   device offers your old passkey, pick it.
+
+   **See:** your old passkey does not sign you in, either way. After **Login** the page asks for a
+   password, which you do not have, instead of your passkey. After **Passkey** the browser stays at
+   the sign in page of the identity provider. Dusk shows nothing of the workspace.
+
+6. **Do:** open the link of step 3 on your device. Pick **Passkey**, type a name for the passkey,
+   press **Register** and confirm on the device. The device may keep the old passkey in its list:
+   it no longer works.
+
+   **See:** for a few seconds the page shows these words, so watch for them (they speak of a
+   password, but you made none):
+
+   > The password has been updated successfully.
+   > You will be redirected in 5 seconds.
+
+   Then it goes on by itself. In a browser set to another language the words are in that language.
+
+7. **Do:** at the sign in page, type your address, press **Login** and confirm with the new
+   passkey.
+
+   **See:** **Overview** of Dusk, signed in.
+
+8. **Do:** run the command of step 2 again.
+
+   **See:** the same `id` as before. You are still an administrator:
+
+   ```sh
+   docker exec dusk psql -c "SELECT role FROM role_assignment WHERE ended_at IS NULL"
+   ```
+
+9. **Do:** look at the security events of the run:
+
+   ```sh
+   docker exec dusk psql -c "SELECT sequence, occurred_at, content FROM security_event JOIN security_event_payload USING (sequence) WHERE action = 'account.recovery' ORDER BY sequence"
+   ```
+
+   **See:** two new events, with the time of step 3: one with the outcome `started` and one with
+   `done`, both with your `id` as `person`.
+
+10. **Do:** open the link of step 3 again, also in a private window.
+
+    **See:** it is refused (`This link has expired already`).

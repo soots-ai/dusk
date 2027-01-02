@@ -45,7 +45,7 @@ const PAUSE: Duration = Duration::from_secs(1);
 pub const LOCK: i64 = 0x6475_736b_696e_7674;
 
 /// A connection to the server's mail drop that gets a copy of every mail.
-struct Catcher(BufReader<TcpStream>);
+pub struct Catcher(BufReader<TcpStream>);
 
 /// The identity provider and the day to day key.
 pub struct Accounts {
@@ -484,7 +484,7 @@ impl Accounts {
     }
 
     /// The name the identity provider gives itself, as it stands in a sign in.
-    async fn issuer(&self) -> Result<String, String> {
+    pub async fn issuer(&self) -> Result<String, String> {
         let path = "/auth/v1/.well-known/openid-configuration";
         let (status, answer) = self.send(Method::GET, path, "").await?;
         if status != StatusCode::OK {
@@ -558,7 +558,7 @@ pub fn user_id(user: &Value) -> Result<String, String> {
 }
 
 impl Catcher {
-    async fn open(key: &str, email: &str) -> io::Result<Self> {
+    pub async fn open(key: &str, email: &str) -> io::Result<Self> {
         let mut stream = BufReader::new(TcpStream::connect(mail_drop::ADDRESS).await?);
         let mut reply = String::new();
         // The greeting.
@@ -574,7 +574,7 @@ impl Catcher {
     }
 
     /// The link to set up the account `user`, from the mail that has it. Other mail is skipped.
-    async fn link(&mut self, user: &str) -> io::Result<String> {
+    pub async fn link(&mut self, user: &str) -> io::Result<String> {
         let mut mail = Vec::new();
         loop {
             let start = mail.len();
@@ -650,7 +650,7 @@ pub fn address(given: &str) -> Option<String> {
 }
 
 /// `text` as one part of a path.
-fn path_segment(text: &str) -> String {
+pub fn path_segment(text: &str) -> String {
     text.bytes()
         .map(|byte| {
             if byte.is_ascii_alphanumeric() || b"-._~@".contains(&byte) {

@@ -50,6 +50,7 @@
   "events.action.invitation.sent": "Uitnodiging verstuurd",
   "events.action.invitation.resent": "Uitnodiging opnieuw verstuurd",
   "events.action.invitation.removed": "Uitgenodigde persoon verwijderd",
+  "events.action.account.recovery": "Accountherstel",
   "events.action.chain.checked": "Controle van de keten",
   "events.action.checkpoint.exported": "Controlepunt geëxporteerd",
   "events.action.default_language.changed": "Standaardtaal gewijzigd",

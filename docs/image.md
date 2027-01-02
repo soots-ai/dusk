@@ -57,7 +57,7 @@ The first start creates four API keys of the identity provider. A key file holds
 | `dusk-install` | the first start only; it lives one day | users: read, create, delete | removed when the first start is done |
 | `dusk` | the day to day work of Dusk | users: read, create, update, delete; sessions: read, delete | `identity/keys/dusk` |
 | `dusk-password-policy` | updating the password policy | secrets: update, which is what the password policy takes | `identity/keys/dusk-password-policy` |
-| `dusk-recovery` | recovery, on the host | users: read, delete; sessions: delete | `identity/keys/dusk-recovery` |
+| `dusk-recovery` | [recovery](#recover-an-administrator), on the host | users: read, delete; sessions: delete | `identity/keys/dusk-recovery` |
 
 For example, in the image the recovery key is in `/var/lib/dusk/identity/keys/dusk-recovery`.
 
@@ -72,8 +72,9 @@ it starts also when the mail server does not answer.
   trusts.
 - Without them the drop discards the mail. Nothing is sent.
 
-While [`dusk invite`](#invite-the-first-administrator) runs, the drop also hands it a copy of each
-mail, and the mail to the person it invites is not sent on.
+While [`dusk invite`](#invite-the-first-administrator) or [`dusk recover`](#recover-an-administrator)
+runs, the drop also hands it a copy of each mail, and the mail to the person it invites or recovers
+is not sent on.
 
 ## Invite the first administrator
 
@@ -111,6 +112,51 @@ limited to them: it prints `Use a work address at <domains>` and ends with statu
   [invitation](invitations.md) that has not expired.
 
 To try all of this with a passkey on a real device, follow the [manual checks](manual-checks.md).
+
+## Recover an administrator
+
+An administrator who lost their passkeys, and so cannot sign in, gets back in from the server
+host. Run `dusk recover` with that administrator's email address, while the container runs:
+
+```sh
+docker exec dusk dusk recover first@example.org
+```
+
+It removes every passkey of that administrator, ends all their sessions and prints a fresh link
+with which they make a passkey again. Give the link to that person. No mail is sent. The link is
+printed only there and is in no log.
+
+- The link lasts 30 minutes and works once. Run the command again for a new one, also when the
+  time ran out: every earlier link then no longer works.
+- The person, their role and their records stay as they are. Their account at the identity
+  provider is replaced: the old one is removed with its passkeys and links, and a new one is made
+  for the same person with the day to day key `dusk`.
+- A link that is not used in time leaves an account without a passkey, which the identity provider
+  removes by itself. Nothing is lost: run the command again.
+- It needs the address of an active administrator. For anyone else, an unknown address or a
+  deployment without an administrator it says so, changes nothing and ends with a non zero status.
+  It creates no person and no password.
+- An administrator whose account is disabled at the identity provider is refused in the same way:
+  recovery does not lift that block. An account that is gone is recovered.
+- It needs access to the host. There is no way to do this from the web.
+- Every run, a refused one too, is a [security event](security-events.md), and no setting turns
+  that off. Without the event nothing is removed.
+- When it stops half way, passkeys may be gone already: run it again.
+- When a run cannot write its security event, it says so.
+- Its messages are in the language of the variable [`DUSK_DEFAULT_LANGUAGE`](configuration.md), `en`
+  or `nl`. The choice in Settings does not change them.
+
+It works with the recovery key, `identity/keys/dusk-recovery` in the data folder, which the
+identity provider gets at its [first start](#api-keys). The identity provider reads keys only
+then, so a key that is added later is not read. **An installation that was first started by a
+version of Dusk without that key has no `identity/keys/dusk-recovery` and cannot be recovered this
+way.** Its operator must set Dusk up anew with an empty data folder and
+[invite the first administrator](#invite-the-first-administrator) again; what is in the old data
+folder does not come along, so keep it. Do this while somebody can still sign in, not when you
+need the recovery. If the file is only lost, put it back from a backup.
+
+To try this with a passkey on a real device, follow the
+[manual checks](manual-checks.md#recover-a-locked-out-administrator).
 
 ## Logs
 
