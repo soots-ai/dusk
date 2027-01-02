@@ -1,6 +1,7 @@
 //! The readiness check: whether the server, the database and the identity provider answer.
 //! The database answers once it has the migrations of this program, the identity provider once
-//! its first start is set up.
+//! its first start is set up. The server is ready once it also serves its pages in the default
+//! language that the database holds.
 //! `/ready` and `dusk ready` name only the parts that do not, and nothing else of the deployment.
 
 use std::{
@@ -21,10 +22,12 @@ use hyper_util::{client::legacy::Client, rt::TokioExecutor};
 use sqlx::{postgres::PgConnectOptions, ConnectOptions, Connection, PgConnection};
 use tokio::{sync::Mutex, time::Instant};
 
-use crate::{identity_setup, migrations};
+use crate::{identity_setup, migrations, web};
 
 /// How long the database and the identity provider each have to answer.
 const LIMIT: Duration = Duration::from_secs(3);
+/// How long `/ready` waits for the server to have read what the database holds.
+const READ_LIMIT: Duration = Duration::from_secs(1);
 /// How long the server has: longer than its own check can take.
 const SERVER_LIMIT: Duration = Duration::from_secs(5);
 
@@ -180,7 +183,15 @@ impl Check {
 
 /// `GET /ready`: 200 when the database and the identity provider answer, 503 otherwise.
 pub async fn answer(State(check): State<Arc<Check>>) -> impl IntoResponse {
-    let not_ready = check.not_ready_shared().await;
+    let mut not_ready = check.not_ready_shared().await;
+    // Until it has, a page can be in another default than the chosen one.
+    if !not_ready.contains(&"database")
+        && tokio::time::timeout(READ_LIMIT, web::choice_read())
+            .await
+            .is_err()
+    {
+        not_ready.insert(0, "database");
+    }
     let status = if not_ready.is_empty() {
         StatusCode::OK
     } else {

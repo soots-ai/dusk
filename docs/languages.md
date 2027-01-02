@@ -48,7 +48,8 @@ the database, so it holds after a restart, and each change is a
 [security event](security-events.md#what-is-recorded).
 
 A server that just started serves its pages in the configured default until the database has said
-what was chosen, and for as long as the database does not answer after a start.
+what was chosen, and for as long as the database does not answer after a start. It is
+[ready](image.md#ready) only once the database has said.
 
 The page asks `POST /api/default-language` with `{"language": "nl"}` or `"en"`. The server takes
 it only from a page of Dusk:

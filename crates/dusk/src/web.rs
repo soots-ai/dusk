@@ -3,6 +3,7 @@
 use std::{
     collections::BTreeMap,
     sync::{PoisonError, RwLock},
+    time::Duration,
 };
 
 use axum::{
@@ -11,6 +12,7 @@ use axum::{
     routing::{any, get},
     Router,
 };
+use tokio::time::sleep;
 
 /// Only the server's own origin, and the one allowance WebAssembly needs.
 const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
@@ -46,8 +48,9 @@ const FONTS: [(&str, &[u8]); 13] = font_files![
     "rationale-400-latin.woff2",
 ];
 
-/// The default that an administrator chose. `None`: nobody has, or the database has not said.
-static CHOSEN: RwLock<Option<&'static str>> = RwLock::new(None);
+/// The default that an administrator chose, once the database has said: `Some(None)` when nobody
+/// has. `None`: it has not said yet.
+static CHOSEN: RwLock<Option<Option<&'static str>>> = RwLock::new(None);
 
 /// The language with this code, when there is a file for it.
 pub fn language(code: &str) -> Option<&'static str> {
@@ -56,7 +59,19 @@ pub fn language(code: &str) -> Option<&'static str> {
 
 /// From now on the pages are in what an administrator chose. `None`: in the configured default.
 pub fn choose(language: Option<&'static str>) {
-    *CHOSEN.write().unwrap_or_else(PoisonError::into_inner) = language;
+    *CHOSEN.write().unwrap_or_else(PoisonError::into_inner) = Some(language);
+}
+
+/// [`CHOSEN`] as it is now.
+fn chosen() -> Option<Option<&'static str>> {
+    *CHOSEN.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Returns once the database has said what was chosen: from then on the pages are in it.
+pub async fn choice_read() {
+    while chosen().is_none() {
+        sleep(Duration::from_millis(20)).await;
+    }
 }
 
 /// The shell for every address, except under `/api` and `/assets`. `default_language` is the
@@ -67,8 +82,7 @@ pub fn router(default_language: Option<&str>) -> Router {
     let english: &'static str = shell(Some("en")).leak();
     let dutch: &'static str = shell(Some("nl")).leak();
     let page = move || async move {
-        let chosen = *CHOSEN.read().unwrap_or_else(PoisonError::into_inner);
-        let shell = match chosen {
+        let shell = match chosen().flatten() {
             Some("nl") => dutch,
             Some(_) => english,
             None => configured,
