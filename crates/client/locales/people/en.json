@@ -16,11 +16,18 @@
   "people.change.text": "The new role applies at once.",
   "people.change.role": "Role",
   "people.change.save": "Save",
+  "people.suspend": "Suspend",
+  "people.suspend.title": "Suspend {name}",
+  "people.suspend.text": "They cannot sign in until restored.",
+  "people.suspended": "{name} suspended",
+  "people.restore": "Restore",
+  "people.restored": "{name} restored",
   "people.cancel": "Cancel",
   "people.close": "Close",
   "people.changed": "Role changed",
   "people.error.last-administrator": "Keep at least one administrator",
   "people.error.own-role": "Another administrator must change your role",
   "people.error.not-allowed": "Only administrators change roles",
+  "people.error.not-allowed-person": "You cannot do that for this person",
   "people.error.failed": "That did not work. Try again."
 }
