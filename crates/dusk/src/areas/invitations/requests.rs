@@ -29,8 +29,7 @@ use uuid::Uuid;
 
 use crate::{
     areas::Server,
-    config,
-    invitation_domains,
+    config, invitation_domains,
     invite::{self, Accounts},
     recent_sign_in::Window,
     refusal::{self, Guard},
@@ -614,17 +613,9 @@ async fn has_set_up(accounts: &Accounts, email: &str) -> Result<bool, String> {
     Ok(account.is_some_and(|account| account["account_type"] != "new"))
 }
 
-/// What whoever runs the server does to get the link of `email`. A shell takes no part of the
-/// address for its own.
+/// What whoever runs the server does to get the link of `email`.
 fn command(email: &str) -> String {
-    let plain = |c: char| c.is_alphanumeric() || "@._+-".contains(c);
-    let argument = match email.chars().all(plain) {
-        true => email.to_string(),
-        false => format!("'{}'", email.replace('\'', r"'\''")),
-    };
-    // Nor does `dusk` take it for an option.
-    let end_of_options = if email.starts_with('-') { "-- " } else { "" };
-    format!("dusk invite {end_of_options}{argument}")
+    invite::command_line("invite", email)
 }
 
 fn milliseconds(moment: OffsetDateTime) -> i64 {

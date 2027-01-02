@@ -253,6 +253,7 @@ A row is deleted at a sign in, once it is a day past `expires_at`.
 | `expired` | it reached `expires_at` |
 | `signed_out` | the person signed out |
 | `recovery` | [`dusk recover`](image.md#recover-an-administrator) was run for the person |
+| `passkeys_reset` | an administrator [reset their passkeys](#reset-lost-passkeys) |
 | `refresh_refused` | the identity provider refused to renew it, or there was no refresh token to renew it with |
 | `mfa_missing` | a renewal did not say that [MFA](#mfa) was used |
 | `mfa_required` | [MFA was turned on](#turn-mfa-off-and-on) again, and the session was made without it |
@@ -414,14 +415,16 @@ set up an account:
 
 A link of [`dusk recover`](image.md#recover-an-administrator) that was used shows the first of these
 pages. One that a later run replaced, or that ran out, is of no invitation: the identity provider
-says itself that it does not work.
+says itself that it does not work. The link of a [passkey reset](#reset-lost-passkeys) is the same,
+but one that ran out while the reset is still open shows the second page.
 
 ## Persons
 
 | Table | Columns | Holds |
 |---|---|---|
 | `person` | `id`, `email`, `status`, `passkey_count`, `language` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access. `passkey_count` is how many passkeys the account had when the person joined. `language` is the person's [own choice](languages.md#a-persons-own-language), `en`, `nl` or empty |
-| `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in. [`dusk recover`](image.md#recover-an-administrator) replaces it |
+| `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in. [`dusk recover`](image.md#recover-an-administrator) and a [passkey reset](#reset-lost-passkeys) replace it |
+| `passkey_reset` | `person_id`, `account`, `expires_at` | An open [passkey reset](#reset-lost-passkeys): the account that the new link sets up, and until when that link is valid. While there is a row, only that account signs the person in. The sign in removes it |
 | `role_assignment` | see [Roles](#roles) | The roles of persons |
 
 ### Roles
@@ -481,6 +484,41 @@ A change answers:
 | 409 `{"reason": "own_role"}` | nobody changes their own role |
 | 409 `{"reason": "person_not_active"}` | the person is suspended or removed |
 | 422 `{"reason": "role_unknown"}` | there is no such role |
+
+### Reset lost passkeys
+
+When somebody has lost their passkeys, an administrator presses **Reset passkeys** on their row in
+**Settings**, **People**, and confirms. The person's sessions end and their passkeys are deleted.
+Their role, records and history stay. It takes `manage_people` and a
+[recent sign in](#recent-sign-in), and nobody resets their own passkeys: an administrator who is
+locked out uses [`dusk recover`](image.md#recover-an-administrator).
+
+- With a [mail server](configuration.md), the identity provider mails the person a link with which
+  they make a new passkey. It works once and lasts 30 minutes. The row reads **Re enrolling** with
+  the time until which the link is valid, and **Expired** after that, with **Resend** for a new
+  link.
+- Without one, the page shows the command that whoever runs the server runs on the host when the
+  person is ready: `dusk recover <address>`. It prints the link. The row reads **Re enrolling**,
+  **Link not issued by the app**, with **Show command**.
+
+The row is as before once the person has signed in with the new passkey. Only an account that the
+new link sets up signs them in: the old passkeys stop working at once, and so does a sign in that
+was under way. A new link stops every earlier one.
+
+The page sends `POST /api/people/{id}/passkey-reset`, also for **Resend**, without a body and from
+a page of Dusk. It answers:
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"command": …}` | Done. `command` is `null` when the link was mailed |
+| 401, 403 | `{"reason": …}` | As [`GET /api/session`](#the-protected-endpoint), or `not_allowed` without `manage_people`, or `sign_in_not_recent`. Nothing changed |
+| 404 | | Nobody has that ID |
+| 409 | `{"reason": "own_account"}` or `{"reason": "person_not_active"}` | The person asked about themselves, or the other person is suspended or removed. Nothing changed |
+| 503 | `{"reason": "reset_unfinished"}` | The sessions ended, but the identity provider did not do its part. The person cannot sign in: ask again |
+| 503 | | The database or the identity provider cannot be asked. Nothing changed |
+
+The reset is the [security event](security-events.md) `passkeys.reset`, and sending a link again is
+`invitation.resent`. No log, event or answer holds a link.
 
 ### Suspend a person
 

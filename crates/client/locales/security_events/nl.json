@@ -73,6 +73,7 @@
   "events.action.role.changed": "Rol gewijzigd",
   "events.action.person.suspended": "Persoon geschorst",
   "events.action.person.restored": "Persoon hersteld",
+  "events.action.passkeys.reset": "Passkeys gereset",
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",

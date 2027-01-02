@@ -79,13 +79,21 @@ impl Links {
                 .bind(account)
                 .fetch_one(&mut connection)
                 .await?;
+        // The link of a passkey reset has no invitation, and runs out too.
+        let reset_expired: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM passkey_reset \
+                 WHERE account = $1 AND expires_at <= clock_timestamp())",
+        )
+        .bind(account)
+        .fetch_one(&mut connection)
+        .await?;
         let _ = connection.close().await;
         let (joined, expired) = match &invitation {
             Some((status, past)) => (
                 status == "joined",
                 status == "expired" || (status != "joined" && *past),
             ),
-            None => (false, false),
+            None => (false, reset_expired),
         };
         // A link that the identity provider takes is over only when the invitation is.
         if !refused && !expired {

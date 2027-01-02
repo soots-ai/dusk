@@ -443,7 +443,7 @@ fn outside_text(domains: &[String]) -> String {
 }
 
 /// `false`: the browser did not take the text.
-async fn write_to_clipboard(text: &str) -> bool {
+pub(super) async fn write_to_clipboard(text: &str) -> bool {
     let written = window().navigator().clipboard().write_text(text);
     wasm_bindgen_futures::JsFuture::from(written).await.is_ok()
 }
@@ -461,7 +461,7 @@ fn day(milliseconds: f64) -> String {
 }
 
 /// The day and the time of `milliseconds` since 1970 on this device's clock.
-fn day_and_time(milliseconds: f64) -> String {
+pub(super) fn day_and_time(milliseconds: f64) -> String {
     let at = js_sys::Date::new(&JsValue::from_f64(milliseconds));
     format!(
         "{}, {:02}:{:02}",
@@ -628,8 +628,8 @@ fn row(page: Page, open: Open) -> Vec<ViewFn> {
             false => "invitations.valid-until",
         };
         // A link that was used is no longer valid until any time.
-        let until = (!open.joined)
-            .then(|| t_with(key, &[("date", &day_and_time(open.expires_at))]));
+        let until =
+            (!open.joined).then(|| t_with(key, &[("date", &day_and_time(open.expires_at))]));
         ViewFn::from(move || {
             view! {
                 {on.clone()}

@@ -59,6 +59,8 @@ pub enum End {
     Recovery,
     /// MFA was turned on again, and the session was made without it.
     MfaRequired,
+    /// An administrator reset the person's passkeys.
+    PasskeysReset,
 }
 
 impl End {
@@ -74,6 +76,7 @@ impl End {
             Self::SignedOut => "signed_out",
             Self::Recovery => "recovery",
             Self::MfaRequired => "mfa_required",
+            Self::PasskeysReset => "passkeys_reset",
         }
     }
 }
@@ -173,6 +176,27 @@ pub async fn create(
     if settings.mfa_required && !signed_in.methods.iter().any(|method| method == "mfa") {
         return Ok(Err(Refusal::Revoked));
     }
+    // Asked again now that the person is held: a reset of their passkeys can have replaced the
+    // account while this sign in waited. During one, only the new account signs the person in.
+    let may_sign_in: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM person_identity \
+             WHERE issuer = $1 AND subject = $2 AND person_id = $3) \
+         AND NOT EXISTS (SELECT FROM passkey_reset \
+             WHERE person_id = $3 AND account IS DISTINCT FROM $2)",
+    )
+    .bind(issuer)
+    .bind(subject)
+    .bind(person)
+    .fetch_one(&mut *transaction)
+    .await?;
+    if !may_sign_in {
+        return Ok(Err(Refusal::Revoked));
+    }
+    // The person has enrolled again.
+    sqlx::query("DELETE FROM passkey_reset WHERE person_id = $1")
+        .bind(person)
+        .execute(&mut *transaction)
+        .await?;
     // Kept for a day after they expire, so that the person is told why.
     sqlx::query("DELETE FROM session WHERE expires_at < clock_timestamp() - interval '1 day'")
         .execute(&mut *transaction)

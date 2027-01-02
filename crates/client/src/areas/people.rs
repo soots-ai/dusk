@@ -1,6 +1,8 @@
 //! The people of the organization, in the settings: who has which role, the dialog to change one,
-//! and who is suspended. The server decides and stores: this asks and shows. See
-//! `docs/sign-in.md`.
+//! who is suspended and who is enrolling again. The server decides and stores: this asks and
+//! shows. See `docs/sign-in.md`.
+
+mod passkey_reset;
 
 use std::pin::pin;
 
@@ -45,6 +47,8 @@ const CONFIRMED_MS: u32 = 5_000;
 /// What the server lists.
 #[derive(Clone, Deserialize)]
 struct Listed {
+    /// Whether the identity provider mails the link of a passkey reset.
+    mail: bool,
     /// The roles that a person can be given.
     roles: Vec<String>,
     /// The role that the dialog starts with for a person who has none.
@@ -70,6 +74,10 @@ struct Member {
     may_change: bool,
     /// Whether the person may be suspended or restored.
     may_suspend: bool,
+    /// Whether their passkeys may be reset, or the link sent again.
+    may_reset: bool,
+    /// A reset of the passkeys after which the person has not enrolled yet.
+    reset: Option<passkey_reset::Open>,
 }
 
 impl Member {
@@ -137,6 +145,8 @@ enum Trouble {
     NotAllowed,
     /// Refused until the person signs in again.
     SignInAgain,
+    /// A passkey reset that stopped half way: the person is signed out.
+    Unfinished,
     /// The list is not as it is any more.
     Changed,
     Failed,
@@ -149,6 +159,7 @@ impl Trouble {
             Self::LastAdministrator => "people.error.last-administrator",
             Self::OwnRole => "people.error.own-role",
             Self::NotAllowed => "people.error.not-allowed",
+            Self::Unfinished => "people.reset.unfinished",
             _ => "people.error.failed",
         }
     }
@@ -164,6 +175,14 @@ impl Trouble {
 
 /// Sends `request`. A person whose session has ended leaves the workspace.
 async fn send(request: Result<Request, gloo_net::Error>) -> Result<Response, Trouble> {
+    send_within(request, sign_in::LIMIT_MS).await
+}
+
+/// [`send`], with `limit` milliseconds for the answer.
+async fn send_within(
+    request: Result<Request, gloo_net::Error>,
+    limit: u32,
+) -> Result<Response, Trouble> {
     let request = request.map_err(|_| Trouble::Failed)?;
     let answer = pin!(async {
         let response = request.send().await.map_err(|_| Trouble::Failed)?;
@@ -181,12 +200,13 @@ async fn send(request: Result<Request, gloo_net::Error>) -> Result<Response, Tro
             "own_role" => Trouble::OwnRole,
             "not_allowed" => Trouble::NotAllowed,
             "sign_in_not_recent" => Trouble::SignInAgain,
+            "reset_unfinished" => Trouble::Unfinished,
             "person_not_active" => Trouble::Changed,
             _ if response.status() == 404 => Trouble::Changed,
             _ => Trouble::Failed,
         })
     });
-    match select(answer, TimeoutFuture::new(sign_in::LIMIT_MS)).await {
+    match select(answer, TimeoutFuture::new(limit)).await {
         Either::Left((answer, _)) => answer,
         Either::Right(_) => Err(Trouble::Failed),
     }
@@ -221,6 +241,8 @@ struct Page {
     said: RwSignal<Option<(MessageKind, String)>>,
     /// Counts what was said, so that an older timer leaves a newer text.
     saying: StoredValue<u32>,
+    /// The passkey reset and its dialogs.
+    reset: passkey_reset::State,
 }
 
 impl Page {
@@ -237,6 +259,7 @@ impl Page {
             sign_in_again: RwSignal::new(false),
             said: RwSignal::new(None),
             saying: StoredValue::new(0),
+            reset: passkey_reset::State::new(),
         }
     }
 
@@ -420,6 +443,7 @@ impl Page {
     fn refused(self, in_dialog: bool, text: &'static str, trouble: Trouble) {
         if matches!(trouble, Trouble::SignInAgain) {
             self.changing.set(None);
+            self.reset.asking.set(None);
             self.sign_in_again.set(true);
             return;
         }
@@ -506,6 +530,8 @@ pub fn People() -> impl IntoView {
         </Card>
         {change_dialog(page)}
         {suspend_dialog(page)}
+        {passkey_reset::reset_dialog(page)}
+        {passkey_reset::command_dialog(page)}
         <SignInPrompt open=page.sign_in_again/>
         {toast(page)}
     }
@@ -532,13 +558,18 @@ fn row(page: Page, member: Member) -> Vec<ViewFn> {
     };
     let status = {
         let status = member.status;
+        let open = member.reset.clone();
+        let mail = page.mail();
         ViewFn::from(move || {
+            if let (Status::Active, Some(open)) = (status, &open) {
+                return passkey_reset::status(open, mail);
+            }
             let (text, kind) = match status {
                 Status::Active => (t("people.status.active"), BadgeKind::Good),
                 Status::Suspended => (t("people.status.suspended"), BadgeKind::Warning),
                 Status::Removed => (t("people.status.removed"), BadgeKind::Outlined),
             };
-            view! { <Badge text=text kind=kind/> }
+            view! { <Badge text=text kind=kind/> }.into_any()
         })
     };
     let actions = ViewFn::from(move || {
@@ -557,7 +588,11 @@ fn row(page: Page, member: Member) -> Vec<ViewFn> {
                     />
                 }
             });
-            view! { <div class="people-actions">{change} {access_button(page, &member)}</div> }
+            view! {
+                <div class="people-actions">
+                    {change} {access_button(page, &member)} {passkey_reset::buttons(page, &member)}
+                </div>
+            }
         })
     });
     vec![person, role, status, actions]

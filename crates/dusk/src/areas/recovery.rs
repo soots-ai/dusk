@@ -15,11 +15,11 @@ pub const AREA: Area = Area {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Let a locked out administrator back in: remove their passkeys, end their sessions and
-    /// print a one time link to make a new passkey. The link lasts 30 minutes. No mail is sent.
-    /// Run it on the host of a running deployment.
+    /// Let a locked out administrator back in, or a person whose passkeys were reset: remove
+    /// their passkeys, end their sessions and print a one time link to make a new passkey. The
+    /// link lasts 30 minutes. No mail is sent. Run it on the host of a running deployment.
     Recover {
-        /// The email address of the administrator.
+        /// The email address of the person.
         email: String,
     },
 }

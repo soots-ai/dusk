@@ -1,5 +1,5 @@
-//! `dusk recover`: lets a locked out administrator back in from the host's console. It ends the
-//! person's sessions, removes the account at the identity provider with its passkeys, makes a new
+//! `dusk recover`: lets a locked out administrator back in from the host's console, and gives the
+//! link of a person whose passkeys an administrator reset. It ends the person's sessions, removes the account at the identity provider with its passkeys, makes a new
 //! one for the same person and prints a one time link with which they make a passkey again.
 //! Person, role and records stay as they are. What it removes, it removes with the recovery key.
 //! Nothing is logged: the link and the keys are secrets. Every run is a security event. See
@@ -31,16 +31,16 @@ const LIMIT: Duration = Duration::from_secs(10);
 const TURN_LIMIT: Duration = Duration::from_secs(60);
 /// How long the identity provider has to mail the link.
 const MAIL_LIMIT: Duration = Duration::from_secs(30);
-/// The database lock that lets one `dusk recover` run at a time.
-const LOCK: i64 = 0x6475_736b_7265_6376;
+/// The database lock that lets one `dusk recover`, or one passkey reset, run at a time.
+pub(crate) const LOCK: i64 = 0x6475_736b_7265_6376;
 /// How long the link lives: `magic_link_pwd_reset` in image/rauthy.toml.
-const LINK_LIFETIME: Duration = Duration::from_secs(30 * 60);
+pub(crate) const LINK_LIFETIME: Duration = Duration::from_secs(30 * 60);
 /// A capability that only an administrator has.
 const CAPABILITY: &str = "manage_security";
 
 /// Why a run did not give a link.
 #[derive(Clone, Copy)]
-enum Failure {
+pub(crate) enum Failure {
     NotAnAddress,
     NoDeployment,
     NoRecoveryKey,
@@ -61,7 +61,7 @@ enum Failure {
 }
 
 impl Failure {
-    fn text(self, dutch: bool) -> String {
+    pub(crate) fn text(self, dutch: bool) -> String {
         let (english, nederlands) = match self {
             Self::NotAnAddress => ("that is not an email address", "dat is geen e-mailadres"),
             Self::NoDeployment => (
@@ -90,16 +90,18 @@ impl Failure {
                 "deze installatie heeft geen beheerder",
             ),
             Self::NotAdministrator => (
-                "no active administrator has that email address",
-                "geen actieve beheerder heeft dat e-mailadres",
+                "no active administrator, and nobody whose passkeys were reset, has that email \
+                 address",
+                "geen actieve beheerder, en niemand van wie de passkeys zijn gereset, heeft dat \
+                 e-mailadres",
             ),
             Self::NoAccount => (
-                "the identity provider has no usable account for this administrator",
-                "de identiteitsprovider heeft geen bruikbaar account voor deze beheerder",
+                "the identity provider has no usable account for this person",
+                "de identiteitsprovider heeft geen bruikbaar account voor deze persoon",
             ),
             Self::Disabled => (
-                "the account of this administrator is disabled at the identity provider",
-                "het account van deze beheerder is uitgeschakeld bij de identiteitsprovider",
+                "the account of this person is disabled at the identity provider",
+                "het account van deze persoon is uitgeschakeld bij de identiteitsprovider",
             ),
             Self::NotCreated => (
                 "the identity provider did not make a new account",
@@ -162,7 +164,7 @@ struct Ready {
     _second_hold: Catcher,
 }
 
-/// Recovers the administrator with the address `email`. Returns what to say: the link, or why
+/// Recovers the administrator, or the person whose passkeys were reset, with the address `email`. Returns what to say: the link, or why
 /// there is none.
 pub async fn run(
     email: &str,
@@ -215,6 +217,10 @@ pub async fn run(
         .map_err(unchanged)?;
 
     let recovered = recover(&mut connection, &mut ready).await;
+    if let Ok((_, expires)) = recovered {
+        // The page says until when the link is valid. The link does not depend on that.
+        let _ = within(link_until(&mut connection, ready.person, expires)).await;
+    }
     let outcome = match recovered {
         Ok(_) => "done",
         Err(_) => "failed",
@@ -277,7 +283,7 @@ async fn prepare(
         .join("identity");
     let key = identity_setup::key(&identity.join("keys/dusk-recovery"))
         .map_err(|_| Failure::NoRecoveryKey)?;
-    let person = administrator(connection, &address, known).await?;
+    let person = recoverable(connection, &address, known).await?;
     if identity.join(identity_setup::PENDING).exists() {
         return Err(Failure::NotSetUp);
     }
@@ -295,60 +301,11 @@ async fn prepare(
         .issuer()
         .await
         .map_err(|_| Failure::ProviderSilent)?;
-    let subjects = sqlx::query_scalar::<_, String>(
-        "SELECT subject FROM person_identity WHERE person_id = $1 AND issuer = $2 \
-         ORDER BY subject",
-    )
-    .bind(person)
-    .bind(&issuer);
-    let linked = within(subjects.fetch_all(&mut *connection)).await?;
-    if linked.is_empty() {
-        return Err(Failure::NoAccount);
-    }
-
-    // A linked account can be gone: the identity provider removes one whose link ran out before
-    // the person had a passkey again.
-    let mut accounts = Vec::new();
-    let mut found = None;
-    for subject in &linked {
-        // It becomes a part of an address.
-        if !plain(subject) {
-            return Err(Failure::NoAccount);
-        }
-        let path = format!("/auth/v1/users/{subject}");
-        if let Some(user) = account(&recovery, &path).await? {
-            accounts.push(subject.clone());
-            found.get_or_insert(user);
-        }
-    }
-    let text = |field: &str| found.as_ref()?[field].as_str().map(str::to_string);
-    let email = text("email").unwrap_or_else(|| address.clone());
-    let language = match text("language") {
-        Some(language) => language,
-        None => config::default_language_from_environment()
-            .ok()
-            .flatten()
-            .unwrap_or("en")
-            .to_string(),
-    };
-
-    // A run that stopped half way can have left an account with the address, linked to nobody.
-    let path = format!("/auth/v1/users/email/{}", invite::path_segment(&email));
-    if let Some(user) = account(&recovery, &path).await? {
-        let id = user["id"].as_str().filter(|id| plain(id));
-        let id = id.ok_or(Failure::NoAccount)?.to_string();
-        if !accounts.contains(&id) {
-            let others = sqlx::query_scalar::<_, i64>(
-                "SELECT count(*) FROM person_identity WHERE issuer = $1 AND subject = $2",
-            )
-            .bind(&issuer)
-            .bind(&id);
-            if user["account_type"] != "new" || within(others.fetch_one(connection)).await? > 0 {
-                return Err(Failure::NoAccount);
-            }
-            accounts.push(id);
-        }
-    }
+    let Replaced {
+        accounts,
+        email,
+        language,
+    } = replaced(connection, &recovery, person, &issuer, &address).await?;
 
     let catcher = mail_connection(&identity, &email).await?;
     let second_hold = mail_connection(&identity, &email).await?;
@@ -364,6 +321,85 @@ async fn prepare(
         day_to_day,
         catcher,
         _second_hold: second_hold,
+    })
+}
+
+/// The accounts that a new one replaces, and what the new one gets.
+pub(crate) struct Replaced {
+    /// Their IDs.
+    pub(crate) accounts: Vec<String>,
+    /// The email address and the language of the new account.
+    pub(crate) email: String,
+    pub(crate) language: String,
+}
+
+/// The accounts at the identity provider `issuer` that stand in the way of a new account for
+/// `person`, whose address is `address`. A disabled one stops this.
+pub(crate) async fn replaced(
+    connection: &mut PgConnection,
+    reader: &Accounts,
+    person: Uuid,
+    issuer: &str,
+    address: &str,
+) -> Result<Replaced, Failure> {
+    let subjects = sqlx::query_scalar::<_, String>(
+        "SELECT subject FROM person_identity WHERE person_id = $1 AND issuer = $2 \
+         ORDER BY subject",
+    )
+    .bind(person)
+    .bind(issuer);
+    let linked = within(subjects.fetch_all(&mut *connection)).await?;
+    if linked.is_empty() {
+        return Err(Failure::NoAccount);
+    }
+
+    // A linked account can be gone: the identity provider removes one whose link ran out before
+    // the person had a passkey again.
+    let mut accounts = Vec::new();
+    let mut found = None;
+    for subject in &linked {
+        // It becomes a part of an address.
+        if !plain(subject) {
+            return Err(Failure::NoAccount);
+        }
+        let path = format!("/auth/v1/users/{subject}");
+        if let Some(user) = account(reader, &path).await? {
+            accounts.push(subject.clone());
+            found.get_or_insert(user);
+        }
+    }
+    let text = |field: &str| found.as_ref()?[field].as_str().map(str::to_string);
+    let email = text("email").unwrap_or_else(|| address.to_string());
+    let language = match text("language") {
+        Some(language) => language,
+        None => config::default_language_from_environment()
+            .ok()
+            .flatten()
+            .unwrap_or("en")
+            .to_string(),
+    };
+
+    // A run that stopped half way can have left an account with the address, linked to nobody.
+    let path = format!("/auth/v1/users/email/{}", invite::path_segment(&email));
+    if let Some(user) = account(reader, &path).await? {
+        let id = user["id"].as_str().filter(|id| plain(id));
+        let id = id.ok_or(Failure::NoAccount)?.to_string();
+        if !accounts.contains(&id) {
+            let others = sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM person_identity WHERE issuer = $1 AND subject = $2",
+            )
+            .bind(issuer)
+            .bind(&id);
+            if user["account_type"] != "new" || within(others.fetch_one(connection)).await? > 0 {
+                return Err(Failure::NoAccount);
+            }
+            accounts.push(id);
+        }
+    }
+    Ok(Replaced {
+        accounts,
+        email,
+        language,
     })
 }
 
@@ -389,6 +425,31 @@ async fn account(recovery: &Accounts, path: &str) -> Result<Option<Value>, Failu
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(Failure::RecoveryKeyRefused),
         _ => Err(Failure::ProviderRefused(status)),
     }
+}
+
+/// The person whom the command is for: an active administrator with the address `email`, or an
+/// active person with it whose passkeys were reset.
+async fn recoverable(
+    connection: &mut PgConnection,
+    email: &str,
+    known: &mut Option<Uuid>,
+) -> Result<Uuid, Failure> {
+    let refused = match administrator(connection, email, known).await {
+        Ok(person) => return Ok(person),
+        Err(refused @ (Failure::NotAdministrator | Failure::NoAdministrator)) => refused,
+        Err(failure) => return Err(failure),
+    };
+    let reset = sqlx::query_scalar::<_, Uuid>(
+        "SELECT person.id FROM person \
+         JOIN passkey_reset ON passkey_reset.person_id = person.id \
+         WHERE lower(person.email) = $1 AND person.status = 'active'",
+    )
+    .bind(email);
+    let person = within(reset.fetch_optional(connection))
+        .await?
+        .ok_or(refused)?;
+    *known = Some(person);
+    Ok(person)
 }
 
 /// The active person with the address `email` who may do what only an administrator may.
@@ -423,7 +484,7 @@ async fn administrator(
 }
 
 /// A connection to the mail drop that keeps a mail to `email` for this run.
-async fn mail_connection(identity: &Path, email: &str) -> Result<Catcher, Failure> {
+pub(crate) async fn mail_connection(identity: &Path, email: &str) -> Result<Catcher, Failure> {
     // The mail drop takes the day to day key.
     let key = fs::read_to_string(identity.join("keys/dusk")).map_err(|_| Failure::NotRunning)?;
     timeout(LIMIT, Catcher::open(key.trim(), email))
@@ -435,44 +496,95 @@ async fn mail_connection(identity: &Path, email: &str) -> Result<Catcher, Failur
 
 /// Puts a new account in the place of the person's account, and gets a link for it. Returns the
 /// link and when it expires.
-///
-/// The old account goes as a whole: with it go its passkeys, its sessions and every link that was
-/// made for it before, which nothing else ends.
 async fn recover(
     connection: &mut PgConnection,
     ready: &mut Ready,
 ) -> Result<(String, OffsetDateTime), Failure> {
     within(session::end_all(connection, ready.person, End::Recovery)).await?;
-    for account in &ready.accounts {
-        // The sessions first: this revokes their refresh tokens.
-        remove(&ready.recovery, &format!("/auth/v1/sessions/{account}")).await?;
-        remove(&ready.recovery, &format!("/auth/v1/users/{account}")).await?;
-    }
+    remove_accounts(&ready.recovery, &ready.accounts).await?;
+    let account = new_account(
+        connection,
+        &ready.day_to_day,
+        &mut ready.catcher,
+        ready.person,
+        &ready.issuer,
+        &ready.email,
+        &ready.language,
+    )
+    .await?;
+    // The mail goes to the mail drop, where only this run reads it.
+    let provider = &ready.recovery.provider;
+    send_link(provider, &mut ready.catcher, &ready.email, &account).await
+}
 
-    let account = ready
-        .day_to_day
-        .create(&ready.email, &ready.language)
+/// Removes the accounts, each as a whole: with it go its passkeys, its sessions and every link
+/// that was made for it before, which nothing else ends.
+pub(crate) async fn remove_accounts(
+    remover: &Accounts,
+    accounts: &[String],
+) -> Result<(), Failure> {
+    for account in accounts {
+        // The sessions first: this revokes their refresh tokens.
+        remove(remover, &format!("/auth/v1/sessions/{account}")).await?;
+        remove(remover, &format!("/auth/v1/users/{account}")).await?;
+    }
+    Ok(())
+}
+
+/// Makes a new account for the person, whose mails `catcher` gets a copy of, and links the person
+/// to it. Returns its ID.
+pub(crate) async fn new_account(
+    connection: &mut PgConnection,
+    day_to_day: &Accounts,
+    catcher: &mut Catcher,
+    person: Uuid,
+    issuer: &str,
+    email: &str,
+    language: &str,
+) -> Result<String, Failure> {
+    let account = day_to_day
+        .create(email, language)
         .await
         .map_err(|_| Failure::NotCreated)?;
     // The identity provider mails a link for every account it makes. That one lives for days, so
     // it is read here and used nowhere.
-    mailed_link(&mut ready.catcher, &account).await?;
-    // The person, with the role and the records, signs in with the new account from here on.
-    relink(connection, ready.person, &ready.issuer, &account).await?;
+    let linked = match mailed_link(catcher, &account).await {
+        // The person, with the role and the records, signs in with the new account from here on.
+        Ok(_) => relink(connection, person, issuer, &account).await,
+        Err(failure) => Err(failure),
+    };
+    if let Err(failure) = linked {
+        // Nobody is to get that link after all. The next run removes an account that stays.
+        let _ = day_to_day.delete(&account).await;
+        return Err(failure);
+    }
+    Ok(account)
+}
 
+/// Has the identity provider mail a link that lasts 30 minutes to `email`, for its account
+/// `account`. Returns the link, from the copy of the mail, and when it expires.
+pub(crate) async fn send_link(
+    provider: &Provider,
+    catcher: &mut Catcher,
+    email: &str,
+    account: &str,
+) -> Result<(String, OffsetDateTime), Failure> {
     // The identity provider mails a link to set up an account to anyone who asks for the address
-    // and shows a proof of work. The mail goes to the mail drop, where only this run reads it.
-    let provider = &ready.recovery.provider;
+    // and shows a proof of work.
     let (status, challenge) = provider
         .send(Method::POST, "/auth/v1/pow", None, "")
         .await
         .ok_or(Failure::ProviderSilent)?;
-    let proof = std::str::from_utf8(&challenge)
+    let challenge = String::from_utf8(challenge)
         .ok()
         .filter(|_| status == StatusCode::OK)
-        .and_then(solve)
         .ok_or(Failure::ProviderRefused(status))?;
-    let request = json!({ "email": ready.email, "pow": proof }).to_string();
+    let proof = tokio::task::spawn_blocking(move || solve(&challenge))
+        .await
+        .ok()
+        .flatten()
+        .ok_or(Failure::ProviderRefused(status))?;
+    let request = json!({ "email": email, "pow": proof }).to_string();
     let expires = OffsetDateTime::now_utc() + LINK_LIFETIME;
     let path = "/auth/v1/users/request_reset";
     let (status, _) = provider
@@ -482,8 +594,22 @@ async fn recover(
     if !status.is_success() {
         return Err(Failure::ProviderRefused(status));
     }
-    let link = mailed_link(&mut ready.catcher, &account).await?;
+    let link = mailed_link(catcher, account).await?;
     Ok((link, expires))
+}
+
+/// Keeps until when the link of an open reset of `person` is valid.
+pub(crate) async fn link_until(
+    connection: &mut PgConnection,
+    person: Uuid,
+    expires: OffsetDateTime,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE passkey_reset SET expires_at = $2 WHERE person_id = $1")
+        .bind(person)
+        .bind(expires)
+        .execute(connection)
+        .await?;
+    Ok(())
 }
 
 /// The link in the next mail to the account `id` that has one.
@@ -526,6 +652,14 @@ async fn relink(
             .bind(person)
             .execute(&mut *transaction)
             .await?;
+        // An open reset of the passkeys now waits for this account, which has no link yet.
+        sqlx::query(
+            "UPDATE passkey_reset SET account = $2, expires_at = NULL WHERE person_id = $1",
+        )
+        .bind(person)
+        .bind(account)
+        .execute(&mut *transaction)
+        .await?;
         // Its links are told from those of a removed invitation by this.
         sqlx::query("INSERT INTO recovery_account (account) VALUES ($1)")
             .bind(account)
@@ -622,4 +756,55 @@ fn written(moment: OffsetDateTime, dutch: bool) -> String {
     };
     // `now_utc` is in UTC already.
     moment.format(format).unwrap_or_else(|_| moment.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::registry::tests::Postgres17;
+
+    #[tokio::test]
+    async fn only_administrators_and_people_who_were_reset_get_a_link() {
+        let postgres = Postgres17::start().await;
+        let mut connection = postgres.connect().await;
+        for (name, role, status, reset) in [
+            ("admin", "administrator", "active", false),
+            ("member", "member", "active", false),
+            ("reset", "member", "active", true),
+            ("gone", "member", "suspended", true),
+        ] {
+            sqlx::query(
+                "WITH new AS (INSERT INTO person (email, status) \
+                     VALUES ($1 || '@example.test', $3) RETURNING id), \
+                 given AS (INSERT INTO role_assignment (person_id, role) \
+                     SELECT id, $2 FROM new) \
+                 INSERT INTO passkey_reset (person_id) SELECT id FROM new WHERE $4",
+            )
+            .bind(name)
+            .bind(role)
+            .bind(status)
+            .bind(reset)
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        }
+        for (name, allowed) in [
+            ("admin", true),
+            ("member", false),
+            ("reset", true),
+            ("gone", false),
+            ("nobody", false),
+        ] {
+            let address = format!("{name}@example.test");
+            let mut known = None;
+            let person = recoverable(&mut connection, &address, &mut known).await;
+            match allowed {
+                true => assert!(
+                    matches!(person, Ok(person) if known == Some(person)),
+                    "{name}"
+                ),
+                false => assert!(matches!(person, Err(Failure::NotAdministrator)), "{name}"),
+            }
+        }
+    }
 }

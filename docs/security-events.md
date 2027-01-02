@@ -8,12 +8,13 @@ before. So a change or a removal shows when the hashes are computed again.
 | Action key | When | Acting person | Payload |
 |---|---|---|---|
 | `invitation.sent` | a person [invites someone](invitations.md), or `dusk invite` makes a link | the person who asked; none for `dusk invite`: nobody is signed in on the host's console | `{"invitation":"<id>","role":"<role>"}` from the settings; `{"invitation":"<id>"}` from `dusk invite` for such an invitation; `{"account":"<the account at the identity provider>"}` for the first administrator |
-| `invitation.resent` | a person sends an expired invitation again | the person who asked | `{"invitation":"<id>","role":"<role>"}` |
+| `invitation.resent` | a person sends an expired invitation again, or the link of a [passkey reset](sign-in.md#reset-lost-passkeys) | the person who asked | `{"invitation":"<id>","role":"<role>"}`, or `{"person":"<id>"}` for a reset |
 | `invitation.removed` | a person removes an invited person | the person who asked | `{"invitation":"<id>"}` |
 | `invitation.accepted` | an invited person [joins](sign-in.md#joining) | the person who joined | `{"invitation":"<id>","role":"<role>"}` |
 | `role.changed` | an administrator [changes a person's role](sign-in.md#change-a-role) | the person who asked | `{"person":"<id>","old":"member","new":"viewer"}`; `old` is `null` for a person who had no role |
 | `person.suspended` | an administrator [suspends a person](sign-in.md#suspend-a-person) | the person who asked | `{"person":"<id>"}` |
 | `person.restored` | an administrator restores a suspended person | the person who asked | `{"person":"<id>"}` |
+| `passkeys.reset` | an administrator [resets a person's passkeys](sign-in.md#reset-lost-passkeys) | the person who asked | `{"person":"<id>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
 | `account.recovery` | [`dusk recover`](image.md#recover-an-administrator) is run | none: nobody is signed in on the host's console | `{"outcome":"<outcome>","person":"<id>"}`, see below |
 | `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |

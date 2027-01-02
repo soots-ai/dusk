@@ -181,6 +181,9 @@ It removes every passkey of that administrator, ends all their sessions and prin
 with which they make a passkey again. Give the link to that person. No mail is sent. The link is
 printed only there and is in no log.
 
+The same command gives the link of a person, with any role, whose passkeys an administrator
+[reset](sign-in.md#reset-lost-passkeys) in the settings and who has not signed in since.
+
 - The link lasts 30 minutes and works once. Run the command again for a new one, also when the
   time ran out: every earlier link then no longer works.
 - The person, their role and their records stay as they are. Their account at the identity
@@ -188,12 +191,12 @@ printed only there and is in no log.
   for the same person with the day to day key `dusk`.
 - A link that is not used in time leaves an account without a passkey, which the identity provider
   removes by itself. Nothing is lost: run the command again.
-- It needs the address of an active administrator. For anyone else, an unknown address or a
-  deployment without an administrator it says so, changes nothing and ends with a non zero status.
-  It creates no person and no password.
-- An administrator whose account is disabled at the identity provider is refused in the same way:
-  recovery does not lift that block. An account that is gone is recovered.
-- It needs access to the host. There is no way to do this from the web.
+- It needs the address of an active administrator, or of an active person whose passkeys were
+  reset. For anyone else, or an unknown address, it says so, changes nothing and ends with a non
+  zero status. It creates no person and no password.
+- A person whose account is disabled at the identity provider is refused in the same way: recovery
+  does not lift that block. An account that is gone is recovered.
+- It needs access to the host. There is no way to run it from the web.
 - Every run, a refused one too, is a [security event](security-events.md), and no setting turns
   that off. Without the event nothing is removed.
 - When it stops half way, passkeys may be gone already: run it again.

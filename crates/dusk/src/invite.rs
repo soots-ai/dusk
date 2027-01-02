@@ -678,6 +678,19 @@ pub fn address(given: &str) -> Option<String> {
     .then(|| given.to_lowercase())
 }
 
+/// `dusk <name> <email>`, as whoever runs the server types it. A shell takes no part of the
+/// address for its own.
+pub fn command_line(name: &str, email: &str) -> String {
+    let plain = |c: char| c.is_alphanumeric() || "@._+-".contains(c);
+    let argument = match email.chars().all(plain) {
+        true => email.to_string(),
+        false => format!("'{}'", email.replace('\'', r"'\''")),
+    };
+    // Nor does `dusk` take it for an option.
+    let end_of_options = if email.starts_with('-') { "-- " } else { "" };
+    format!("dusk {name} {end_of_options}{argument}")
+}
+
 /// `text` as one part of a path.
 pub fn path_segment(text: &str) -> String {
     text.bytes()
