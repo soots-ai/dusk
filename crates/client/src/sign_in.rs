@@ -14,7 +14,7 @@ use crate::{
         banner::{Banner, MessageKind, Notice},
         button::Button,
     },
-    i18n::t,
+    i18n::{self, t, Language},
 };
 
 /// Where the sign in starts: the server sends the browser on to the identity provider.
@@ -68,6 +68,8 @@ struct Reply {
     id: Option<String>,
     email: Option<String>,
     reason: Option<String>,
+    /// The language the signed in person chose, if any.
+    language: Option<String>,
     /// What the signed in person may do.
     #[serde(default)]
     capabilities: Vec<String>,
@@ -92,8 +94,8 @@ pub const LIMIT_MS: u32 = 15_000;
 
 /// What the question about the session led to.
 enum Answer {
-    /// The person with this id is signed in, and has these capabilities.
-    SignedIn(Option<String>, Vec<String>),
+    /// The person with this id is signed in, has these capabilities and chose this language.
+    SignedIn(Option<String>, Vec<String>, Option<Language>),
     /// Nobody is: the browser belongs at this address.
     Leave(&'static str),
     /// Nothing that says either.
@@ -108,7 +110,8 @@ async fn ask_server() -> Answer {
         return Answer::Unusable;
     };
     if response.status() == 200 && body.email.is_some() {
-        return Answer::SignedIn(body.id, body.capabilities);
+        let language = body.language.as_deref().and_then(Language::from_code);
+        return Answer::SignedIn(body.id, body.capabilities, language);
     }
     body.reason
         .and_then(|reason| destination(response.status(), &reason))
@@ -125,6 +128,10 @@ pub struct SessionCheck {
     capabilities: Capabilities,
     /// The id of the signed in person, once the server has said it.
     person: RwSignal<Option<String>>,
+    /// The language of the page.
+    language: RwSignal<Language>,
+    /// The person's own choice of language, which may be none. `None`: the server has not said.
+    choice: RwSignal<Option<Option<Language>>>,
 }
 
 impl SessionCheck {
@@ -142,6 +149,27 @@ impl SessionCheck {
         self.person.into()
     }
 
+    /// The language of the page: what is drawn is drawn again when it changes.
+    pub fn language(self) -> ReadSignal<Language> {
+        self.language.read_only()
+    }
+
+    /// The person's own choice of language, once the server has said it.
+    pub fn choice(self) -> Signal<Option<Option<Language>>> {
+        self.choice.into()
+    }
+
+    /// Takes the person's choice: the page is in it, or else in the default.
+    pub fn chose(self, choice: Option<Language>) {
+        self.choice.set(Some(choice));
+        i18n::remember(choice);
+        let language = choice.unwrap_or_else(i18n::default_language);
+        if language != self.language.get_untracked() {
+            i18n::show(language);
+            self.language.set(language);
+        }
+    }
+
     /// Asks the server about the session and leaves the workspace when there is none. When the
     /// server cannot say, the workspace stays, without data.
     fn ask(self) {
@@ -153,10 +181,11 @@ impl SessionCheck {
             };
             self.asking.set(false);
             match answer {
-                Answer::SignedIn(person, held) => {
+                Answer::SignedIn(person, held, language) => {
                     self.person.set(person);
                     self.capabilities.answered(Some(&held));
                     self.unreachable.set(false);
+                    self.chose(language);
                 }
                 // What the person may do is not known any more: only what takes nothing shows.
                 Answer::Unusable => {
@@ -180,6 +209,8 @@ pub fn require_session() -> SessionCheck {
         asking: RwSignal::new(false),
         capabilities: Capabilities::new(),
         person: RwSignal::new(None),
+        language: RwSignal::new(i18n::current()),
+        choice: RwSignal::new(None),
     };
     check.ask();
     // A page that the browser kept for Back shows what it showed then: ask again.
@@ -233,6 +264,8 @@ fn go(address: &str) {
 
 #[component]
 pub fn AuthScreen(screen: Screen) -> impl IntoView {
+    // Nobody is known here, so no person's language counts.
+    i18n::forget();
     let (title, text) = match screen {
         Screen::SignIn | Screen::SignedOut => ("sign-in.title", "sign-in.description"),
         Screen::Revoked => ("signed-out.revoked.title", "signed-out.revoked.description"),

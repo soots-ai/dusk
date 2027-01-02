@@ -1,15 +1,18 @@
-//! The texts of the client, in the language of this device. See `docs/languages.md`.
+//! The texts of the client, in the language of the page. See `docs/languages.md`.
 
 use std::{
     collections::BTreeMap,
-    sync::{LazyLock, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        LazyLock,
+    },
 };
 
 use leptos::prelude::{document, window};
 
 use crate::areas;
 
-/// Where the person's choice is stored: a language code, such as `nl`.
+/// Where this device keeps a copy of the person's choice: a language code, such as `nl`.
 const STORAGE_KEY: &str = "dusk.language";
 /// The attribute of the root element in which the server names the configured default.
 const DEFAULT_ATTRIBUTE: &str = "data-default-language";
@@ -18,11 +21,11 @@ type Texts = LazyLock<BTreeMap<String, String>>;
 
 static ENGLISH: Texts = LazyLock::new(|| texts(0, include_str!("../locales/en.json")));
 static DUTCH: Texts = LazyLock::new(|| texts(1, include_str!("../locales/nl.json")));
-/// The language of the page. English until [`init`] has picked one.
-static CURRENT: OnceLock<Language> = OnceLock::new();
+/// Whether the language of the page is Dutch. It is English until [`init`] has picked one.
+static DUTCH_PAGE: AtomicBool = AtomicBool::new(false);
 
 /// A language that has a file.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum Language {
     #[default]
     English,
@@ -35,6 +38,13 @@ impl Language {
             Self::English => "en",
             Self::Dutch => "nl",
         }
+    }
+
+    /// The language with this code, when there is a file for it.
+    pub fn from_code(code: &str) -> Option<Self> {
+        [Self::English, Self::Dutch]
+            .into_iter()
+            .find(|language| language.code() == code)
     }
 }
 
@@ -55,20 +65,54 @@ pub fn default_language() -> Language {
     pick(None, named.as_deref())
 }
 
-/// Picks the language of this page and names it on the root element.
+/// Picks the language of this page: the choice this device remembers, else the default.
 pub fn init() {
     // None when there is no choice, or when storage cannot be read.
-    let stored = window()
-        .local_storage()
-        .ok()
-        .flatten()
-        .and_then(|storage| storage.get_item(STORAGE_KEY).ok().flatten());
+    let stored = storage().and_then(|storage| storage.get_item(STORAGE_KEY).ok().flatten());
     let default = default_language();
-    let language = *CURRENT.get_or_init(|| pick(stored.as_deref(), Some(default.code())));
+    show(pick(stored.as_deref(), Some(default.code())));
+}
+
+/// The language of the page.
+pub fn current() -> Language {
+    if DUTCH_PAGE.load(Ordering::Relaxed) {
+        Language::Dutch
+    } else {
+        Language::English
+    }
+}
+
+/// Makes `language` that of the page and names it on the root element. What is on screen keeps
+/// its texts until it is drawn again.
+pub fn show(language: Language) {
+    DUTCH_PAGE.store(language == Language::Dutch, Ordering::Relaxed);
     if let Some(root) = document().document_element() {
         // Fails only for an invalid attribute name, which this is not.
         let _ = root.set_attribute("lang", language.code());
     }
+}
+
+/// Keeps a copy of the signed in person's choice on this device, so that the next page starts in
+/// it. `None`: the person has made none.
+pub fn remember(choice: Option<Language>) {
+    let Some(storage) = storage() else {
+        return;
+    };
+    // A copy that cannot be kept only means that a page starts in the default for a moment.
+    let _ = match choice {
+        Some(language) => storage.set_item(STORAGE_KEY, language.code()),
+        None => storage.remove_item(STORAGE_KEY),
+    };
+}
+
+/// For a page on which nobody is known: drops the copy and shows the default.
+pub fn forget() {
+    remember(None);
+    show(default_language());
+}
+
+fn storage() -> Option<web_sys::Storage> {
+    window().local_storage().ok().flatten()
 }
 
 /// The text of `key` in the language of the page.
@@ -78,10 +122,7 @@ pub fn t(key: &str) -> String {
 
 /// The text of `key` with each `{name}` replaced by its value.
 pub fn t_with(key: &str, values: &[(&str, &str)]) -> String {
-    fill(
-        lookup(CURRENT.get().copied().unwrap_or_default(), key),
-        values,
-    )
+    fill(lookup(current(), key), values)
 }
 
 /// The English text stands in for a missing one, and the key for a text in neither file.

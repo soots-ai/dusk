@@ -86,6 +86,8 @@ pub struct Person {
     pub subject: String,
     /// Whether the session is to be renewed at the identity provider before it gives access.
     pub renewal_due: bool,
+    /// The language the person chose, if any.
+    pub language: Option<String>,
 }
 
 /// What the identity provider gave at sign in.
@@ -224,12 +226,13 @@ pub async fn check(
         Option<Uuid>,
         Option<String>,
         Option<String>,
+        Option<String>,
     );
     let session = hash(value.unwrap_or_default());
     let row = sqlx::query_as::<_, Row>(
         "SELECT session.end_reason, session.expires_at <= clock_timestamp(), \
          session.renew_at <= clock_timestamp(), session.subject, \
-         person.id, person.email, person.status FROM session \
+         person.id, person.email, person.status, person.language FROM session \
          LEFT JOIN person_identity AS link ON link.issuer = session.issuer \
              AND link.subject = session.subject AND link.person_id = session.person_id \
          LEFT JOIN person ON person.id = link.person_id \
@@ -238,7 +241,7 @@ pub async fn check(
     .bind(&session)
     .fetch_optional(&mut *connection)
     .await?;
-    let Some((ended, expired, renewal_due, subject, id, email, status)) = row else {
+    let Some((ended, expired, renewal_due, subject, id, email, status, language)) = row else {
         return Ok(Err(Refusal::NoSession));
     };
     // After a sign out the cookie is worth nothing, whatever is true of its person.
@@ -264,6 +267,7 @@ pub async fn check(
                     email,
                     subject,
                     renewal_due,
+                    language,
                 }));
             }
         },

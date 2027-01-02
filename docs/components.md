@@ -76,7 +76,7 @@ the reason. A test fails for a file in `components/` without a row:
 | `submit` | Optional. Submits the form it stands in, which then does what was asked |
 | `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software. It can be a signal: the picture then changes while the button and the focus stay |
 | `icon_only` | Optional. Only the icon is shown. The label is then the accessible name |
-| `kind` | Optional. `ButtonKind::Filled` (the default), `Outlined` or `Quiet`: how it looks |
+| `kind` | Optional. `ButtonKind::Filled` (the default), `Outlined` or `Quiet`: how it looks. It can be a signal: the look then changes while the button and the focus stay |
 | `small` | Optional. The lower size, for tight places. Without it the button has the regular size |
 | `hidden` | Optional. Not rendered at all |
 | `capability` | Optional. What the action takes, from `crates/client/src/capability.rs`. Not rendered at all without it, see [the contract](#the-contract) |

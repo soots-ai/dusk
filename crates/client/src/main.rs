@@ -4,6 +4,7 @@
 #![recursion_limit = "256"]
 
 mod account;
+mod appearance;
 mod areas;
 mod capability;
 mod components;
@@ -13,6 +14,7 @@ mod gallery;
 mod i18n;
 mod icons;
 mod invitation_domains;
+mod language;
 mod no_pack;
 mod page_area;
 mod page_help;
@@ -35,7 +37,7 @@ use leptos_router::{
     hooks::use_location,
 };
 use page_area::{PageArea, Scrolling};
-use sign_in::Unreachable;
+use sign_in::{SessionCheck, Unreachable};
 
 /// Whether a page was already on screen: every page after the first one is a page change.
 #[derive(Clone, Copy)]
@@ -72,13 +74,27 @@ fn App() -> impl IntoView {
     }
 }
 
-/// The navigation and the pages beside it.
+/// The navigation and the pages beside it. A change of language draws them again.
 #[component]
 fn Workspace() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
-    let scrolling = Scrolling::new();
-    provide_context(scrolling);
+    provide_context(Scrolling::new());
     provide_context(page_help::NoPage::new());
+    let language = expect_context::<SessionCheck>().language();
+
+    view! {
+        <Router>
+            <For each=move || [language.get()] key=|language| *language let:_language>
+                <Frame/>
+            </For>
+        </Router>
+    }
+}
+
+/// All that shows, in the language of the page.
+#[component]
+fn Frame() -> impl IntoView {
+    let scrolling: Scrolling = expect_context();
     let pages: StaticVec<_> = areas::ALL
         .iter()
         .flat_map(|area| (area.pages)())
@@ -86,7 +102,6 @@ fn Workspace() -> impl IntoView {
         .into();
 
     view! {
-        <Router>
             <div class="side" node_ref=scrolling.side>
                 <p class="brand">
                     <span class="logo"></span>
@@ -104,7 +119,6 @@ fn Workspace() -> impl IntoView {
                 </PageArea>
             </div>
             <page_help::WorkspaceHelp/>
-        </Router>
     }
 }
 

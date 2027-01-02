@@ -547,7 +547,7 @@ impl SignIn {
     }
 
     /// The account at the identity provider, when it still has it and it is enabled.
-    async fn account(&self, subject: &str) -> Result<Option<Value>, Unavailable> {
+    pub async fn account(&self, subject: &str) -> Result<Option<Value>, Unavailable> {
         if !plain(subject) {
             return Ok(None);
         }
@@ -907,9 +907,12 @@ fn cannot_sign_in(why: &str) -> Response {
 async fn who(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Response> {
     let person = guard.sign_in.signed_in(&jar).await?;
     let capabilities = guard.capabilities(person.id).await?;
+    // The person's own language is theirs to see with `view`, as it is to choose.
+    let language = person.language.filter(|_| capabilities.contains(&"view"));
     Ok(private(Json(json!({
         "id": person.id,
         "email": person.email,
+        "language": language,
         "capabilities": capabilities,
     }))))
 }

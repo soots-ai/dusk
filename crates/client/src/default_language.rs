@@ -70,7 +70,7 @@ fn take_confirmation() -> Option<Language> {
 }
 
 /// The name of `language`, which is the same in every language.
-fn name(language: Language) -> String {
+pub fn name(language: Language) -> String {
     let named = LANGUAGES.into_iter().find(|(other, _)| *other == language);
     named.map(|(_, key)| t(key)).unwrap_or_default()
 }
