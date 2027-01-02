@@ -1,0 +1,65 @@
+[[question]]
+id = "size"
+text = "question.size"
+help = "question.size.help"
+label = "question.size.label"
+answer = "choice"
+options = [
+    "question.size.under_50",
+    "question.size.50_249",
+    "question.size.250_999",
+    "question.size.1000_more",
+    "question.not_sure",
+]
+
+[[question]]
+id = "technology"
+text = "question.technology"
+help = "question.technology.help"
+label = "question.technology.label"
+answer = "choice"
+options = [
+    "question.technology.cloud",
+    "question.technology.mix",
+    "question.technology.own",
+    "question.not_sure",
+]
+
+[[question]]
+id = "providers"
+text = "question.providers"
+help = "question.providers.help"
+label = "question.providers.label"
+answer = "choice"
+options = [
+    "question.providers.low",
+    "question.providers.medium",
+    "question.providers.high",
+    "question.not_sure",
+]
+
+[[question]]
+id = "written_down"
+text = "question.written_down"
+help = "question.written_down.help"
+label = "question.written_down.label"
+answer = "choice"
+options = [
+    "question.written_down.policies_and_plan",
+    "question.written_down.some",
+    "question.written_down.almost_nothing",
+    "question.not_sure",
+]
+
+[[question]]
+id = "experience"
+text = "question.experience"
+help = "question.experience.help"
+label = "question.experience.label"
+answer = "choice"
+options = [
+    "question.experience.none",
+    "question.experience.some",
+    "question.experience.dedicated",
+    "question.not_sure",
+]

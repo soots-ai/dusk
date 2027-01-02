@@ -37,6 +37,7 @@ pub(crate) const BUNDLED: &[Bundled] = &[bundled!("preparedness-baseline":
     "intake.toml",
     "structure.toml",
     "decisions.toml",
+    "questions/intake.toml",
     "languages/en/texts.toml",
     "languages/nl/texts.toml",
 )];

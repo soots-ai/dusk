@@ -5,12 +5,14 @@ mod archive;
 mod bundled;
 mod format;
 mod nesting;
+mod outline;
 mod text;
 
 use std::{fs, io::Read, path::Path};
 
 pub(crate) use bundled::{Bundled, BUNDLED};
 pub(crate) use format::Summary;
+pub(crate) use outline::{Outline, Plan, Question, Words};
 
 /// An acceptable pack.
 #[derive(Debug)]

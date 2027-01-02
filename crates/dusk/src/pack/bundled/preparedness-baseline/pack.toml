@@ -4,3 +4,4 @@ version = "1.0.0"
 author = "Dusk"
 description = "pack.description"
 default_language = "en"
+max_active_procedures = 1

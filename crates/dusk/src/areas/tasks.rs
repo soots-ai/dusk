@@ -154,8 +154,8 @@ struct Detail {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-struct Owner {
-    id: Uuid,
+pub(super) struct Owner {
+    pub(super) id: Uuid,
     email: String,
 }
 
@@ -221,7 +221,7 @@ async fn owners(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, 
 }
 
 /// The active people who can work a task: those whose role lets them change records.
-async fn assignable(connection: &mut PgConnection) -> Result<Vec<Owner>, Unavailable> {
+pub(super) async fn assignable(connection: &mut PgConnection) -> Result<Vec<Owner>, Unavailable> {
     Ok(sqlx::query_as(
         "SELECT person.id, person.email FROM person \
          JOIN role_assignment ON role_assignment.person_id = person.id AND ended_at IS NULL \

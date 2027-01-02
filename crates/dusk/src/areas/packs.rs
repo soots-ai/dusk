@@ -34,7 +34,7 @@ pub const AREA: Area = Area {
     commands: Some(Commands::of::<Command>()),
 };
 
-const PACK: RecordType = RecordType {
+pub(super) const PACK: RecordType = RecordType {
     name: "procedure_pack",
     table: "installed_pack",
 };

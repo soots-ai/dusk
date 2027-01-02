@@ -6,7 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value as Json;
 use toml::{Table, Value};
 
-use super::{nesting, text, Checked, Refusal};
+use super::{
+    nesting,
+    outline::{Choice, Outline, Phase, Question, Words, WorkPackage},
+    text, Checked, Refusal,
+};
 use crate::catalog;
 
 const SCHEMA: i64 = 1;
@@ -31,6 +35,8 @@ pub(crate) struct Summary {
     pub description: BTreeMap<String, String>,
     /// The ids of what the pack adds, by what it is.
     pub adds: Vec<(&'static str, Vec<String>)>,
+    /// What starting a procedure takes.
+    pub outline: Outline,
 }
 
 pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal> {
@@ -40,6 +46,8 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
         catalog,
         keys: BTreeMap::new(),
         used: Used::default(),
+        outline: Outline::default(),
+        asked: BTreeMap::new(),
     };
 
     let mut about = files.fields("pack.toml")?;
@@ -64,6 +72,16 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
         Some(Value::String(signature)) if signature.is_empty() => {}
         Some(_) => return Err(about.refuse("signature", "a pack cannot be signed yet")),
     }
+    pack.outline.max_active = match about.take("max_active_procedures") {
+        None => None,
+        Some(Value::Integer(number)) if number > 0 => Some(number),
+        Some(_) => {
+            return Err(about.refuse(
+                "max_active_procedures",
+                "must be a whole number of 1 or more",
+            ))
+        }
+    };
     about.finish()?;
     if !files.texts.contains_key(&default_language) {
         return Err(Refusal::new(
@@ -176,6 +194,7 @@ pub(super) fn check(files: BTreeMap<String, Vec<u8>>) -> Result<Checked, Refusal
         default_language,
         description,
         adds,
+        outline: pack.outline,
     };
     Ok(Checked { summary, warnings })
 }
@@ -311,6 +330,14 @@ impl Files {
             }
         }
         Ok(read)
+    }
+
+    /// The text of `key` in each language that has it.
+    fn words(&self, key: &str) -> Words {
+        self.texts
+            .iter()
+            .filter_map(|(code, texts)| Some((code.clone(), texts.get(key)?.clone())))
+            .collect()
     }
 
     /// The fields of a file that `read` found.
@@ -534,6 +561,9 @@ struct Pack {
     /// The keys of texts that the pack names, each with a file that names it.
     keys: BTreeMap<String, String>,
     used: Used,
+    outline: Outline,
+    /// Every question, by its id.
+    asked: BTreeMap<String, Question>,
 }
 
 impl Pack {
@@ -545,16 +575,23 @@ impl Pack {
         Ok(())
     }
 
-    fn text_key(&mut self, fields: &mut Fields, field: &str) -> Result<(), Refusal> {
+    fn text_key(&mut self, fields: &mut Fields, field: &str) -> Result<String, Refusal> {
         let key = fields.line(field)?;
-        self.name_text(fields, field, key)
+        self.name_text(fields, field, key.clone())?;
+        Ok(key)
     }
 
-    fn optional_text_key(&mut self, fields: &mut Fields, field: &str) -> Result<(), Refusal> {
-        match fields.optional_line(field)? {
-            Some(key) => self.name_text(fields, field, key),
-            None => Ok(()),
+    /// The key of the field, or an empty one when the field is not there.
+    fn optional_text_key(
+        &mut self,
+        fields: &mut Fields,
+        field: &str,
+    ) -> Result<String, Refusal> {
+        let key = fields.optional_line(field)?;
+        if let Some(key) = &key {
+            self.name_text(fields, field, key.clone())?;
         }
+        Ok(key.unwrap_or_default())
     }
 
     fn capability(&mut self, fields: &mut Fields) -> Result<(), Refusal> {
@@ -584,9 +621,10 @@ impl Pack {
         let mut ids = BTreeMap::new();
         for file in files.tables.keys().filter(|f| f.starts_with("questions/")) {
             let mut fields = files.fields(file)?;
-            for (_, mut question) in fields.entries("question", &mut ids)? {
-                self.text_key(&mut question, "text")?;
-                self.optional_text_key(&mut question, "help")?;
+            for (id, mut question) in fields.entries("question", &mut ids)? {
+                let text = self.text_key(&mut question, "text")?;
+                let help = self.optional_text_key(&mut question, "help")?;
+                let label = self.optional_text_key(&mut question, "label")?;
                 let answer = question.line("answer")?;
                 if !ANSWERS.contains(&answer.as_str()) {
                     return Err(question.refuse("answer", "must be yes_no, text or choice"));
@@ -595,10 +633,24 @@ impl Pack {
                 if (answer == "choice") == options.is_empty() {
                     return Err(question.refuse("options", "belongs to an answer of choice"));
                 }
+                let mut choices = Vec::new();
                 for option in options {
-                    self.name_text(&question, "options", option)?;
+                    self.name_text(&question, "options", option.clone())?;
+                    choices.push(Choice {
+                        text: files.words(&option),
+                        id: option,
+                    });
                 }
                 question.finish()?;
+                let asked = Question {
+                    id: id.clone(),
+                    answer,
+                    text: files.words(&text),
+                    help: files.words(&help),
+                    label: files.words(&label),
+                    options: choices,
+                };
+                self.asked.insert(id, asked);
             }
             fields.finish()?;
         }
@@ -717,8 +769,12 @@ impl Pack {
         let mut file = files.fields("structure.toml")?;
         let mut phases = Vec::new();
         for (id, mut phase) in file.entries("phase", &mut BTreeMap::new())? {
-            self.text_key(&mut phase, "title")?;
+            let title = self.text_key(&mut phase, "title")?;
             phase.finish()?;
+            self.outline.plan.phases.push(Phase {
+                id: id.clone(),
+                title: files.words(&title),
+            });
             phases.push(id);
         }
         let mut empty: BTreeSet<&String> = phases.iter().collect();
@@ -728,7 +784,7 @@ impl Pack {
         }
         let mut added = Vec::new();
         for (id, mut area) in entries {
-            self.text_key(&mut area, "title")?;
+            let title = self.text_key(&mut area, "title")?;
             self.optional_text_key(&mut area, "text")?;
             let kind = area.line("kind")?;
             if !self.catalog.has_work_area_kind(&kind) {
@@ -738,12 +794,18 @@ impl Pack {
                 ));
             }
             self.capability(&mut area)?;
-            if let Some(phase) = area.optional_line("phase")? {
-                if !phases.contains(&phase) {
+            let phase = area.optional_line("phase")?;
+            if let Some(phase) = &phase {
+                if !phases.contains(phase) {
                     return Err(area.refuse("phase", format!("there is no phase \"{phase}\"")));
                 }
-                empty.remove(&phase);
+                empty.remove(phase);
             }
+            self.outline.plan.work_packages.push(WorkPackage {
+                id: id.clone(),
+                phase,
+                title: files.words(&title),
+            });
             let done_when = area.line("done_when")?;
             if !rules.contains_key(&done_when) {
                 return Err(area.refuse("done_when", format!("there is no rule \"{done_when}\"")));
@@ -807,6 +869,7 @@ impl Pack {
             if !questions.contains_key(&value) {
                 return Err(intake.refuse("questions", format!("there is no question \"{value}\"")));
             }
+            self.outline.questions.extend(self.asked.get(&value).cloned());
             self.used.questions.insert(value);
         }
         for value in intake.names("prefill")? {

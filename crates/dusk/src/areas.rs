@@ -90,6 +90,7 @@ areas! {
     test_action,
     catalog,
     packs,
+    procedures,
     inventory,
     risks,
     safeguards,
