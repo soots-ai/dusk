@@ -23,6 +23,9 @@ public_url="$6"
 recent_sign_in="$7"
 # The secret of Dusk's own client at the identity provider, kept for the life of the deployment.
 client_secret="$identity/keys/dusk-client"
+# The mail server is for the Dusk server alone: no other part gets it. Its password is in no
+# argument of a program.
+export -n DUSK_SMTP_HOST DUSK_SMTP_PORT DUSK_SMTP_USER DUSK_SMTP_PASSWORD DUSK_SMTP_FROM DUSK_SMTP_MODE
 
 # Every line of standard output starts with the name of the part that wrote it. The server names
 # its own lines; all other output, errors included, goes through one of these:
@@ -201,7 +204,10 @@ postgres_pid=$!
 rauthy_pid=$!
 
 # Its log lines are on standard output already; only a panic or the like comes through standard error.
-DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" DUSK_PUBLIC_URL="$public_url" DUSK_RECENT_SIGN_IN_MINUTES="$recent_sign_in" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
+DUSK_SMTP_HOST="${DUSK_SMTP_HOST-}" DUSK_SMTP_PORT="${DUSK_SMTP_PORT-}" \
+  DUSK_SMTP_USER="${DUSK_SMTP_USER-}" DUSK_SMTP_PASSWORD="${DUSK_SMTP_PASSWORD-}" \
+  DUSK_SMTP_FROM="${DUSK_SMTP_FROM-}" DUSK_SMTP_MODE="${DUSK_SMTP_MODE-}" \
+  DUSK_DATA_DIR="$1" DUSK_LOG_LEVEL="$log_level" DUSK_DEFAULT_LANGUAGE="$language" DUSK_PUBLIC_URL="$public_url" DUSK_RECENT_SIGN_IN_MINUTES="$recent_sign_in" "$server" --listen "0.0.0.0:$port" --identity-provider 127.0.0.1:8081 --bundled-identity "$1/identity" &
 dusk_pid=$!
 
 # A signal sent just after a service started can be lost, so it is repeated until all have exited.

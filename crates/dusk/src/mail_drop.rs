@@ -1,8 +1,16 @@
-//! The mail drop of the image: a mail server on loopback that accepts every mail and discards
-//! it. The identity provider sends its mail there. While `dusk invite` runs, it also gets a copy
-//! of each mail, over a connection of its own to the drop.
+//! The mail drop of the image: a mail server on loopback that accepts every mail. The identity
+//! provider sends its mail there. With a mail server in the settings, the drop passes each mail
+//! on to it, and without one it discards the mail. While `dusk invite` runs, it also gets a copy
+//! of each mail, over a connection of its own to the drop, and the mail to the person it invites
+//! goes nowhere else.
 
-use std::{io, path::Path, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    io,
+    path::Path,
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
 
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -11,9 +19,12 @@ use tokio::{
     time::sleep,
 };
 
+use crate::{config::Smtp, mail_relay};
+
 /// Where it listens, as set in image/rauthy.toml.
 pub const ADDRESS: &str = "127.0.0.1:8025";
-/// The command that asks for a copy of each mail, followed by the day to day key.
+/// The command that asks for a copy of each mail, followed by the day to day key and the address
+/// whose next mail is not to be passed on.
 pub const CATCH: &str = "XCATCH";
 /// A line is read in pieces of this size at most, so that no line fills the memory.
 const PIECE: u64 = 4096;
@@ -27,13 +38,62 @@ struct Shared {
     copies: broadcast::Sender<Arc<[u8]>>,
     /// The file with the key that asking for copies takes.
     key: PathBuf,
+    /// Where mail goes on to.
+    smtp: Option<Arc<Smtp>>,
+    /// The addresses whose next mail a `dusk invite` keeps to itself.
+    held: Mutex<Vec<String>>,
+}
+
+impl Shared {
+    fn held(&self) -> MutexGuard<'_, Vec<String>> {
+        // Nothing can panic while it is held.
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes one hold of `address` away. `false`: there is none.
+    fn release(&self, address: &str) -> bool {
+        let mut held = self.held();
+        let at = held
+            .iter()
+            .position(|held| held.eq_ignore_ascii_case(address));
+        at.map(|at| held.swap_remove(at)).is_some()
+    }
+
+    /// A mail is complete: who wants it gets it.
+    fn deliver(&self, recipients: Vec<String>, mail: Vec<u8>) {
+        let mail: Arc<[u8]> = mail.into();
+        // Nobody may be waiting for a copy.
+        let _ = self.copies.send(Arc::clone(&mail));
+        let Some(smtp) = &self.smtp else {
+            return;
+        };
+        // The identity provider's own account has no mail box.
+        let recipients: Vec<String> = recipients
+            .into_iter()
+            .filter(|to| !self.release(to) && !to.ends_with("@localhost"))
+            .collect();
+        if !recipients.is_empty() {
+            tokio::spawn(mail_relay::send(Arc::clone(smtp), recipients, mail));
+        }
+    }
+}
+
+/// The address between the angle brackets of a `RCPT` command.
+fn recipient(command: &[u8]) -> Option<String> {
+    let command = std::str::from_utf8(command).ok()?;
+    let (_, address) = command.split_once('<')?;
+    let (address, _) = address.split_once('>')?;
+    let plain = !address.is_empty() && !address.chars().any(char::is_control);
+    plain.then(|| address.to_string())
 }
 
 /// Serves mail for as long as the server runs. `identity` is the identity provider's folder.
-pub async fn run(identity: PathBuf) {
+pub async fn run(identity: PathBuf, smtp: Option<Smtp>) {
     let drop = Arc::new(Shared {
         copies: broadcast::Sender::new(16),
         key: identity.join("keys/dusk"),
+        smtp: smtp.map(Arc::new),
+        held: Mutex::default(),
     });
     let mut reported = false;
     let listener = loop {
@@ -66,6 +126,7 @@ async fn session(stream: TcpStream, drop: Arc<Shared>) -> io::Result<()> {
     stream.write_all(b"220 localhost mail drop\r\n").await?;
     let mut piece = Vec::new();
     let mut mail: Option<Vec<u8>> = None;
+    let mut recipients = Vec::new();
     let mut in_mail = false;
     let mut starts_line = true;
     loop {
@@ -99,26 +160,48 @@ async fn session(stream: TcpStream, drop: Arc<Shared>) -> io::Result<()> {
                 continue;
             }
             in_mail = false;
+            let recipients = std::mem::take(&mut recipients);
             if let Some(mail) = mail.take() {
-                // Nobody may be waiting for it any more.
-                let _ = drop.copies.send(mail.into());
+                drop.deliver(recipients, mail);
+            } else if drop.smtp.is_some() {
+                tracing::warn!("a mail was too large to be sent");
             }
-            b"250 discarded\r\n"
+            b"250 taken\r\n"
         } else {
             let command = piece.get(..4).unwrap_or_default().to_ascii_uppercase();
             match command.as_slice() {
-                b"EHLO" | b"HELO" | b"MAIL" | b"RCPT" | b"RSET" | b"NOOP" => b"250 localhost\r\n",
+                b"EHLO" | b"HELO" | b"NOOP" => b"250 localhost\r\n",
+                b"MAIL" | b"RSET" => {
+                    recipients.clear();
+                    b"250 localhost\r\n"
+                }
+                b"RCPT" => {
+                    // The identity provider sends each mail to one person.
+                    if recipients.len() < 10 {
+                        recipients.extend(recipient(&piece));
+                    }
+                    b"250 localhost\r\n"
+                }
                 b"DATA" => {
                     in_mail = true;
-                    mail = (drop.copies.receiver_count() > 0).then(Vec::new);
+                    let wanted = drop.copies.receiver_count() > 0 || drop.smtp.is_some();
+                    mail = wanted.then(Vec::new);
                     b"354 end with a line that holds only a dot\r\n"
                 }
                 b"QUIT" => {
                     return stream.write_all(b"221 bye\r\n").await;
                 }
                 _ if piece.starts_with(CATCH.as_bytes()) => {
-                    if holds_key(&piece[CATCH.len()..], &drop.key) {
-                        return copy(stream, drop.copies.subscribe()).await;
+                    let given = String::from_utf8_lossy(&piece[CATCH.len()..]);
+                    let mut words = given.split_whitespace();
+                    if holds_key(words.next().unwrap_or_default().as_bytes(), &drop.key) {
+                        let address = words.next().map(str::to_string);
+                        drop.held().extend(address.clone());
+                        let copied = copy(stream, drop.copies.subscribe()).await;
+                        if let Some(address) = address {
+                            drop.release(&address);
+                        }
+                        return copied;
                     }
                     b"535 not allowed\r\n"
                 }
@@ -130,7 +213,6 @@ async fn session(stream: TcpStream, drop: Arc<Shared>) -> io::Result<()> {
 }
 
 fn holds_key(given: &[u8], file: &Path) -> bool {
-    let given = given.trim_ascii();
     !given.is_empty() && std::fs::read(file).is_ok_and(|key| key.trim_ascii() == given)
 }
 

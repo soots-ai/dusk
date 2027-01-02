@@ -7,7 +7,9 @@ before. So a change or a removal shows when the hashes are computed again.
 
 | Action key | When | Acting person | Payload |
 |---|---|---|---|
-| `invitation.sent` | `dusk invite` makes an invitation or renews it with a new link | none: nobody is signed in on the host's console | `{"account":"<the account at the identity provider>"}` |
+| `invitation.sent` | a person [invites someone](invitations.md), or `dusk invite` makes a link | the person who asked; none for `dusk invite`: nobody is signed in on the host's console | `{"invitation":"<id>","role":"<role>"}` from the settings; `{"invitation":"<id>"}` from `dusk invite` for such an invitation; `{"account":"<the account at the identity provider>"}` for the first administrator |
+| `invitation.resent` | a person sends an expired invitation again | the person who asked | `{"invitation":"<id>","role":"<role>"}` |
+| `invitation.removed` | a person removes an invited person | the person who asked | `{"invitation":"<id>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
 | `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |
 | `checkpoint.exported` | a person [exports a checkpoint](#checkpoints) | the person who asked | `{}` |
@@ -16,7 +18,7 @@ before. So a change or a removal shows when the hashes are computed again.
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 The event is written in the same transaction as what it records. When it cannot be written, the
-invitation or the session is not made either. A refusal is different: when its event cannot be
+change or the session is not made either. A refusal is different: when its event cannot be
 written, the action stays refused and the log gets an error line.
 
 A payload holds no secret, link, token, key or email address. Rows cannot be erased.
@@ -32,7 +34,7 @@ sees that the list is not available for their role.
 | When | `occurred_at` in UTC, as `YYYY-MM-DD HH:MM`. The filters take these days |
 | Who | the email address of the acting person, or that it was the server's console |
 | Action | the action in words. Every [refusal](refusals.md) is **Action denied** |
-| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, and an invitation's `account` shows as the invited email address |
+| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, and an invitation's `invitation` or `account` shows as the invited email address |
 | Hash | the first 8 hexadecimal digits of `hash` |
 
 The newest event is first. **Save for next time** keeps the search and the filters of the signed

@@ -51,6 +51,11 @@ pub enum Icon {
     Hand,
     Check,
     X,
+    UserPlus,
+    UserX,
+    Send,
+    Terminal,
+    Copy,
     #[cfg(any(feature = "gallery", test))]
     CircleQuestionMark,
     #[cfg(feature = "gallery")]
@@ -170,6 +175,27 @@ impl Icon {
             ],
             Self::Check => &[Path("M20 6 9 17l-5-5")],
             Self::X => &[Path("M18 6 6 18"), Path("m6 6 12 12")],
+            Self::UserPlus => &[
+                Path("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"),
+                Path("M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0"),
+                Path("M19 8v6"),
+                Path("M22 11h-6"),
+            ],
+            Self::UserX => &[
+                Path("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"),
+                Path("M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0"),
+                Path("m17 8 5 5"),
+                Path("m22 8-5 5"),
+            ],
+            Self::Send => &[
+                Path("M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"),
+                Path("m21.854 2.147-10.94 10.939"),
+            ],
+            Self::Terminal => &[Path("M12 19h8"), Path("m4 17 6-6-6-6")],
+            Self::Copy => &[
+                Path("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"),
+                Path("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"),
+            ],
             Self::ArrowLeft => &[Path("m12 19-7-7 7-7"), Path("M19 12H5")],
             Self::ExternalLink => &[
                 Path("M15 3h6v6"),

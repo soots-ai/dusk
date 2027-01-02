@@ -1,4 +1,6 @@
-//! Invitations: `dusk invite`.
+//! Invitations: those of the settings, and `dusk invite`.
+
+mod requests;
 
 use std::io::Write;
 
@@ -9,8 +11,8 @@ use super::{Area, Commands, Deployment, Run};
 use crate::{invite, BUNDLED_IDENTITY_PROVIDER};
 
 pub const AREA: Area = Area {
+    routes: requests::routes,
     commands: Some(Commands::of::<Command>()),
-    ..Area::EMPTY
 };
 
 #[derive(Subcommand)]

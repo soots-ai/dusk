@@ -45,6 +45,9 @@ pub fn Dialog(
     /// Form content between the text and the buttons.
     #[prop(optional)]
     children: Option<ChildrenFn>,
+    /// There is nothing to cancel: no cancel button. Escape still runs `on_cancel`.
+    #[prop(optional)]
+    confirm_only: bool,
 ) -> impl IntoView {
     // Only a change opens or closes it: a second `true` must not build it again.
     let open = Memo::new(move |_| open.get());
@@ -62,6 +65,7 @@ pub fn Dialog(
                     loading=loading
                     error=error
                     content=children.clone()
+                    confirm_only=confirm_only
                 />
             }
         })
@@ -80,6 +84,7 @@ fn OpenDialog(
     loading: Signal<bool>,
     error: Signal<Option<String>>,
     content: Option<ChildrenFn>,
+    confirm_only: bool,
 ) -> impl IntoView {
     // The dialog is named and described by these.
     static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -206,7 +211,16 @@ fn OpenDialog(
                     }}
                 </div>
                 <div class="dialog-actions">
-                    <Button label=cancel_label on_press=on_cancel kind=ButtonKind::Quiet/>
+                    {(!confirm_only)
+                        .then(|| {
+                            view! {
+                                <Button
+                                    label=cancel_label
+                                    on_press=on_cancel
+                                    kind=ButtonKind::Quiet
+                                />
+                            }
+                        })}
                     // The form confirms, so that Enter in a field and a click are the same.
                     <Button label=confirm_label on_press=|()| {} loading=loading submit=true/>
                 </div>

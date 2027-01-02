@@ -1,7 +1,8 @@
-//! `dusk invite`: invites the first administrator from the host's console. It prints a one time
-//! link to set up the account and waits until the person has a passkey. The identity provider
-//! mails that link, so the command takes a copy of the mail from the server's mail drop for as
-//! long as it runs. No mail is sent. Nothing is logged: the link and the key are secrets.
+//! `dusk invite`: invites the first administrator from the host's console, and gives the link of
+//! an invitation that was made in the settings. It prints a one time link to set up the account
+//! and waits until the person has a passkey. The identity provider mails that link, so the
+//! command takes a copy of the mail from the server's mail drop for as long as it runs, and the
+//! drop sends that mail nowhere else. Nothing is logged: the link and the key are secrets.
 //! Here is also how the invited person joins, which a sign in does too. See docs/image.md.
 
 use std::{
@@ -21,6 +22,7 @@ use tokio::{
     net::TcpStream,
     time::{sleep, timeout},
 };
+use uuid::Uuid;
 
 use crate::{
     config,
@@ -38,8 +40,9 @@ const TURN_LIMIT: Duration = Duration::from_secs(60);
 const MAIL_LIMIT: Duration = Duration::from_secs(30);
 /// How long to wait before looking for the passkey again.
 const PAUSE: Duration = Duration::from_secs(1);
-/// The database lock that lets one `dusk invite` at a time look at and change the invitations.
-const LOCK: i64 = 0x6475_736b_696e_7674;
+/// The database lock that lets one `dusk invite`, or one request of the settings, at a time look
+/// at and change the invitations.
+pub const LOCK: i64 = 0x6475_736b_696e_7674;
 
 /// A connection to the server's mail drop that gets a copy of every mail.
 struct Catcher(BufReader<TcpStream>);
@@ -59,6 +62,8 @@ struct WithPasskey {
 struct Invitation {
     link: String,
     expires: OffsetDateTime,
+    /// The role of an invitation that was made in the settings.
+    role: Option<String>,
 }
 
 /// Invites `email` and waits for the person. Returns what to say: that the person finished, or
@@ -80,11 +85,16 @@ pub async fn run(
         seconds if seconds % 60 == 0 => format!("{} minutes", seconds / 60),
         seconds => format!("{seconds} seconds"),
     };
+    let role = invitation
+        .role
+        .as_ref()
+        .map(|role| format!(" as {role}"))
+        .unwrap_or_default();
     let mut output = io::stdout();
     // The exit code still tells when nothing reads the lines.
     let _ = writeln!(
         output,
-        "Invitation for {email}. This link works once:\n\n{link}\n\n\
+        "Invitation for {email}{role}. This link works once:\n\n{link}\n\n\
          It expires on {expires}.\n\
          Waiting up to {minutes_or_seconds} for the person to finish."
     );
@@ -183,7 +193,7 @@ async fn invite(
         .ok_or("DUSK_DATA_DIR is required, but it is not set or empty")?;
     let identity = data.join("identity");
     let language = config::default_language_from_environment()?.unwrap_or("en");
-    let (mut catcher, accounts) = reach(&identity, identity_provider).await?;
+    let (mut catcher, accounts) = reach(&identity, identity_provider, email).await?;
 
     let mut connection = within(LIMIT, database.connect_as_application()).await?;
     let invitation = record(&mut connection, &accounts, &mut catcher, email, language).await?;
@@ -193,10 +203,11 @@ async fn invite(
 }
 
 /// Checks that the deployment in the `identity` folder runs and that its identity provider
-/// answers, before anything is changed.
+/// answers, before anything is changed. The mail drop keeps the mail to `email` for this command.
 async fn reach(
     identity: &Path,
     identity_provider: Authority,
+    email: &str,
 ) -> Result<(Catcher, Accounts), String> {
     let key_file = identity.join("keys/dusk");
     let (Ok(line), Ok(key)) = (
@@ -212,7 +223,7 @@ async fn reach(
     if identity.join(identity_setup::PENDING).exists() {
         return Err("Dusk is not ready: the identity provider is not set up yet".into());
     }
-    let catcher = timeout(LIMIT, Catcher::open(line.trim()))
+    let catcher = timeout(LIMIT, Catcher::open(line.trim(), email))
         .await
         .ok()
         .and_then(Result::ok)
@@ -224,7 +235,8 @@ async fn reach(
     Ok((catcher, Accounts { provider, key }))
 }
 
-/// Records the invitation of `email` and makes its account, both or neither.
+/// Records the invitation of `email` and makes its account, both or neither. An invitation made
+/// in the settings keeps its role. Without one, the person is invited as the first administrator.
 async fn record(
     connection: &mut PgConnection,
     accounts: &Accounts,
@@ -237,54 +249,77 @@ async fn record(
     let lock = sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(LOCK);
     within(TURN_LIMIT, lock.execute(&mut *transaction)).await?;
 
-    // There is one first administrator. The person can finish after the command ended, so the
-    // identity provider is asked about every address that was invited.
-    let invited = sqlx::query_as::<_, (String, bool, bool)>(
-        "SELECT email, bool_or(status = 'joined'), bool_or(status = 'accepted') FROM invitation \
-         WHERE becomes_first_administrator GROUP BY email",
-    );
-    for (invited, joined, accepted) in within(LIMIT, invited.fetch_all(&mut *transaction)).await? {
-        // Joining happens once: nothing changes for a person who joined.
-        let made = match joined {
-            true => None,
-            false => accounts.with_passkey(&invited).await?,
-        };
-        if joined || accepted || made.is_some() {
-            if let Some(made) = made {
-                let issuer = accounts.issuer().await?;
-                let joined = join(
-                    &mut transaction,
-                    &issuer,
-                    &invited,
-                    &made.account,
-                    made.passkeys,
-                );
-                within(LIMIT, joined).await?;
-                within(LIMIT, transaction.commit()).await?;
-            }
-            return Err(
-                "the first administrator is already there: the invited person has set up \
-                        the account"
-                    .into(),
-            );
-        }
-    }
-
-    let expire = sqlx::query(
-        "UPDATE invitation SET status = 'expired' \
-         WHERE status = 'pending' AND expires_at <= clock_timestamp()",
-    );
-    within(LIMIT, expire.execute(&mut *transaction)).await?;
-    let others = sqlx::query_as::<_, (String, OffsetDateTime)>(
-        "SELECT email, expires_at FROM invitation WHERE status = 'pending' AND email <> $1",
+    let in_settings = sqlx::query_as::<_, (Uuid, String, bool)>(
+        "SELECT id, role, expires_at <= clock_timestamp() FROM invitation \
+         WHERE email = $1 AND NOT becomes_first_administrator \
+             AND status IN ('pending', 'expired') AND role IS NOT NULL",
     )
     .bind(email);
-    if let Some((other, expires)) = within(LIMIT, others.fetch_optional(&mut *transaction)).await? {
-        return Err(format!(
-            "another invitation is pending: {other}, until {}. Only that address can be \
-             invited again until then.",
-            written(expires)
-        ));
+    let in_settings = within(LIMIT, in_settings.fetch_optional(&mut *transaction)).await?;
+
+    match &in_settings {
+        // Only the settings send an expired invitation again.
+        Some((_, _, true)) => {
+            return Err(format!(
+                "the invitation of {email} has expired: send it again in Settings, Invitations, \
+                 first"
+            ));
+        }
+        Some(_) => {}
+        None => {
+            // There is one first administrator. The person can finish after the command ended,
+            // so the identity provider is asked about every address that was invited.
+            let invited = sqlx::query_as::<_, (String, bool, bool)>(
+                "SELECT email, bool_or(status = 'joined'), bool_or(status = 'accepted') \
+                 FROM invitation WHERE becomes_first_administrator GROUP BY email",
+            );
+            let invited = within(LIMIT, invited.fetch_all(&mut *transaction)).await?;
+            for (invited, joined, accepted) in invited {
+                // Joining happens once: nothing changes for a person who joined.
+                let made = match joined {
+                    true => None,
+                    false => accounts.with_passkey(&invited).await?,
+                };
+                if joined || accepted || made.is_some() {
+                    if let Some(made) = made {
+                        let issuer = accounts.issuer().await?;
+                        let joined = join(
+                            &mut transaction,
+                            &issuer,
+                            &invited,
+                            &made.account,
+                            made.passkeys,
+                        );
+                        within(LIMIT, joined).await?;
+                        within(LIMIT, transaction.commit()).await?;
+                    }
+                    return Err(format!(
+                        "the first administrator is already there, and {email} has no \
+                         invitation: invite the person in Settings, Invitations"
+                    ));
+                }
+            }
+
+            let expire = sqlx::query(
+                "UPDATE invitation SET status = 'expired' \
+                 WHERE becomes_first_administrator AND status = 'pending' \
+                     AND expires_at <= clock_timestamp()",
+            );
+            within(LIMIT, expire.execute(&mut *transaction)).await?;
+            let others = sqlx::query_as::<_, (String, OffsetDateTime)>(
+                "SELECT email, expires_at FROM invitation \
+                 WHERE becomes_first_administrator AND status = 'pending' AND email <> $1",
+            )
+            .bind(email);
+            let other = within(LIMIT, others.fetch_optional(&mut *transaction)).await?;
+            if let Some((other, expires)) = other {
+                return Err(format!(
+                    "another invitation is pending: {other}, until {}. Only that address can be \
+                     invited again until then.",
+                    written(expires)
+                ));
+            }
+        }
     }
 
     accounts.remove_unused(email).await?;
@@ -295,42 +330,38 @@ async fn record(
             .ok()
             .and_then(Result::ok)
             .ok_or("the identity provider did not make a link in time")?;
-        let renew = sqlx::query_scalar::<_, OffsetDateTime>(
-            "UPDATE invitation \
-             SET expires_at = clock_timestamp() + interval '3 days', account = $2 \
-             WHERE status = 'pending' AND email = $1 RETURNING expires_at",
-        )
-        .bind(email)
-        .bind(&user);
-        let expires = match within(LIMIT, renew.fetch_optional(&mut *transaction)).await? {
-            Some(expires) => expires,
-            None => {
-                let new = sqlx::query_scalar::<_, OffsetDateTime>(
-                    "WITH new AS (\
-                         INSERT INTO invitation \
-                             (email, account, becomes_first_administrator, status, expires_at) \
-                         VALUES \
-                             ($1, $2, true, 'pending', clock_timestamp() + interval '3 days') \
-                         RETURNING id, expires_at\
-                     ), person AS (\
-                         INSERT INTO pending_person (invitation_id) SELECT id FROM new\
-                     ) \
-                     SELECT expires_at FROM new",
+        let (expires, role, payload) = match in_settings {
+            // The link lives 3 days from now, so the invitation does too.
+            Some((id, role, _)) => {
+                let renew = sqlx::query_scalar::<_, OffsetDateTime>(
+                    "UPDATE invitation \
+                     SET expires_at = clock_timestamp() + interval '3 days', account = $2, \
+                         status = 'pending' \
+                     WHERE id = $1 RETURNING expires_at",
                 )
-                .bind(email)
+                .bind(id)
                 .bind(&user);
-                within(LIMIT, new.fetch_one(&mut *transaction)).await?
+                let expires = within(LIMIT, renew.fetch_one(&mut *transaction)).await?;
+                (expires, Some(role), json!({ "invitation": id }))
+            }
+            None => {
+                let expires = first_administrator(&mut transaction, email, &user).await?;
+                (expires, None, json!({ "account": user }))
             }
         };
         let sent = Event {
             action: security_events::INVITATION_SENT,
             actor: None,
             initiator: None,
-            payload: json!({ "account": user }),
+            payload,
         };
         within(LIMIT, security_events::write(&mut transaction, sent)).await?;
         within(LIMIT, transaction.commit()).await?;
-        Ok(Invitation { link, expires })
+        Ok(Invitation {
+            link,
+            expires,
+            role,
+        })
     }
     .await;
     if invitation.is_err() {
@@ -340,10 +371,43 @@ async fn record(
     invitation
 }
 
+/// Makes or renews the invitation of the first administrator. Returns when it expires.
+async fn first_administrator(
+    connection: &mut PgConnection,
+    email: &str,
+    account: &str,
+) -> Result<OffsetDateTime, String> {
+    let renew = sqlx::query_scalar::<_, OffsetDateTime>(
+        "UPDATE invitation \
+         SET expires_at = clock_timestamp() + interval '3 days', account = $2 \
+         WHERE becomes_first_administrator AND status = 'pending' AND email = $1 \
+         RETURNING expires_at",
+    )
+    .bind(email)
+    .bind(account);
+    if let Some(expires) = within(LIMIT, renew.fetch_optional(&mut *connection)).await? {
+        return Ok(expires);
+    }
+    let new = sqlx::query_scalar::<_, OffsetDateTime>(
+        "WITH new AS (\
+             INSERT INTO invitation \
+                 (email, account, becomes_first_administrator, status, expires_at) \
+             VALUES ($1, $2, true, 'pending', clock_timestamp() + interval '3 days') \
+             RETURNING id, expires_at\
+         ), person AS (\
+             INSERT INTO pending_person (invitation_id) SELECT id FROM new\
+         ) \
+         SELECT expires_at FROM new",
+    )
+    .bind(email)
+    .bind(account);
+    within(LIMIT, new.fetch_one(connection)).await
+}
+
 impl Accounts {
     /// Removes the account of `email` when the person has not set it up, so that the link it got
     /// stops working.
-    async fn remove_unused(&self, email: &str) -> Result<(), String> {
+    pub async fn remove_unused(&self, email: &str) -> Result<(), String> {
         let Some(user) = self.find(email).await? else {
             return Ok(());
         };
@@ -354,7 +418,7 @@ impl Accounts {
     }
 
     /// The account of `email`, when there is one.
-    async fn find(&self, email: &str) -> Result<Option<Value>, String> {
+    pub async fn find(&self, email: &str) -> Result<Option<Value>, String> {
         let path = format!("/auth/v1/users/email/{}", path_segment(email));
         let (status, user) = self.send(Method::GET, &path, "").await?;
         match status {
@@ -425,7 +489,7 @@ impl Accounts {
     }
 
     /// Makes an account, for which the identity provider mails a link. Returns its ID.
-    async fn create(&self, email: &str, language: &str) -> Result<String, String> {
+    pub async fn create(&self, email: &str, language: &str) -> Result<String, String> {
         let user = json!({ "email": email, "language": language, "roles": [] });
         let (status, user) = self
             .send(Method::POST, "/auth/v1/users", user.to_string())
@@ -439,10 +503,11 @@ impl Accounts {
         }
     }
 
-    async fn delete(&self, id: &str) -> Result<(), String> {
+    /// Removes the account `id`. One that is not there is as good as removed.
+    pub async fn delete(&self, id: &str) -> Result<(), String> {
         let path = format!("/auth/v1/users/{id}");
         let (status, _) = self.send(Method::DELETE, &path, "").await?;
-        if !status.is_success() {
+        if !status.is_success() && status != StatusCode::NOT_FOUND {
             return Err(refused("remove the account", status));
         }
         Ok(())
@@ -465,7 +530,7 @@ fn refused(what: &str, status: StatusCode) -> String {
     format!("the identity provider did not {what}: status {status}")
 }
 
-fn user_id(user: &Value) -> Result<String, String> {
+pub fn user_id(user: &Value) -> Result<String, String> {
     user["id"]
         .as_str()
         .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric()))
@@ -474,12 +539,12 @@ fn user_id(user: &Value) -> Result<String, String> {
 }
 
 impl Catcher {
-    async fn open(key: &str) -> io::Result<Self> {
+    async fn open(key: &str, email: &str) -> io::Result<Self> {
         let mut stream = BufReader::new(TcpStream::connect(mail_drop::ADDRESS).await?);
         let mut reply = String::new();
         // The greeting.
         stream.read_line(&mut reply).await?;
-        let catch = format!("{} {key}\r\n", mail_drop::CATCH);
+        let catch = format!("{} {key} {email}\r\n", mail_drop::CATCH);
         stream.write_all(catch.as_bytes()).await?;
         reply.clear();
         stream.read_line(&mut reply).await?;
@@ -551,7 +616,7 @@ fn link_in(text: &str, user: &str) -> Option<String> {
 }
 
 /// The address in lower case, as the identity provider keeps it, when it is an email address.
-fn address(given: &str) -> Option<String> {
+pub fn address(given: &str) -> Option<String> {
     let (local, domain) = given.split_once('@')?;
     let local_character = |c: char| c.is_alphanumeric() || "!#$%&'*+-/=?^_`{|}~".contains(c);
     let part = |part: &str| !part.is_empty() && part.chars().all(local_character);

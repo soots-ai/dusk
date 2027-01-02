@@ -596,6 +596,7 @@ it or the caller removes it. It is reached with Tab where the stack stands in th
 | content | Optional. Form content between the text and the buttons |
 | `loading` | Optional. The caller is working on a confirmation |
 | `error` | Optional. What went wrong with the confirmation |
+| `confirm_only` | Optional. No cancel button, for a dialog that only shows something |
 
 The caller hides the dialog by setting `open` to `false`: it is then not rendered at all.
 

@@ -17,6 +17,8 @@ use crate::authorization::roles;
 
 /// The action keys.
 pub const INVITATION_SENT: &str = "invitation.sent";
+pub const INVITATION_RESENT: &str = "invitation.resent";
+pub const INVITATION_REMOVED: &str = "invitation.removed";
 pub const PERSON_SIGNED_IN: &str = "person.signed_in";
 pub const CHAIN_CHECKED: &str = "chain.checked";
 pub const CHECKPOINT_EXPORTED: &str = "checkpoint.exported";

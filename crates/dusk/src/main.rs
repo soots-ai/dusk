@@ -14,6 +14,7 @@ mod invite;
 mod language_files;
 mod logging;
 mod mail_drop;
+mod mail_relay;
 mod migrations;
 mod pack;
 mod passkeys;
@@ -21,7 +22,6 @@ mod proxy;
 #[cfg(test)]
 mod raw_colour;
 mod ready;
-#[cfg(feature = "test-action")]
 mod recent_sign_in;
 mod refusal;
 // Parts of it only tests use so far.
@@ -67,6 +67,15 @@ const IDENTITY_PROVIDER_CONFIG: &str = include_str!("../../../image/rauthy.toml"
 /// All that the start script, PostgreSQL, Rauthy and the server get from the environment. Rauthy
 /// would take its own variables over rauthy.toml, and none of them needs a password.
 const PASSED_ON: [&str; 3] = ["PATH", "HOME", "LANG"];
+/// The mail server, which the start script hands to the server alone.
+const MAIL_SETTINGS: [&str; 6] = [
+    "DUSK_SMTP_HOST",
+    "DUSK_SMTP_PORT",
+    "DUSK_SMTP_USER",
+    "DUSK_SMTP_PASSWORD",
+    "DUSK_SMTP_FROM",
+    "DUSK_SMTP_MODE",
+];
 /// Where image/start.sh tells the server that the identity provider listens.
 const BUNDLED_IDENTITY_PROVIDER: &str = "127.0.0.1:8081";
 
@@ -141,12 +150,17 @@ async fn main() {
     if let Err(message) = config::recent_sign_in_from_environment() {
         refuse(&message);
     }
+    let public_host = config::public_url_from_environment().map(|url| url.host);
+    let smtp = match config::smtp_from_environment(public_host.as_deref().unwrap_or("localhost")) {
+        Ok(smtp) => smtp,
+        Err(message) => refuse(&message),
+    };
     let served = serve(
         listen.as_str(),
         identity_provider,
         database,
         default_language,
-        args.bundled_identity,
+        args.bundled_identity.map(|folder| (folder, smtp)),
     );
     if let Err(error) = served.await {
         tracing::error!("{error:#}");
@@ -165,11 +179,11 @@ async fn serve(
     identity_provider: Authority,
     database: Database,
     default_language: Option<&str>,
-    bundled_identity: Option<PathBuf>,
+    bundled_identity: Option<(PathBuf, Option<config::Smtp>)>,
 ) -> anyhow::Result<()> {
-    if let Some(folder) = bundled_identity {
+    if let Some((folder, smtp)) = bundled_identity {
         // Before the web server: the identity provider waits for the mail drop.
-        tokio::spawn(mail_drop::run(folder.clone()));
+        tokio::spawn(mail_drop::run(folder.clone(), smtp));
         tokio::spawn(identity_setup::run(folder, identity_provider.clone()));
     }
     let sign_in = SignIn::new(
@@ -223,10 +237,10 @@ fn start() -> String {
         .arg(format!("https://{}", settings.public_url.authority()))
         .arg(settings.recent_sign_in_minutes.to_string())
         .env_clear()
-        .envs(
-            std::env::vars_os()
-                .filter(|(name, _)| name.to_str().is_some_and(|name| PASSED_ON.contains(&name))),
-        )
+        .envs(std::env::vars_os().filter(|(name, _)| {
+            name.to_str()
+                .is_some_and(|name| PASSED_ON.contains(&name) || MAIL_SETTINGS.contains(&name))
+        }))
         .exec();
     format!("cannot run bash: {error}")
 }
@@ -241,7 +255,16 @@ fn prepare(settings: &Settings) -> std::io::Result<PathBuf> {
         .mode(0o700)
         .create(&identity)?;
     let public = &settings.public_url;
+    // Without a mail server nothing leaves the mail drop, whoever the sender is.
+    let sender = config::smtp_from_environment(&public.host)
+        .ok()
+        .flatten()
+        .map(|smtp| {
+            let from = smtp.from.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("smtp_from = \"{from}\"")
+        });
     let config = IDENTITY_PROVIDER_CONFIG
+        .replace("# @SMTP_FROM@", sender.as_deref().unwrap_or_default())
         .replace("@PUBLIC_AUTHORITY@", &public.authority())
         .replace("@PUBLIC_HOST@", &public.host)
         .replace("@PUBLIC_PORT@", &public.port.to_string());

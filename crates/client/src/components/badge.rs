@@ -10,8 +10,6 @@ pub enum BadgeKind {
     Good,
     Warning,
     Bad,
-    // No screen shows this one yet.
-    #[cfg(any(feature = "gallery", test))]
     Info,
     /// Without a background: a border only.
     Outlined,
@@ -25,7 +23,6 @@ impl BadgeKind {
             Self::Good => "good",
             Self::Warning => "warning",
             Self::Bad => "bad",
-            #[cfg(any(feature = "gallery", test))]
             Self::Info => "info",
         }
     }

@@ -177,6 +177,39 @@ pre {
   }
 }
 
+.setbody > .card + .card {
+  margin-top: var(--space-md);
+}
+
+/* The invitations, in the settings, and their dialogs. */
+.invitation-sub {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.invitation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.invitation-role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-field);
+}
+
+.invitation-command {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-cell);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-cell);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  overflow-wrap: anywhere;
+}
+
 /* The list of security events, in the settings. */
 .events-head {
   display: flex;
