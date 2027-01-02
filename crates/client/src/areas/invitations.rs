@@ -461,14 +461,14 @@ pub fn Invitations() -> impl IntoView {
     let page = Page::new();
     page.load();
 
-    let loading = Signal::derive(move || {
+    let loading = Memo::new(move |_| {
         page.listed
             .with(Option::is_none)
             .then(|| t("invitations.loading"))
     });
     // A memo: another failed try leaves the button, and the focus on it, where they are.
     let failed = Memo::new(move |_| page.listed.with(|listed| matches!(listed, Some(None))));
-    let empty = Signal::derive(move || {
+    let empty = Memo::new(move |_| {
         page.listed
             .with(|listed| matches!(listed, Some(Some(listed)) if listed.invitations.is_empty()))
             .then(|| t("invitations.empty"))
