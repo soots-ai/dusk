@@ -8,6 +8,7 @@ use leptos_router::{
 
 use crate::{
     account::Account,
+    appearance::Appearance,
     areas::{route, Invitations, SecurityEvents, SecuritySettings},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
@@ -15,6 +16,7 @@ use crate::{
     i18n::t,
     icons::Icon,
     invitation_domains::InvitationDomains,
+    language::OwnLanguage,
     page_states::PageStates,
     Page,
 };
@@ -40,6 +42,20 @@ const ACCOUNT: Section = Section {
     href: "/settings/account",
     label: "settings.account.title",
     icon: Icon::User,
+    capability: None,
+};
+
+const APPEARANCE: Section = Section {
+    href: "/settings/appearance",
+    label: "settings.appearance.title",
+    icon: Icon::Palette,
+    capability: None,
+};
+
+const LANGUAGE: Section = Section {
+    href: "/settings/language",
+    label: "settings.language.title",
+    icon: Icon::Languages,
     capability: None,
 };
 
@@ -84,21 +100,7 @@ const INVITES: Section = Section {
 const GROUPS: &[Group] = &[
     Group {
         label: "settings.group.personal",
-        sections: &[
-            ACCOUNT,
-            Section {
-                href: "/settings/appearance",
-                label: "settings.appearance.title",
-                icon: Icon::Palette,
-                capability: None,
-            },
-            Section {
-                href: "/settings/language",
-                label: "settings.language.title",
-                icon: Icon::Languages,
-                capability: None,
-            },
-        ],
+        sections: &[ACCOUNT, APPEARANCE, LANGUAGE],
     },
     Group {
         label: "settings.group.workspace",
@@ -220,6 +222,10 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
         let section = sections.find(|section| section.href == open)?;
         Some(if section.href == ACCOUNT.href {
             view! { <Account/> }.into_any()
+        } else if section.href == APPEARANCE.href {
+            view! { <Appearance/> }.into_any()
+        } else if section.href == LANGUAGE.href {
+            view! { <OwnLanguage/> }.into_any()
         } else if section.href == EVENTS.href {
             view! { <SecurityEvents/> }.into_any()
         } else if section.href == SECURITY.href {
