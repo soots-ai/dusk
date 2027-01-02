@@ -250,7 +250,10 @@ impl Page {
         self.change(Request::put(API).json(&typed), |page| {
             page.editing.set(false);
             let domains = untrack(|| page.domains()).join(", ");
-            page.say(t_with("invitation-domains.saved", &[("value", &domains)]));
+            // Empty when they could not be read back, which the card then says.
+            if !domains.is_empty() {
+                page.say(t_with("invitation-domains.saved", &[("value", &domains)]));
+            }
         });
     }
 
@@ -300,7 +303,7 @@ pub fn InvitationDomains() -> impl IntoView {
                     <b>{t("invitation-domains.title")}</b>
                     <span>{t("invitation-domains.description")}</span>
                 </div>
-                <div class="choices">
+                <div class="setting-value">
                     <b>{domains}</b>
                     <Button
                         label=t("invitation-domains.change")
@@ -327,7 +330,7 @@ pub fn InvitationDomains() -> impl IntoView {
                         }}
                     </span>
                 </div>
-                <div class="choices">
+                <div class="setting-value">
                     <span
                         class="switch-state"
                         data-off=move || (!limited.get()).then_some("true")

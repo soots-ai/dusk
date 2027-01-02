@@ -190,6 +190,11 @@ pre {
   padding: var(--space-cell) 0;
 }
 
+/* A line between two rows. What is not a row may follow the last one. */
+.setting ~ .setting {
+  border-top: var(--width-border) solid var(--color-border);
+}
+
 .setting-text {
   flex: 1 1 var(--width-message-text);
 }
@@ -202,6 +207,14 @@ pre {
 .setting-text span {
   font-size: var(--font-size-sm);
   color: var(--color-muted);
+}
+
+/* A value of a setting and the control that changes it. */
+.setting-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
 }
 
 /* Whether the switch beside it is on, in words. */
