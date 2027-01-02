@@ -2084,3 +2084,116 @@ main:focus-visible,
   display: flex;
   justify-content: flex-end;
 }
+
+/* The menu button of a narrow window, and the dimmed page beside its open menu. */
+.side-menu-button,
+.side-scrim {
+  display: none;
+}
+
+/* What stands over the page without taking room beside it. */
+.beside-menu {
+  display: contents;
+}
+
+/* A narrow window: the navigation opens over the page from its menu button, and what is wider
+   than the page scrolls within itself. Paper stays as it is. */
+@media screen and (max-width: 760px) {
+  .side {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: var(--width-side-menu);
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
+
+  .side[data-open] {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow-side);
+  }
+
+  .side-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: var(--color-side-scrim);
+  }
+
+  .side .nav-link {
+    min-height: var(--height-menu-link);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-page-narrow);
+  }
+
+  .side-menu-button {
+    display: flex;
+    margin-left: calc(-1 * var(--space-sm));
+  }
+
+  .side-menu-button .button {
+    width: var(--size-menu-button);
+    min-height: var(--size-menu-button);
+    padding: 0;
+    border: 0;
+  }
+
+  .side-menu-button .button-icon {
+    width: var(--size-menu-icon);
+    height: var(--size-menu-icon);
+  }
+
+  main {
+    padding-right: var(--space-page-narrow);
+    padding-left: var(--space-page-narrow);
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  /* The column takes the width of the page, not that of the widest thing in it. */
+  .setlay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The line under the row is drawn inside it: a tab that stands on a border would make the
+     row scroll up and down too. */
+  .tabs {
+    overflow-x: auto;
+    border-bottom: 0;
+    box-shadow: inset 0 calc(-1 * var(--width-border)) 0 var(--color-border);
+  }
+
+  .tab {
+    flex: none;
+    margin-bottom: 0;
+    white-space: nowrap;
+  }
+
+  /* The row would cut off a focus mark around a tab. */
+  .tab:focus-visible {
+    outline-offset: calc(-1 * var(--width-focus));
+  }
+}
+
+/* The menu slides. It shows at once, so that its first link can take the focus. */
+@media screen and (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .side {
+    transition:
+      transform 0.2s,
+      visibility 0.2s;
+  }
+
+  .side[data-open] {
+    transition: transform 0.2s;
+  }
+}

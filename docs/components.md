@@ -133,6 +133,19 @@ The role is `link`, as it is a native `a` element. Enter follows it.
 
 The mockup's entry can also show a count, `.ni .cnt`, which the component does not have.
 
+## Narrow windows
+
+In a window of 760 px and less, the navigation is hidden and a menu button stands at the left of
+the top bar. It is a [button](#button) named **Menu**, with `aria-expanded`. It opens the
+navigation over the page, dims the rest and gives the focus to the first link. While the menu is
+open the page and the page help cannot be reached. Choosing a page, a tap outside the menu, Escape
+and the menu button (for assistive software) close it. A wider window shows the navigation beside
+the page, without the button. Paper is not a narrow window.
+
+The button and the menu are in `crates/client/src/side_menu.rs`. A page is as wide as the window:
+what is wider, such as a [table](#table) or a row of [tabs](#tabs), scrolls within itself, and the
+actions of a [page header](#page-header) move below its title.
+
 ## Card
 
 `components::card::Card`, a container with a title, styled by `.card` in `crates/client/style.css`.
@@ -778,6 +791,9 @@ focus by Tab; its actions do.
 A `Tab` is made with `Tab::new(label)`: the label is the visible text and the accessible name.
 `.count(number)` is optional and shows a number after the label. The accessible name is then the
 label and the number.
+
+A row that is wider than its place in a [narrow window](#narrow-windows) scrolls sideways, and each
+tab keeps its text on one line.
 
 The role of the row is `tablist` and that of each tab `tab`. The selected one has
 `aria-selected="true"`. The content below the row is the caller's.
