@@ -58,6 +58,7 @@ pub enum Icon {
     UserPlus,
     UserX,
     UserCog,
+    Pause,
     Send,
     Terminal,
     Copy,
@@ -192,6 +193,10 @@ impl Icon {
                 Path("M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0"),
                 Path("m17 8 5 5"),
                 Path("m22 8-5 5"),
+            ],
+            Self::Pause => &[
+                Path("M15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"),
+                Path("M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"),
             ],
             Self::UserCog => &[
                 Path("M10 15H6a4 4 0 0 0-4 4v2"),

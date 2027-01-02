@@ -16,11 +16,18 @@
   "people.change.text": "De nieuwe rol geldt meteen.",
   "people.change.role": "Rol",
   "people.change.save": "Opslaan",
+  "people.suspend": "Schorsen",
+  "people.suspend.title": "{name} schorsen",
+  "people.suspend.text": "Aanmelden kan pas weer na herstel.",
+  "people.suspended": "{name} geschorst",
+  "people.restore": "Herstellen",
+  "people.restored": "{name} hersteld",
   "people.cancel": "Annuleren",
   "people.close": "Sluiten",
   "people.changed": "Rol gewijzigd",
   "people.error.last-administrator": "Houd minstens één beheerder",
   "people.error.own-role": "Een andere beheerder moet je rol wijzigen",
   "people.error.not-allowed": "Alleen beheerders wijzigen rollen",
+  "people.error.not-allowed-person": "Dat kun je niet doen voor deze persoon",
   "people.error.failed": "Dat is niet gelukt. Probeer het opnieuw."
 }

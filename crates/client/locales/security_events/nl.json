@@ -69,6 +69,8 @@
   "events.action.safeguard.linked": "Maatregel aan een risico gekoppeld",
   "events.action.safeguard.unlinked": "Koppeling van een maatregel verwijderd",
   "events.action.role.changed": "Rol gewijzigd",
+  "events.action.person.suspended": "Persoon geschorst",
+  "events.action.person.restored": "Persoon hersteld",
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",

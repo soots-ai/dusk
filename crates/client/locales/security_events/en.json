@@ -69,6 +69,8 @@
   "events.action.safeguard.linked": "Safeguard linked to a risk",
   "events.action.safeguard.unlinked": "Safeguard link removed",
   "events.action.role.changed": "Role changed",
+  "events.action.person.suspended": "Person suspended",
+  "events.action.person.restored": "Person restored",
   "events.action.denied": "Action denied",
   "events.capability.view": "View",
   "events.capability.edit_records": "Edit records",
