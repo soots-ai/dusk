@@ -96,5 +96,6 @@ areas! {
     test_action,
     security_events,
     records,
+    passkeys,
     organization,
 }

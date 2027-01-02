@@ -1,4 +1,5 @@
-//! The overview, the start page: what needs attention, which is so far the blocked tasks.
+//! The overview, the start page: what needs attention, which is a backup passkey to add, an
+//! unfinished setup of the organization and the blocked tasks.
 
 use leptos::prelude::*;
 use leptos_router::{hooks::use_navigate, path};
@@ -16,6 +17,7 @@ use crate::{
     },
     i18n::{t, t_with},
     icons::Icon,
+    passkeys::{self, BackupEntry, Count},
     Page,
 };
 
@@ -41,7 +43,7 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-/// The card with what is to be done: an unfinished setup and what is blocked.
+/// The card with what needs attention.
 #[component]
 fn NeedsAttention() -> impl IntoView {
     let tasks = RwSignal::new(None::<Result<Vec<Task>, Failure>>);
@@ -51,35 +53,42 @@ fn NeedsAttention() -> impl IntoView {
         tasks.retain(|task| task.status == Status::blocked);
         tasks
     });
-    let loading =
-        Signal::derive(move || tasks.with(Option::is_none).then(|| t("overview.loading")));
-    let failed = Signal::derive(move || {
-        tasks
-            .with(|tasks| matches!(tasks, Some(Err(_))))
-            .then(|| t("overview.load-failed"))
-    });
+    let passkeys = passkeys::count();
+    let backup = Memo::new(move |_| passkeys.get() == Count::Known(1));
     let setup = organization::overview_setup();
-    let setup_due = move || setup.get() == OverviewSetup::Due;
-    let setup_unknown = move || setup.get() == OverviewSetup::Unknown;
-    let none = Signal::derive(move || {
-        blocked
-            .with(|blocked| blocked.is_empty() && setup.get() == OverviewSetup::Nothing)
-            .then(|| t("overview.attention.none"))
+    let setup_due = Memo::new(move |_| setup.get() == OverviewSetup::Due);
+    let setup_unknown = Memo::new(move |_| setup.get() == OverviewSetup::Unknown);
+    // The entries that do not come from the tasks.
+    let own = Memo::new(move |_| usize::from(backup.get()) + usize::from(setup_due.get()));
+    let entries = Memo::new(move |_| blocked.with(Vec::len) + own.get());
+    let failed = Memo::new(move |_| tasks.with(|tasks| matches!(tasks, Some(Err(_)))));
+    // An entry shows without waiting for the other answer, and also when the tasks could not be
+    // had.
+    let loading = Signal::derive(move || {
+        let waiting = tasks.with(Option::is_none) || passkeys.get() == Count::Asking;
+        (waiting && !failed.get() && entries.get() == 0).then(|| t("overview.loading"))
     });
+    let error =
+        Signal::derive(move || (failed.get() && own.get() == 0).then(|| t("overview.load-failed")));
+    // Without the setup's answer it is not known that there is nothing.
+    let none = Signal::derive(move || {
+        (entries.get() == 0 && !setup_unknown.get()).then(|| t("overview.attention.none"))
+    });
+    // No number is said while a part of it is not known. A person who may not see tasks has none
+    // of those to attend to.
     let count = Signal::derive(move || {
-        let answered = tasks.with(|tasks| matches!(tasks, Some(Ok(_))));
-        // Without the setup's answer the number of items is not known.
-        (answered && !setup_unknown()).then(|| {
-            match blocked.with(Vec::len) + usize::from(setup_due()) {
-                1 => t("overview.attention.one"),
-                count => t_with("overview.attention.many", &[("count", &count.to_string())]),
-            }
+        let known = tasks.with(|tasks| matches!(tasks, Some(Ok(_) | Err(Failure::NotAllowed))))
+            && matches!(passkeys.get(), Count::Known(_))
+            && !setup_unknown.get();
+        known.then(|| match entries.get() {
+            1 => t("overview.attention.one"),
+            count => t_with("overview.attention.many", &[("count", &count.to_string())]),
         })
     });
-    // A person who may not see tasks has nothing here to attend to.
     let hidden = Signal::derive(move || {
-        setup.get() == OverviewSetup::Nothing
-            && tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed))))
+        tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed))))
+            && !backup.get()
+            && setup.get() == OverviewSetup::Nothing
     });
     let navigate = use_navigate();
     let to = navigate.clone();
@@ -109,19 +118,23 @@ fn NeedsAttention() -> impl IntoView {
     };
 
     view! {
-        <Card
-            title=t("overview.attention.title")
-            description=count
-            loading=loading
-            error=failed
-            empty=none
-            hidden=hidden
-        >
-            {setup_unknown().then(|| view! { <p class="state">{t("overview.load-failed")}</p> })}
-            <ul class="attention">
-                {setup_due().then(|| organization::setup_item(open_setup))}
-                {blocked.get().into_iter().map(row.clone()).collect_view()}
-            </ul>
-        </Card>
+        <div class="needs-attention" data-entries=move || (entries.get() > 0).then_some("")>
+            <Card
+                title=t("overview.attention.title")
+                description=count
+                loading=loading
+                error=error
+                empty=none
+                hidden=hidden
+            >
+                <ul class="attention">
+                    {backup.get().then(|| view! { <BackupEntry/> })}
+                    {setup_due.get().then(|| organization::setup_item(open_setup))}
+                    {blocked.get().into_iter().map(row.clone()).collect_view()}
+                </ul>
+                {((failed.get() && own.get() > 0) || setup_unknown.get())
+                    .then(|| view! { <p class="state">{t("overview.load-failed")}</p> })}
+            </Card>
+        </div>
     }
 }
