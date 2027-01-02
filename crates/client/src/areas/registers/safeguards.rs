@@ -11,7 +11,7 @@ use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
 use leptos_router::hooks::{use_location, use_navigate};
 use serde::{Deserialize, Serialize};
 
-pub(super) use self::links::section;
+pub(super) use self::links::{open_other, options, section};
 pub(super) use self::list::{List, Panel};
 use super::inventory::{ask, choice, history, load, Choice, Failure};
 use crate::{
@@ -240,7 +240,7 @@ fn one(id: Memo<Option<String>>) -> One {
 }
 
 /// `id` as a part of a request: nothing else than an id may shape it.
-fn plain(id: &str) -> &str {
+pub(super) fn plain(id: &str) -> &str {
     let plain = id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
     if plain {
         id
@@ -284,6 +284,7 @@ fn loaded(safeguard: Option<Result<Safeguard, Failure>>, saved: RwSignal<bool>) 
                 &safeguard.changed_on,
             ),
             summary: ViewFn::from(move || summary(&safeguard, saved)),
+            sections: ViewFn::default(),
         }),
         Err(Failure::NotFound) => Err(Problem::Hidden),
         Err(_) => Err(Problem::Failed),
@@ -396,7 +397,14 @@ fn SafeguardForm(
         None | Some(Failure::NameRequired | Failure::NameTooLong) => None,
         Some(Failure::DescriptionTooLong) => Some(t("safeguards.error.criteria-too-long")),
         Some(Failure::NotAllowed) => Some(t("safeguards.error.not-allowed")),
-        Some(Failure::NotFound | Failure::Unusable) => Some(t("inventory.error.not-saved")),
+        // The last three are about checks only.
+        Some(
+            Failure::NotFound
+            | Failure::WhyRequired
+            | Failure::AlreadyChecked
+            | Failure::UnknownChoice
+            | Failure::Unusable,
+        ) => Some(t("inventory.error.not-saved")),
     });
 
     view! {
