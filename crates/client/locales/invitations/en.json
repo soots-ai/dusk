@@ -53,5 +53,7 @@
   "invitations.remove-text": "The invited person is deleted and their link stops working.",
   "invitations.sent": "Invitation sent to {name}",
   "invitations.resent": "New link sent to {name}",
-  "invitations.removed": "Invited person removed"
+  "invitations.removed": "Invited person removed",
+  "invitations.error.outside": "Use a work address at {value}. Invitations are limited to your organization's domains.",
+  "invitations.error.or": "or"
 }

@@ -53,5 +53,7 @@
   "invitations.remove-text": "De uitgenodigde persoon wordt verwijderd en de link werkt niet meer.",
   "invitations.sent": "Uitnodiging verstuurd naar {name}",
   "invitations.resent": "Nieuwe link verstuurd naar {name}",
-  "invitations.removed": "Uitgenodigde persoon verwijderd"
+  "invitations.removed": "Uitgenodigde persoon verwijderd",
+  "invitations.error.outside": "Gebruik een werkadres bij {value}. Uitnodigingen zijn beperkt tot de domeinen van je organisatie.",
+  "invitations.error.or": "of"
 }

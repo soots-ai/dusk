@@ -14,6 +14,7 @@ use crate::{
     default_language::DefaultLanguage,
     i18n::t,
     icons::Icon,
+    invitation_domains::InvitationDomains,
     Page,
 };
 
@@ -227,6 +228,7 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
         } else if section.href == ORGANIZATION.href {
             view! {
                 <Card title=t(section.label)>
+                    <InvitationDomains/>
                     <DefaultLanguage/>
                 </Card>
             }

@@ -80,7 +80,8 @@ the reason. A test fails for a file in `components/` without a row:
 | `hidden` | Optional. Not rendered at all |
 | `capability` | Optional. What the action takes, from `crates/client/src/capability.rs`. Not rendered at all without it, see [the contract](#the-contract) |
 
-The role is `button`, as it is a native `button` element.
+The role is `button`, as it is a native `button` element. A caller that gives it the role `switch`
+and `aria-checked`, with `icon_only` and no icon, gets the switch of the mockup, `.sw`.
 
 | Kind | Mockup | For |
 |---|---|---|

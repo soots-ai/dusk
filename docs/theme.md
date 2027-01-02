@@ -102,6 +102,13 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--shadow-dialog` | `.modal` box-shadow | `0 20px 50px var(--color-shadow)` | `0 20px 50px var(--color-shadow)` |
 | `--size-checkbox` | `.ck2` width and height | `17px` | `17px` |
 | `--radius-checkbox` | `.ck2` border-radius | `5px` | `5px` |
+| `--color-switch-off` | `--tbg-d4d4d8`, `.sw` that is off | `#d4d4d8` | `#332a40` |
+| `--color-switch-knob` | `.sw:after` background | `#ffffff` | `#ffffff` |
+| `--width-switch` | `.sw` width | `40px` | `40px` |
+| `--height-switch` | `.sw` height | `24px` | `24px` |
+| `--size-switch-knob` | `.sw:after` width and height | `18px` | `18px` |
+| `--space-switch` | `.sw:after` top and left | `3px` | `3px` |
+| `--shadow-switch` | `.sw:after` box-shadow | `0 1px 2px var(--color-shadow)` | `0 1px 2px var(--color-shadow)` |
 | `--size-tick` | `.ck2 svg.lucide` width and height | `12px` | `12px` |
 | `--height-text-area` | `textarea.in` min-height | `72px` | `72px` |
 | `--width-panel` | `.drawer` width | `500px` | `500px` |
