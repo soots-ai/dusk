@@ -130,6 +130,55 @@ fn the_page_is_served_and_ready_names_a_database_that_does_not_answer() {
 }
 
 #[test]
+fn the_configured_language_counts_while_the_database_does_not_answer() {
+    // It takes connections and never answers one.
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let silent = (silent.local_addr().unwrap().to_string(), silent);
+    // Nothing answers on port 1.
+    let closed = "127.0.0.1:1";
+    for (database, configured, code, loading) in [
+        (silent.0.as_str(), "nl", "nl", ">Dusk wordt geladen. "),
+        (closed, "nl", "nl", ">Dusk wordt geladen. "),
+        (closed, "en", "en", ">Loading Dusk. "),
+        // An empty value counts as not set.
+        (closed, "", "en", ">Loading Dusk. "),
+    ] {
+        let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+            command.args(["--listen", &listen.to_string()]);
+            command
+                .args(["--identity-provider", "127.0.0.1:1", "--database"])
+                .arg(format!("postgres://someone:kept-out@{database}/dusk"))
+                .env("DUSK_DEFAULT_LANGUAGE", configured);
+            command
+        });
+        // The client reads the second attribute. The text shows until it has started.
+        let root = format!("<html lang=\"{code}\" data-default-language=\"{configured}\"");
+        for path in ["/", "/signin", "/signed-out?reason=expired"] {
+            let page = get(listen, path);
+            assert!(page.starts_with("HTTP/1.1 200"), "{path}: {page}");
+            for part in [root.as_str(), loading] {
+                assert!(page.contains(part), "{path} lacks {part}: {page}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_configured_language_without_a_file_stops_the_start() {
+    let output = Command::new(env!("CARGO_BIN_EXE_dusk"))
+        // An address that no server can listen on, so that none keeps running.
+        .args(["--listen", "192.0.2.1:1"])
+        .args(["--identity-provider", "127.0.0.1:1"])
+        .env("DUSK_DEFAULT_LANGUAGE", "fr")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let printed = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(printed, "dusk: DUSK_DEFAULT_LANGUAGE must be en or nl\n");
+}
+
+#[test]
 fn without_a_database_the_session_is_neither_confirmed_nor_denied() {
     // Nothing answers on port 1.
     let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {

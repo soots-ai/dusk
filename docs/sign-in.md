@@ -234,8 +234,8 @@ The menu of **Settings** holds these sections. Opening one that takes a capabili
 
 The address of a section that the person may not open shows **Account**, except that
 `/settings/events` says that the [list](security-events.md#the-list) is not available. `/settings` shows
-**People** to a person who may open it, else **Account**. A changed role shows at the next load of
-the page.
+**People** to a person who may open it, with the account below it, else **Account**. A changed
+role shows at the next load of the page.
 
 ### When the server cannot check
 
@@ -266,17 +266,18 @@ The web client then asks the person to confirm that it is them. **Sign in again*
 sign in makes a new session for whoever signs in: somebody else gets their own, and the session of
 the first person stays as it was.
 
-For a developer: an endpoint asks for a recent sign in by taking `RecentlySignedIn` from
-`crates/dusk/src/recent_sign_in.rs`, with a `Window` as the state of its router. On the client,
-`crates/client/src/recent_sign_in.rs` reads the refusal and shows the prompt. No real action asks
-yet, so both are built only with the feature `test-action`, and so is the dialog of the prompt. The
-first real action takes that condition away.
+[Inviting an administrator](invitations.md#who-may), or sending such an invitation again, asks for a
+recent sign in.
+
+For a developer: an endpoint asks with `Window::require` from
+`crates/dusk/src/recent_sign_in.rs`. On the client, `crates/client/src/recent_sign_in.rs` reads the
+refusal and shows the prompt.
 
 ### Try a recent sign in
 
-No real action asks for a recent sign in yet. A **test build** has one, which does nothing. It is
-built with the Cargo feature `test-action`, which is off by default; never release a build that has
-it. With what [the build](build.md) needs:
+A **test build** also has an action which does nothing, for trying this alone. It is built with the
+Cargo feature `test-action`, which is off by default; never release a build that has it. With what
+[the build](build.md) needs:
 
 ```sh
 cargo build --release --locked --offline --package dusk --features test-action
@@ -294,16 +295,17 @@ docker exec dusk psql -c "UPDATE session SET passkey_at = now() - interval '16 m
 
 ## Joining
 
-An invited person opens the link from [`dusk invite`](image.md#invite-the-first-administrator) and
-picks Passkey. After the passkey, that page goes on to the sign in of Dusk: the person enters the
-invited email address, uses the passkey and is signed in.
+An invited person opens the [invitation link](invitations.md#the-link) and picks Passkey. After the
+passkey, that page goes on to the sign in of Dusk: the person enters the invited email address,
+uses the passkey and is signed in.
 
 The person becomes active once the identity provider shows a passkey of the account, never before:
 
 - while `dusk invite` waits, the command records it;
 - otherwise the next sign in does, also after the command ended and after the link expired.
 
-The first administrator gets the role `administrator` when they join.
+The first administrator gets the role `administrator` when they join. A person invited in
+[Settings, Invitations](invitations.md) joins in the same way and has no role yet.
 
 The invitation is then `joined` and its link no longer works. It joins once, and only with the
 account that was made for it. A person who is later suspended or removed, or whose account link is

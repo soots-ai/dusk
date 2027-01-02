@@ -8,9 +8,10 @@ use leptos_router::{
 
 use crate::{
     account::Account,
-    areas::{route, SecurityEvents},
+    areas::{route, Invitations, SecurityEvents},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
+    default_language::DefaultLanguage,
     i18n::t,
     icons::Icon,
     Page,
@@ -40,6 +41,14 @@ const ACCOUNT: Section = Section {
     capability: None,
 };
 
+/// What is set for the whole organization, at `/settings/organization`.
+const ORGANIZATION: Section = Section {
+    href: "/settings/organization",
+    label: "settings.organization.title",
+    icon: Icon::Building,
+    capability: Some(Capability::InvitePerson),
+};
+
 /// The section that `/settings` opens for a person who may.
 const PEOPLE: Section = Section {
     href: "/settings/people",
@@ -54,6 +63,13 @@ const EVENTS: Section = Section {
     label: "settings.events.title",
     icon: Icon::ScrollText,
     capability: Some(Capability::ReadSecurityEvents),
+};
+
+const INVITES: Section = Section {
+    href: "/settings/invites",
+    label: "settings.invites.title",
+    icon: Icon::Mail,
+    capability: Some(Capability::InvitePerson),
 };
 
 const GROUPS: &[Group] = &[
@@ -78,19 +94,9 @@ const GROUPS: &[Group] = &[
     Group {
         label: "settings.group.workspace",
         sections: &[
-            Section {
-                href: "/settings/organization",
-                label: "settings.organization.title",
-                icon: Icon::Building,
-                capability: Some(Capability::InvitePerson),
-            },
+            ORGANIZATION,
             PEOPLE,
-            Section {
-                href: "/settings/invites",
-                label: "settings.invites.title",
-                icon: Icon::Mail,
-                capability: Some(Capability::InvitePerson),
-            },
+            INVITES,
             Section {
                 href: "/settings/procedures",
                 label: "settings.procedures.title",
@@ -212,14 +218,26 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
         let open = open.get()?;
         let mut sections = GROUPS.iter().flat_map(|group| group.sections);
         let section = sections.find(|section| section.href == open)?;
-        Some(if section.href == ACCOUNT.href {
+        let shown = if section.href == ACCOUNT.href {
             view! { <Account/> }.into_any()
         } else if section.href == EVENTS.href {
             view! { <SecurityEvents/> }.into_any()
+        } else if section.href == INVITES.href {
+            view! { <Invitations/> }.into_any()
+        } else if section.href == ORGANIZATION.href {
+            view! {
+                <Card title=t(section.label)>
+                    <DefaultLanguage/>
+                </Card>
+            }
+            .into_any()
         } else {
             // Nothing is in the other sections yet.
             view! { <Card title=t(section.label)>""</Card> }.into_any()
-        })
+        };
+        // `/settings` itself keeps the account, and with it the way to sign out.
+        let account = (requested.is_none() && open != ACCOUNT.href).then(|| view! { <Account/> });
+        Some(view! { {shown} {account} })
     };
 
     view! {

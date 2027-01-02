@@ -158,9 +158,9 @@ fn detail(payload: Value, invited: &HashMap<String, String>) -> (bool, String) {
         .into_iter()
         .map(|(name, value)| {
             let value = text(value);
-            // An invitation names the account, whose address says more to a reader.
+            // An invitation names itself or the account, whose address says more to a reader.
             match invited.get(&value) {
-                Some(email) if name == "account" => email.clone(),
+                Some(email) if name == "account" || name == "invitation" => email.clone(),
                 _ => value,
             }
         })
@@ -181,12 +181,14 @@ struct Stored {
 
 /// Every event, newest first.
 async fn read(connection: &mut PgConnection) -> Result<Vec<Entry>, sqlx::Error> {
-    let invited: HashMap<String, String> =
-        sqlx::query_as("SELECT account, email FROM invitation WHERE account IS NOT NULL")
-            .fetch_all(&mut *connection)
-            .await?
-            .into_iter()
-            .collect();
+    let invited: HashMap<String, String> = sqlx::query_as(
+        "SELECT account, email FROM invitation WHERE account IS NOT NULL \
+         UNION ALL SELECT id::text, email FROM invitation",
+    )
+    .fetch_all(&mut *connection)
+    .await?
+    .into_iter()
+    .collect();
     let stored: Vec<Stored> = sqlx::query_as(
         "SELECT e.sequence, e.occurred_at, e.actor_id IS NOT NULL AS has_actor, p.email, \
          e.action, c.content, e.hash \

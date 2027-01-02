@@ -23,6 +23,29 @@ pub struct Settings {
     pub recent_sign_in_minutes: u16,
 }
 
+/// The mail server of the settings, to which the mail of the identity provider goes on.
+#[derive(Clone)]
+pub struct Smtp {
+    pub host: String,
+    pub port: u16,
+    /// The user name and the password, when a user name is set.
+    pub sign_in: Option<(String, String)>,
+    /// The sender as set, which may name a person: `Dusk <dusk@example.org>`.
+    pub from: String,
+    /// Its address alone.
+    pub from_address: String,
+    pub security: SmtpSecurity,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum SmtpSecurity {
+    /// Encrypted after the greeting.
+    StartTls,
+    /// Encrypted from the start.
+    Tls,
+    None,
+}
+
 /// The public web address: https, a host name, and no path.
 pub struct PublicUrl {
     pub host: String,
@@ -73,18 +96,7 @@ impl Settings {
         }
         optional("DUSK_DATABASE_PASSWORD")?;
 
-        optional("DUSK_SMTP_HOST")?;
-        if let Some(value) = optional("DUSK_SMTP_PORT")? {
-            self::port("DUSK_SMTP_PORT", &value)?;
-        }
-        optional("DUSK_SMTP_USER")?;
-        optional("DUSK_SMTP_PASSWORD")?;
-        optional("DUSK_SMTP_FROM")?;
-        if let Some(mode) = optional("DUSK_SMTP_MODE")? {
-            if !["starttls", "tls", "none"].contains(&mode.as_str()) {
-                return Err("DUSK_SMTP_MODE must be starttls, tls or none".into());
-            }
-        }
+        smtp(&variable, &public_url.host)?;
 
         let default_language = language(&required("DUSK_DEFAULT_LANGUAGE")?)?;
 
@@ -107,6 +119,73 @@ impl Settings {
 pub fn public_url_from_environment() -> Option<PublicUrl> {
     let value = environment("DUSK_PUBLIC_URL")?;
     PublicUrl::parse(value.to_str()?)
+}
+
+/// The mail server, which a server with arguments reads too. `host` is the public host name.
+pub fn smtp_from_environment(host: &str) -> Result<Option<Smtp>, String> {
+    smtp(&environment, host)
+}
+
+/// Every variable of the mail server is read and checked. Without `DUSK_SMTP_HOST` there is
+/// none.
+fn smtp(
+    variable: &impl Fn(&str) -> Option<OsString>,
+    public_host: &str,
+) -> Result<Option<Smtp>, String> {
+    let optional = |name: &str| {
+        variable(name)
+            .filter(|value| !value.is_empty())
+            .map(|value| value.into_string())
+            .transpose()
+            .map_err(|_| format!("{name} is not valid UTF-8 text"))
+    };
+    let host = optional("DUSK_SMTP_HOST")?;
+    let port = match optional("DUSK_SMTP_PORT")? {
+        Some(value) => port("DUSK_SMTP_PORT", &value)?,
+        None => 587,
+    };
+    let user = optional("DUSK_SMTP_USER")?;
+    let password = optional("DUSK_SMTP_PASSWORD")?;
+    let from = optional("DUSK_SMTP_FROM")?;
+    let security = match optional("DUSK_SMTP_MODE")?.as_deref() {
+        None | Some("starttls") => SmtpSecurity::StartTls,
+        Some("tls") => SmtpSecurity::Tls,
+        Some("none") => SmtpSecurity::None,
+        Some(_) => return Err("DUSK_SMTP_MODE must be starttls, tls or none".into()),
+    };
+    let Some(host) = host else {
+        return Ok(None);
+    };
+    let from = from.unwrap_or_else(|| match &user {
+        Some(user) if user.contains('@') => user.clone(),
+        _ => format!("dusk@{public_host}"),
+    });
+    let from_address = sender_address(&from).ok_or("DUSK_SMTP_FROM must be an email address")?;
+    Ok(Some(Smtp {
+        host,
+        port,
+        sign_in: user.map(|user| (user, password.unwrap_or_default())),
+        from,
+        from_address,
+        security,
+    }))
+}
+
+/// The address of `sender`, which is an address alone or `Name <address>`.
+fn sender_address(sender: &str) -> Option<String> {
+    if sender.chars().any(char::is_control) {
+        return None;
+    }
+    let address = match sender.trim().strip_suffix('>') {
+        Some(named) => named.rsplit_once('<')?.1,
+        None => sender.trim(),
+    };
+    let plain = |c: char| !c.is_whitespace() && !"<>".contains(c);
+    address
+        .split_once('@')
+        .filter(|(local, domain)| !local.is_empty() && !domain.is_empty())
+        .filter(|_| address.chars().all(plain))
+        .map(|_| address.to_string())
 }
 
 /// A setting that a server with arguments reads too.

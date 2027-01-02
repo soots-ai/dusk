@@ -38,7 +38,7 @@ the reason. A test fails for a file in `components/` without a row:
 
 | File in `components/` | Mockup element | Note |
 |---|---|---|
-| `badge.rs` | `.badge` | The kinds are `.badge.sec`, `.ok`, `.wa`, `.ba`, `.in` and `.out` |
+| `badge.rs` | `.badge` | The kinds are `.badge.sec`, `.ok`, `.wa`, `.ba`, `.in`, `.vi` and `.out` |
 | `banner.rs` | `.alert` | The kinds are `.alert.ok`, `.wa` and `.in`. The mockup has no banner of kind error and no close button in a message |
 | `button.rs` | `.btn.p`, `.btn`, `.btn.g`, `.btn.sm` | The kinds filled, outlined and quiet, and the small size |
 | `card.rs` | `.card` | With its head `.ch`, title `h3`, description `.ch p` and body `.cb`. The action is a `.btn` in the head |
@@ -170,7 +170,7 @@ The mockup has no loading, error or empty text in a card: these are not compared
 | Input | Meaning |
 |---|---|
 | `text` | The visible text, which is also the accessible name. It says the status |
-| `kind` | Optional. `BadgeKind::Neutral` (the default), `Good`, `Warning`, `Bad` or `Info`: the colours. `Outlined` has a border and no background |
+| `kind` | Optional. `BadgeKind::Neutral` (the default), `Good`, `Warning`, `Bad`, `Info` or `Accent`: the colours. `Accent` marks the current one of a few. `Outlined` has a border and no background |
 | `hidden` | Optional. Not rendered at all |
 
 The role is `note`. It is not a live region: a screen announces a change of status where needed.
@@ -596,6 +596,7 @@ it or the caller removes it. It is reached with Tab where the stack stands in th
 | content | Optional. Form content between the text and the buttons |
 | `loading` | Optional. The caller is working on a confirmation |
 | `error` | Optional. What went wrong with the confirmation |
+| `confirm_only` | Optional. No cancel button, for a dialog that only shows something |
 
 The caller hides the dialog by setting `open` to `false`: it is then not rendered at all.
 

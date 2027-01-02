@@ -177,6 +177,77 @@ pre {
   }
 }
 
+.setbody > .card + .card {
+  margin-top: var(--space-md);
+}
+
+/* One setting: its name and what it does, and at the right its value or its choices. */
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  padding: var(--space-cell) 0;
+}
+
+.setting-text {
+  flex: 1 1 var(--width-message-text);
+}
+
+.setting-text b {
+  display: block;
+  font-weight: 500;
+}
+
+.setting-text span {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+/* The invitations, in the settings, and their dialogs. */
+.invitation-sub {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.invitation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.invitation-role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-field);
+}
+
+.invitation-command {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-cell);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-cell);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  overflow-wrap: anywhere;
+}
+
+/* Empty, it takes no room and is still there to be told of a change. */
+.dialog-body > .notice:empty {
+  padding: 0;
+  border: 0;
+  position: absolute;
+}
+
+/* The few values of a setting side by side: buttons to choose one, or badges to read it. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
 /* The list of security events, in the settings. */
 .events-head {
   display: flex;
@@ -204,43 +275,52 @@ pre {
 /* The search field takes the width beside the button of the filters. */
 .events-actions,
 .events-tools,
-.events-panel-actions {
+.events-panel-actions,
+.list-tools,
+.list-panel-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
 }
 
-.events-tools {
+.events-tools,
+.list-tools,
+.list-unloaded {
   margin-bottom: var(--space-cell);
 }
 
-.events-tools .field-input.table-search {
+.events-tools .field-input.table-search,
+.list-tools .field-input.table-search {
   flex: 1 1 var(--width-message-text);
   width: auto;
   margin-bottom: 0;
 }
 
-.events-filters {
+.events-filters,
+.list-filters {
   margin-bottom: var(--space-cell);
   padding: var(--space-md) var(--space-lg) var(--space-lg);
   border: var(--width-border) solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
-.events-fields {
+.events-fields,
+.list-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(var(--width-message-text), 100%), 1fr));
   gap: var(--space-section-group);
   margin-bottom: var(--space-section-group);
 }
 
-.events-fields .field-input {
+.events-fields .field-input,
+.list-fields .field-input {
   width: 100%;
 }
 
 /* What the list is filtered by, as wide as its words. */
-.events-filtered {
+.events-filtered,
+.list-filtered {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -257,13 +337,15 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.events-filtered-icon {
+.events-filtered-icon,
+.list-filtered-icon {
   flex: none;
   width: var(--size-icon);
   height: var(--size-icon);
 }
 
-.events-link .button[data-quiet] {
+.events-link .button[data-quiet],
+.list-link .button[data-quiet] {
   color: var(--color-link);
   text-decoration: underline;
 }
@@ -274,7 +356,8 @@ pre {
 
 .events-filtered + .card,
 .events-tools ~ .card,
-.events-tools ~ .empty-state {
+.events-tools ~ .empty-state,
+.list-more {
   margin-top: var(--space-cell);
 }
 
@@ -502,6 +585,11 @@ h2 {
 .badge[data-kind="info"] {
   color: var(--color-badge-info-text);
   background: var(--color-badge-info);
+}
+
+.badge[data-accent] {
+  color: var(--color-nav-text-strong);
+  background: var(--color-nav-highlight);
 }
 
 .badge[data-outlined] {
@@ -1845,4 +1933,53 @@ main:focus-visible,
 
 .attention-text .task-note {
   font-weight: 400;
+}
+
+/* The organization's setup page. */
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-width: var(--width-setup);
+}
+
+.setup-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-field);
+}
+
+.setup-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-cell);
+}
+
+.setup-name .field {
+  flex: 1;
+}
+
+.setup-value {
+  min-width: 0;
+  font-size: var(--font-size-lg);
+}
+
+/* The card's title says what its one field is. The label stays for assistive software. */
+.setup .field-label {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.setup-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.setup-forward {
+  display: flex;
+  justify-content: flex-end;
 }

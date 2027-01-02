@@ -10,6 +10,7 @@ pub enum Capability {
     ReadSecurityEvents,
     ManagePacks,
     EditRecords,
+    ManageSecurity,
 }
 
 impl Capability {
@@ -20,6 +21,7 @@ impl Capability {
             "read_security_events" => Some(Self::ReadSecurityEvents),
             "manage_packs" => Some(Self::ManagePacks),
             "edit_records" => Some(Self::EditRecords),
+            "manage_security" => Some(Self::ManageSecurity),
             _ => None,
         }
     }

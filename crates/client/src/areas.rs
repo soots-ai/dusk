@@ -81,6 +81,7 @@ macro_rules! areas {
     };
 }
 
+pub use invitations::Invitations;
 pub use security_events::SecurityEvents;
 
 // One line for each area.
@@ -97,4 +98,6 @@ areas! {
     security_events,
     records,
     passkeys,
+    organization,
+    invitations,
 }

@@ -1,17 +1,12 @@
 //! An action that needs a recent sign in: what the server answers to it, and the prompt to sign in
-//! again. Only the test action asks for one so far, so this is built with it. See
-//! `docs/sign-in.md`.
+//! again. See `docs/sign-in.md`.
 
-use std::pin::pin;
-
-use futures::future::{select, Either};
-use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
-use serde::Deserialize;
 
-use crate::{components::dialog::Dialog, i18n::t, sign_in};
+use crate::{components::dialog::Dialog, i18n::t};
 
-/// What became of an action.
+/// What became of an action of [`act`].
+#[cfg(feature = "test-action")]
 pub enum Outcome {
     Done,
     /// Refused until the person signs in again: show [`SignInPrompt`].
@@ -19,14 +14,22 @@ pub enum Outcome {
     Failed,
 }
 
-#[derive(Deserialize)]
-struct Refused {
-    reason: String,
-}
-
-/// Asks the server for the action at `address`. Without a session, the browser leaves for the
-/// page that says so.
+/// Asks the server for the test action at `address`, which sends no body and gets none back.
+/// Without a session, the browser leaves for the page that says so.
+#[cfg(feature = "test-action")]
 pub async fn act(address: &str) -> Outcome {
+    use std::pin::pin;
+
+    use futures::future::{select, Either};
+    use gloo_timers::future::TimeoutFuture;
+
+    use crate::sign_in;
+
+    #[derive(serde::Deserialize)]
+    struct Refused {
+        reason: String,
+    }
+
     let request = pin!(gloo_net::http::Request::post(address).send());
     let limit = TimeoutFuture::new(sign_in::LIMIT_MS);
     let Either::Left((Ok(response), _)) = select(request, limit).await else {

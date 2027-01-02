@@ -7,13 +7,13 @@ mod account;
 mod areas;
 mod capability;
 mod components;
+mod default_language;
 #[cfg(feature = "gallery")]
 mod gallery;
 mod i18n;
 mod icons;
 mod page_area;
 mod passkeys;
-#[cfg(feature = "test-action")]
 mod recent_sign_in;
 mod settings;
 mod sign_in;
