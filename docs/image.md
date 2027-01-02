@@ -141,10 +141,11 @@ Whether the server, the database and the identity provider all answer:
 docker exec dusk dusk ready
 ```
 
-The database answers once all [migrations](migrations.md) are applied, which the server does at
-every start. The identity provider answers once its [first start](#the-identity-providers-first-start)
-is done. It prints `ready` and exits with code 0. Otherwise it exits with
-code 1 and names only the parts that do not answer, for example `not ready: database, identity provider`. The same answer is at
+The database counts as answering once all [migrations](migrations.md) are applied, which the server
+does at every start, and the server has read the chosen [default language](languages.md). The
+identity provider answers once its [first start](#the-identity-providers-first-start) is done. It
+prints `ready` and exits with code 0. Otherwise it exits with code 1 and names only the parts that
+do not answer, for example `not ready: database, identity provider`. The same answer is at
 `/ready`, without signing in: status 200 when ready and 503 when not.
 
 ```sh

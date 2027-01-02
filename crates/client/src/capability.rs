@@ -8,9 +8,9 @@ use leptos::prelude::*;
 pub enum Capability {
     InvitePerson,
     ReadSecurityEvents,
-    ManageSecurity,
     ManagePacks,
     EditRecords,
+    ManageSecurity,
 }
 
 impl Capability {
@@ -19,9 +19,9 @@ impl Capability {
         match key {
             "invite_person" => Some(Self::InvitePerson),
             "read_security_events" => Some(Self::ReadSecurityEvents),
-            "manage_security" => Some(Self::ManageSecurity),
             "manage_packs" => Some(Self::ManagePacks),
             "edit_records" => Some(Self::EditRecords),
+            "manage_security" => Some(Self::ManageSecurity),
             _ => None,
         }
     }
