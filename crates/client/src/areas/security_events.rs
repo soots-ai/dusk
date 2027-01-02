@@ -1,12 +1,14 @@
-//! The list of security events in the settings. The server searches, filters and sorts it: this
-//! says what is asked and shows the answer. See `docs/security-events.md`.
+//! The security events in the settings: the list and the check of the whole chain. The server
+//! searches, filters, sorts and checks: this says what is asked and shows the answer. See
+//! `docs/security-events.md`.
 
 use std::pin::pin;
 
 use futures::future::{select, Either};
+use gloo_net::http::RequestBuilder;
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
 use super::Area;
@@ -29,6 +31,9 @@ use crate::{
 
 /// How long a toast that only confirms stays, in milliseconds.
 const CONFIRMED_MS: u32 = 2_600;
+/// How long the page waits for a check of the whole chain, in milliseconds: longer than the
+/// server takes at most.
+const VERIFY_LIMIT_MS: u32 = 310_000;
 
 pub const AREA: Area = Area {
     texts: [
@@ -140,10 +145,19 @@ struct Listed {
     actions: Vec<String>,
 }
 
-/// What the request for the list led to.
-enum Answer {
-    Listed(Listed),
-    /// The person may not read the list, or not any more.
+/// What a check of the chain found: how many events it has, or the first number that fails.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Verdict {
+    Verified(u64),
+    Changed(i64),
+    Gap(i64),
+}
+
+/// What a request led to.
+enum Answer<T> {
+    Got(T),
+    /// The person may not read the events, or not any more.
     Refused,
     /// There is no session: the browser belongs at this address.
     Leave(&'static str),
@@ -155,18 +169,22 @@ struct Refusal {
     reason: String,
 }
 
-async fn ask(parameters: Vec<(String, String)>) -> Answer {
+async fn ask(parameters: Vec<(String, String)>) -> Answer<Listed> {
+    let parameters = parameters
+        .iter()
+        .map(|(name, value)| (name.as_str(), value));
+    let request = gloo_net::http::Request::get("/api/security-events").query(parameters);
+    send(request, sign_in::LIMIT_MS).await
+}
+
+async fn send<T: DeserializeOwned>(request: RequestBuilder, limit_ms: u32) -> Answer<T> {
     let answer = async {
-        let parameters = parameters
-            .iter()
-            .map(|(name, value)| (name.as_str(), value));
-        let request = gloo_net::http::Request::get("/api/security-events").query(parameters);
         let Ok(response) = request.send().await else {
             return Answer::Failed;
         };
         if response.status() == 200 {
-            let listed = response.json::<Listed>().await;
-            return listed.map_or(Answer::Failed, Answer::Listed);
+            let got = response.json::<T>().await;
+            return got.map_or(Answer::Failed, Answer::Got);
         }
         let Ok(refusal) = response.json::<Refusal>().await else {
             return Answer::Failed;
@@ -177,7 +195,7 @@ async fn ask(parameters: Vec<(String, String)>) -> Answer {
         sign_in::destination(response.status(), &refusal.reason)
             .map_or(Answer::Failed, Answer::Leave)
     };
-    match select(pin!(answer), TimeoutFuture::new(sign_in::LIMIT_MS)).await {
+    match select(pin!(answer), TimeoutFuture::new(limit_ms)).await {
         Either::Left((answer, _)) => answer,
         Either::Right(_) => Answer::Failed,
     }
@@ -300,27 +318,39 @@ fn store(person: &str, filters: Option<&Filters>) -> bool {
     }
 }
 
-/// What a toast says after the filters were kept or cleared.
+/// What a toast says after the filters were kept or cleared, or after a check of the chain.
 #[derive(Clone, Copy, PartialEq)]
 enum Said {
     Saved,
     NotSaved,
     Cleared,
     NotRemoved,
+    Checked(Verdict),
+    NotChecked,
 }
 
 impl Said {
     fn text(self) -> String {
-        t(match self {
-            Self::Saved => "events.save.done",
-            Self::NotSaved => "events.save.failed",
-            Self::Cleared => "events.clear.done",
-            Self::NotRemoved => "events.clear.failed",
-        })
+        let at = |key, number: i64| t_with(key, &[("value", &number.to_string())]);
+        match self {
+            Self::Saved => t("events.save.done"),
+            Self::NotSaved => t("events.save.failed"),
+            Self::Cleared => t("events.clear.done"),
+            Self::NotRemoved => t("events.clear.failed"),
+            Self::Checked(Verdict::Verified(events)) => {
+                t_with("events.verify.done", &[("count", &events.to_string())])
+            }
+            Self::Checked(Verdict::Changed(number)) => at("events.verify.changed", number),
+            Self::Checked(Verdict::Gap(number)) => at("events.verify.gap", number),
+            Self::NotChecked => t("events.verify.failed"),
+        }
     }
 
     fn failed(self) -> bool {
-        matches!(self, Self::NotSaved | Self::NotRemoved)
+        !matches!(
+            self,
+            Self::Saved | Self::Cleared | Self::Checked(Verdict::Verified(_))
+        )
     }
 }
 
@@ -406,7 +436,7 @@ fn List() -> impl IntoView {
             }
             loading.set(false);
             match answer {
-                Answer::Listed(answer) => {
+                Answer::Got(answer) => {
                     failed.set(false);
                     listed.set(Some(answer));
                 }
@@ -463,6 +493,30 @@ fn List() -> impl IntoView {
                 say(Said::NotRemoved);
             }
         }
+    });
+
+    let verifying = RwSignal::new(false);
+    let verify = Callback::new(move |()| {
+        verifying.set(true);
+        said.set(None);
+        spawn_local(async move {
+            let request = gloo_net::http::Request::post("/api/security-events/verify");
+            let answer = send(request, VERIFY_LIMIT_MS).await;
+            // Nothing is there any more when the person left the page in the meantime.
+            if verifying.try_get_untracked().is_none() {
+                return;
+            }
+            verifying.set(false);
+            match answer {
+                Answer::Got(verdict) => say(Said::Checked(verdict)),
+                Answer::Refused => refusal.set(true),
+                // Fails only for an address that is none, which these are not.
+                Answer::Leave(address) => {
+                    let _ = window().location().replace(address);
+                }
+                Answer::Failed => say(Said::NotChecked),
+            }
+        });
     });
 
     let search = Signal::derive(move || filters.with(|filters| filters.search.clone()));
@@ -658,7 +712,17 @@ fn List() -> impl IntoView {
     };
     let list = move || {
         view! {
-            <h2 class="events-title">{t("settings.events.title")}</h2>
+            <div class="events-head">
+                <h2>{t("settings.events.title")}</h2>
+                <Button
+                    label=t("events.verify")
+                    icon=Icon::ShieldCheck
+                    small=true
+                    loading=verifying
+                    capability=Capability::ReadSecurityEvents
+                    on_press=verify
+                />
+            </div>
             <p class="events-description">{t("events.description")}</p>
             {toolbar()}
             {waiting()}
