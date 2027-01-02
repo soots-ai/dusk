@@ -443,9 +443,10 @@ to the first administrator who joined, and no role to anybody else.
 
 ### Change a role
 
-**Settings**, **People** lists the people of the organization with their role and status. A person
-who invited someone with a name sees that name. An administrator has **Change role** beside every
-active person but themselves, also beside one who has no role yet.
+**Settings**, **People** lists the people of the organization with their role and status. Everyone
+who may open the list sees the name given at a person's invitation, with the email address below
+it, and the email address alone when no name was given. An administrator has **Change role** beside
+every active person but themselves, also beside one who has no role yet.
 
 The new role applies from that person's next request, without signing in again. Making someone an
 administrator asks for a [recent sign in](#recent-sign-in). At least one administrator always
