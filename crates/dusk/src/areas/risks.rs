@@ -33,7 +33,7 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-const RISK: RecordType = RecordType {
+pub(super) const RISK: RecordType = RecordType {
     name: "risk",
     table: "risk",
 };
