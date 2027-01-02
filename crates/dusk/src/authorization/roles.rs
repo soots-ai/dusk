@@ -84,6 +84,22 @@ pub(crate) fn capabilities() -> BTreeSet<&'static str> {
         .collect()
 }
 
+/// Every role, in the order of the table.
+pub(crate) fn names() -> Vec<&'static str> {
+    TABLE.iter().map(|(role, _)| *role).collect()
+}
+
+/// The role of the table that is called `name`.
+pub(crate) fn named(name: &str) -> Option<&'static str> {
+    names().into_iter().find(|role| *role == name)
+}
+
+/// Whether `role` is that of an administrator: one who may manage people, of whom at least one
+/// always remains.
+pub(crate) fn administers(role: &str) -> bool {
+    holders("manage_people").contains(&role)
+}
+
 /// The roles that have `capability`, to tell a person who can do what they were refused.
 pub(crate) fn holders(capability: &str) -> Vec<&'static str> {
     // Beyond these, the owner of the task, who is no role.
