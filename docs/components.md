@@ -203,6 +203,7 @@ In a table cell a long text wraps. It takes no keyboard focus, as it does nothin
 | `values` | Optional. What each cell says, row by row in the order of `rows`: `Value::Text` or `Value::Number`. Give it with `sortable` or `search` |
 | `sorted` | Optional. How the rows are sorted, a `Sort`, for a caller that wants to set or read it |
 | `query` | Optional. The text in the search field, for a caller that wants to set or read it |
+| `on_row_press` | Optional. Runs with the place in `rows` of a row that is clicked beside its controls. Give the row a control that does the same, for the keyboard |
 
 The role is `table`, and each heading is a `columnheader`. A table wider than its space scrolls
 within itself. The element that scrolls has the table's name and takes the focus with Tab; the
@@ -663,6 +664,9 @@ body then starts at its top again.
 | Enter or Space on the close or back button | Closes, or goes one step back |
 
 An Enter that is held down counts once, as in a [dialog](#dialog).
+
+A double click that opens the panel leaves it open: its second click, which lands in the panel or
+on the dimmed page, does nothing.
 
 Opening moves the focus to the first control, the close button. When new content removes the
 control that has the focus, the focus goes there too. Closing gives it back to what had it before,

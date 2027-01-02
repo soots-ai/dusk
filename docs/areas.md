@@ -90,6 +90,50 @@ one area: see [languages](languages.md).
 comes below it. `link` puts a `Link` into the navigation, and `screen` shows a screen without the
 navigation to a person who need not be signed in, as `areas/sign_in.rs` does.
 
+## A section on an open record
+
+A record opens in a side window over its list and on a page of its own, both with its summary
+first. An area adds a section below the summary, to both, with `record_section`. It is given the
+record that is open: `register` is the address under which the register's records have their
+pages, such as `/registers/inventory`, and `id` is the record's id. It returns `None` for a record
+it has nothing for, so that no empty section shows.
+
+The area `sample` with a section on inventory records. Its file is
+`crates/client/src/areas/sample.rs`:
+
+```rust
+//! The sample area.
+
+use leptos::prelude::*;
+
+use super::{records, Area, OpenRecord};
+use crate::i18n::t;
+
+pub const AREA: Area = Area {
+    texts: [
+        include_str!("../../locales/sample/en.json"),
+        include_str!("../../locales/sample/nl.json"),
+    ],
+    record_section: section,
+    ..Area::EMPTY
+};
+
+fn section(record: &OpenRecord) -> Option<AnyView> {
+    (record.register == "/registers/inventory").then(|| {
+        let body = view! { <p>{record.id.clone()}</p> };
+        records::section(t("sample.section"), body)
+    })
+}
+```
+
+Its texts are `{ "sample.section": "Sample section" }` in `crates/client/locales/sample/en.json`
+and `{ "sample.section": "Voorbeeldsectie" }` in `nl.json`, and `sample,` is one more line in the
+list of `crates/client/src/areas.rs`. Nothing else changes.
+
+A section about relations that the server has to give asks for them itself, and shows nothing,
+not even its heading, until there is one: the view that `record_section` returns then holds the
+call to `records::section`.
+
 ## More files and checks
 
 A larger area keeps further modules in a folder beside its file, `areas/<name>/`.

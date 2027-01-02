@@ -3,7 +3,9 @@
 
 use std::cmp::Ordering;
 
-use leptos::{prelude::*, text_prop::TextProp};
+use leptos::{ev::MouseEvent, prelude::*, text_prop::TextProp};
+use wasm_bindgen::JsCast;
+use web_sys::Element;
 
 /// What one cell says, for sorting and searching.
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +121,10 @@ pub fn Table(
     /// The text in the search field. Given by a caller that wants to set or read it.
     #[prop(optional)]
     query: RwSignal<String>,
+    /// Runs with the place of a row, in `rows`, that is clicked beside its controls. A cell
+    /// holds a control that does the same for the keyboard.
+    #[prop(optional)]
+    on_row_press: Option<Callback<usize>>,
 ) -> impl IntoView {
     let searches = search.is_some();
     // Only a table that asks for sorting or searching differs from a plain one.
@@ -182,7 +188,10 @@ pub fn Table(
                         </thead>
                         <tbody>
                             {move || content.with(|content| {
-                                content.as_ref().ok().map(|places| body_rows(rows, places))
+                                content
+                                    .as_ref()
+                                    .ok()
+                                    .map(|places| body_rows(rows, places, on_row_press))
                             })}
                         </tbody>
                     </table>
@@ -320,19 +329,51 @@ fn shown_rows(count: usize, values: &[Vec<Value>], query: &str, sort: Option<Sor
     places
 }
 
-fn body_rows(rows: Signal<Vec<Vec<ViewFn>>>, places: &[usize]) -> impl IntoView {
+fn body_rows(
+    rows: Signal<Vec<Vec<ViewFn>>>,
+    places: &[usize],
+    on_row_press: Option<Callback<usize>>,
+) -> impl IntoView {
     let rows = rows.get();
     places
         .iter()
-        .filter_map(|&at| rows.get(at))
-        .map(|cells| {
+        .filter_map(|&at| Some((at, rows.get(at)?)))
+        .map(|(at, cells)| {
             let cells = cells
                 .iter()
                 .map(|cell| view! { <td>{cell.run()}</td> })
                 .collect_view();
-            view! { <tr>{cells}</tr> }
+            match on_row_press {
+                Some(press) => view! {
+                    <tr
+                        data-opens=""
+                        on:click=move |event| {
+                            if !on_control(&event) {
+                                press.run(at);
+                            }
+                        }
+                    >
+                        {cells}
+                    </tr>
+                }
+                .into_any(),
+                None => view! { <tr>{cells}</tr> }.into_any(),
+            }
         })
         .collect_view()
+}
+
+/// Whether the click was on something that does its own work.
+fn on_control(event: &MouseEvent) -> bool {
+    event
+        .target()
+        .and_then(|target| target.dyn_into::<Element>().ok())
+        .is_some_and(|target| {
+            // A control, or what it holds.
+            target
+                .matches("a, a *, button, button *, input, select, textarea, label, label *")
+                .unwrap_or(false)
+        })
 }
 
 #[cfg(test)]
