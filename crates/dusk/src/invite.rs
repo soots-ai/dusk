@@ -27,7 +27,7 @@ use uuid::Uuid;
 use crate::{
     config,
     identity_setup::{self, Provider},
-    mail_drop,
+    invitation_domains, mail_drop,
     ready::Database,
     security_events::{self, Event},
 };
@@ -256,6 +256,25 @@ async fn record(
     )
     .bind(email);
     let in_settings = within(LIMIT, in_settings.fetch_optional(&mut *transaction)).await?;
+
+    // The first administrator is never limited to the domains, also when invited again. Anyone
+    // else outside them is refused before anything else is said.
+    let first = sqlx::query_scalar::<_, Uuid>(
+        "SELECT id FROM invitation WHERE email = $1 AND becomes_first_administrator \
+             AND status IN ('pending', 'accepted', 'joined') LIMIT 1",
+    )
+    .bind(email);
+    let first = within(LIMIT, first.fetch_optional(&mut *transaction)).await?;
+    if in_settings.is_some() || first.is_none() {
+        let refusing = invitation_domains::refusing(&mut transaction, email);
+        if let Some(domains) = within(LIMIT, refusing).await? {
+            return Err(format!(
+                "Use a work address at {}. Invitations are limited to your organization's \
+                 domains.",
+                domains.join(" or ")
+            ));
+        }
+    }
 
     match &in_settings {
         // Only the settings send an expired invitation again.

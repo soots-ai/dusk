@@ -1,6 +1,8 @@
 //! The organization's name and email domains, set up by a person with `manage_security`:
 //! `GET /api/organization` says how far that is, `PUT /api/organization/setup` keeps a paused
-//! setup and `POST /api/organization` finishes it. See docs/organization.md.
+//! setup and `POST /api/organization` finishes it. After that, `GET /api/organization/domains`
+//! says which domains invitations are limited to, `PUT` on it changes them and
+//! `PUT /api/organization/domain-limit` switches the limit. See docs/organization.md.
 
 use std::{future::Future, sync::Arc};
 
@@ -32,8 +34,10 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-/// What it takes to read or change any of this.
+/// What it takes to read or change any of this, but for reading the domains.
 const CAPABILITY: &str = "manage_security";
+/// What it takes to read the domains and the limit, which who invites people has to know.
+const READ_DOMAINS: &str = "invite_person";
 /// The most characters a name can have, and the most domains there can be.
 const NAME_LIMIT: usize = 200;
 const DOMAIN_LIMIT: usize = 20;
@@ -77,6 +81,11 @@ fn routes(server: &Server) -> Router {
     Router::new()
         .route("/api/organization", get(show).merge(post(finish)))
         .route("/api/organization/setup", put(pause))
+        .route(
+            "/api/organization/domains",
+            get(show_domains).put(change_domains),
+        )
+        .route("/api/organization/domain-limit", put(switch_limit))
         .with_state(Guard::shipped(Arc::clone(&server.sign_in)))
 }
 
@@ -147,6 +156,184 @@ async fn finish(
     })
     .await?;
     Ok(sign_in::private(StatusCode::NO_CONTENT))
+}
+
+/// What Settings shows of the domains and of the limit of invitations to them.
+#[derive(Serialize)]
+struct Domains {
+    /// Whether Finish setup was ever pressed. There are no domains before that.
+    set_up: bool,
+    domains: Vec<String>,
+    /// Whether invitations are limited to the domains.
+    limited: bool,
+}
+
+/// `GET /api/organization/domains`.
+async fn show_domains(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Response> {
+    let person = guard.sign_in.signed_in(&jar).await?;
+    guard.require(person.id, READ_DOMAINS).await?;
+    let domains = within(async {
+        let (_turn, mut connection) = guard.sign_in.connect().await?;
+        let stored: Option<(Vec<String>, bool)> =
+            sqlx::query_as("SELECT domains, limit_invitations FROM organization")
+                .fetch_optional(&mut connection)
+                .await?;
+        let _ = connection.close().await;
+        let set_up = stored.is_some();
+        // The limit is on until someone turns it off.
+        let (domains, limited) = stored.unwrap_or((Vec::new(), true));
+        Ok(Domains {
+            set_up,
+            domains,
+            limited,
+        })
+    })
+    .await?;
+    Ok(sign_in::private(Json(domains)))
+}
+
+#[derive(Deserialize)]
+struct TypedDomains {
+    /// Separated by commas, semicolons or spaces.
+    domains: String,
+}
+
+/// `PUT /api/organization/domains`.
+async fn change_domains(
+    State(guard): State<Guard>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    body: Result<Json<TypedDomains>, JsonRejection>,
+) -> Result<Response, Response> {
+    let person = limiting(&guard, &headers, &jar).await?;
+    let Json(typed) = body.map_err(unread)?;
+    let domains = domains(&typed.domains).ok_or_else(|| unprocessable("domains_invalid"))?;
+    let set_up = within(async {
+        let (_turn, mut connection) = guard.sign_in.connect().await?;
+        let set_up = store_domains(&mut connection, person.id, &domains).await?;
+        let _ = connection.close().await;
+        Ok(set_up)
+    })
+    .await?;
+    changed(set_up)
+}
+
+#[derive(Deserialize)]
+struct Switched {
+    limited: bool,
+}
+
+/// `PUT /api/organization/domain-limit`.
+async fn switch_limit(
+    State(guard): State<Guard>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    body: Result<Json<Switched>, JsonRejection>,
+) -> Result<Response, Response> {
+    let person = limiting(&guard, &headers, &jar).await?;
+    let Json(switched) = body.map_err(unread)?;
+    let set_up = within(async {
+        let (_turn, mut connection) = guard.sign_in.connect().await?;
+        let set_up = store_limit(&mut connection, person.id, switched.limited).await?;
+        let _ = connection.close().await;
+        Ok(set_up)
+    })
+    .await?;
+    changed(set_up)
+}
+
+/// Who asks to change the domains or the limit. Unlike [`changing`], the capability is asked
+/// first, so that every refusal of it is recorded.
+async fn limiting(guard: &Guard, headers: &HeaderMap, jar: &CookieJar) -> Result<Person, Response> {
+    let person = guard.sign_in.signed_in(jar).await?;
+    guard.require(person.id, CAPABILITY).await?;
+    if !sign_out::from_own_page(headers, guard.sign_in.public_url().ok()) {
+        tracing::warn!("organization: refused, the request is not from a page of Dusk");
+        return Err(sign_in::private(StatusCode::FORBIDDEN));
+    }
+    Ok(person)
+}
+
+/// The answer to a change of the domains or of the limit.
+fn changed(set_up: bool) -> Result<Response, Response> {
+    if set_up {
+        return Ok(sign_in::private(StatusCode::NO_CONTENT));
+    }
+    let body = Json(json!({ "reason": "not_set_up" }));
+    Err(sign_in::private((StatusCode::CONFLICT, body)))
+}
+
+/// Stores the domains and their security event, or neither. Nothing changes, and there is no
+/// event, when they are already as asked. `false`: there is no organization yet.
+async fn store_domains(
+    connection: &mut PgConnection,
+    person: Uuid,
+    domains: &[String],
+) -> Result<bool, Unavailable> {
+    let mut transaction = connection.begin().await?;
+    let name: Option<String> = sqlx::query_scalar(
+        "UPDATE organization SET domains = $1 WHERE domains <> $1 RETURNING name",
+    )
+    .bind(domains)
+    .fetch_optional(&mut *transaction)
+    .await?;
+    let Some(name) = name else {
+        return is_set_up(&mut transaction).await;
+    };
+    // A paused change of the name must not bring the old domains back.
+    sqlx::query("UPDATE organization_setup SET domains = $1")
+        .bind(domains)
+        .execute(&mut *transaction)
+        .await?;
+    let event = Event {
+        action: security_events::ORGANIZATION_CHANGED,
+        actor: Some(person),
+        initiator: None,
+        payload: json!({ "name": name, "domains": domains.join(", ") }),
+    };
+    security_events::write(&mut transaction, event).await?;
+    transaction.commit().await?;
+    Ok(true)
+}
+
+/// [`store_domains`], for the switch of the limit.
+async fn store_limit(
+    connection: &mut PgConnection,
+    person: Uuid,
+    limited: bool,
+) -> Result<bool, Unavailable> {
+    let mut transaction = connection.begin().await?;
+    let switched = sqlx::query(
+        "UPDATE organization SET limit_invitations = $1 WHERE limit_invitations <> $1",
+    )
+    .bind(limited)
+    .execute(&mut *transaction)
+    .await?
+    .rows_affected()
+        == 1;
+    if !switched {
+        return is_set_up(&mut transaction).await;
+    }
+    let action = match limited {
+        true => security_events::INVITATION_LIMIT_ON,
+        false => security_events::INVITATION_LIMIT_OFF,
+    };
+    let event = Event {
+        action,
+        actor: Some(person),
+        initiator: None,
+        payload: json!({}),
+    };
+    security_events::write(&mut transaction, event).await?;
+    transaction.commit().await?;
+    Ok(true)
+}
+
+async fn is_set_up(connection: &mut PgConnection) -> Result<bool, Unavailable> {
+    let set_up = sqlx::query_scalar("SELECT EXISTS (SELECT FROM organization)")
+        .fetch_one(connection)
+        .await?;
+    Ok(set_up)
 }
 
 /// Who asks for a change: a signed in person, from a page of Dusk, who may make it.

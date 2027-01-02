@@ -8,5 +8,7 @@
   "overview.attention.none": "Niets is geblokkeerd.",
   "overview.attention.task": "Taak geblokkeerd",
   "overview.attention.detail": "{title} · {blocker}",
-  "overview.attention.open": "Openen"
+  "overview.attention.open": "Openen",
+  "overview.unlimited.title": "Uitnodigingen zijn niet beperkt tot je domeinen",
+  "overview.unlimited.description": "Eigenaren en beheerders kunnen elk e-mailadres uitnodigen. Zet de beperking aan in Instellingen."
 }

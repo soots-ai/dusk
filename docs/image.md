@@ -89,6 +89,9 @@ person. No mail is sent. The link is printed only there and is in no log.
 
 After that, people are invited in [Settings, Invitations](invitations.md). Without a mail server
 the page there shows this command with their address.
+For anyone but the first administrator, the command refuses an address outside the
+[organization's domains](invitations.md#limit-to-the-organizations-domains) while invitations are
+limited to them: it prints `Use a work address at <domains>` and ends with status 1.
 
 - The invitation lasts 3 days.
 - The person picks Passkey. After the passkey the page goes on to the sign in of Dusk.

@@ -91,12 +91,17 @@ struct Sent {
 #[derive(Deserialize)]
 struct Refusal {
     reason: String,
+    /// The domains that invitations are limited to, when the address is outside them.
+    #[serde(default)]
+    domains: Vec<String>,
 }
 
 /// Why the server did not do what was asked.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Trouble {
     Email,
+    /// The address is at none of these domains.
+    Outside(Vec<String>),
     Taken,
     Name,
     /// Refused until the person signs in again.
@@ -115,13 +120,16 @@ async fn send(request: Result<Request, gloo_net::Error>) -> Result<Response, Tro
             return Ok(response);
         }
         let refusal = response.json::<Refusal>().await;
-        let reason = refusal.map(|refusal| refusal.reason).unwrap_or_default();
+        let (reason, domains) = refusal
+            .map(|refusal| (refusal.reason, refusal.domains))
+            .unwrap_or_default();
         if let Some(address) = sign_in::destination(response.status(), &reason) {
             // Fails only for an address that is none, which these are not.
             let _ = window().location().replace(address);
         }
         Err(match reason.as_str() {
             "email_invalid" => Trouble::Email,
+            "email_outside_domains" => Trouble::Outside(domains),
             "address_taken" => Trouble::Taken,
             "name_too_long" => Trouble::Name,
             "sign_in_not_recent" => Trouble::SignInAgain,
@@ -152,6 +160,8 @@ struct Page {
     /// Empty until the person chooses one.
     role: RwSignal<String>,
     email_wrong: RwSignal<Option<&'static str>>,
+    /// The domains that refused the address.
+    outside: RwSignal<Option<Vec<String>>>,
     name_wrong: RwSignal<Option<&'static str>>,
     failed: RwSignal<bool>,
     /// A request is under way.
@@ -178,6 +188,7 @@ impl Page {
             name: RwSignal::new(String::new()),
             role: RwSignal::new(String::new()),
             email_wrong: RwSignal::new(None),
+            outside: RwSignal::new(None),
             name_wrong: RwSignal::new(None),
             failed: RwSignal::new(false),
             busy: RwSignal::new(false),
@@ -247,6 +258,7 @@ impl Page {
 
     fn clear_messages(self) {
         self.email_wrong.set(None);
+        self.outside.set(None);
         self.name_wrong.set(None);
         self.failed.set(false);
     }
@@ -303,6 +315,7 @@ impl Page {
                     self.sent(sent.command, "invitations.sent", &name);
                 }
                 Err(Trouble::Email) => self.email_wrong.set(Some("invitations.error.email")),
+                Err(Trouble::Outside(domains)) => self.outside.set(Some(domains)),
                 Err(Trouble::Taken) => self.email_wrong.set(Some("invitations.error.taken")),
                 Err(Trouble::Name) => self.name_wrong.set(Some("invitations.error.name")),
                 Err(Trouble::SignInAgain) => {
@@ -322,6 +335,7 @@ impl Page {
             Trouble::Taken => {
                 self.say(MessageKind::Error, t("invitations.error.taken"));
             }
+            Trouble::Outside(domains) => self.say(MessageKind::Error, outside_text(&domains)),
             _ => self.say(MessageKind::Error, t("invitations.error.failed")),
         }
     }
@@ -375,6 +389,12 @@ impl Page {
             }
         });
     }
+}
+
+/// What says that an address is at none of `domains`.
+fn outside_text(domains: &[String]) -> String {
+    let domains = domains.join(&format!(" {} ", t("invitations.error.or")));
+    t_with("invitations.error.outside", &[("value", &domains)])
 }
 
 /// `false`: the browser did not take the text.
@@ -627,7 +647,10 @@ fn invite_dialog(page: Page) -> impl IntoView {
                 placeholder=t("invitations.form.email-placeholder")
                 value=page.email
                 on_input=move |email| page.email.set(email)
-                message=Signal::derive(move || page.email_wrong.get().map(t))
+                message=Signal::derive(move || {
+                    let outside = page.outside.with(|outside| outside.as_deref().map(outside_text));
+                    outside.or_else(|| page.email_wrong.get().map(t))
+                })
             />
             <TextField
                 label=t("invitations.form.name")

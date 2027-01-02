@@ -9,6 +9,7 @@ mod catalog;
 mod checkpoint;
 mod config;
 mod identity_setup;
+mod invitation_domains;
 mod invite;
 #[cfg(test)]
 mod language_files;

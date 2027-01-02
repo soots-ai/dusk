@@ -16,6 +16,8 @@ before. So a change or a removal shows when the hashes are computed again.
 | `default_language.changed` | a person chooses the organization's [default language](languages.md#the-organizations-default-language) | the person who asked | `{"language":"en"}` or `{"language":"nl"}` |
 | `organization.set_up` | the [organization](organization.md) is set up | the person who finished it | `{"name":"<name>","domains":"<domain>, <domain>"}` |
 | `organization.changed` | a later change of the organization's name or domains | the person who made it | as above, the new values |
+| `invitation_limit.turned_off` | [invitations are no longer limited](invitations.md#limit-to-the-organizations-domains) to the organization's domains | the person who switched it | `{}` |
+| `invitation_limit.turned_on` | invitations are limited to the domains again | the person who switched it | `{}` |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 The event is written in the same transaction as what it records. When it cannot be written, the
