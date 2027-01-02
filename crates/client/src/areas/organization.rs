@@ -125,22 +125,35 @@ fn may_set_up() -> Memo<Option<bool>> {
     })
 }
 
-/// Whether the overview asks this person to finish setting up. Only who may set up asks the
-/// server.
-pub fn setup_due() -> Signal<bool> {
+/// What the overview has to say about the setup.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum OverviewSetup {
+    /// Nothing: it is done, it is not this person's to do, or the server has not answered yet.
+    #[default]
+    Nothing,
+    Due,
+    /// The server did not say.
+    Unknown,
+}
+
+/// Only who may set up asks the server.
+pub fn overview_setup() -> Signal<OverviewSetup> {
     let allowed = may_set_up();
-    let due = RwSignal::new(false);
+    let setup = RwSignal::new(OverviewSetup::default());
     Effect::new(move |_| {
         if allowed.get() == Some(true) {
             spawn_local(async move {
-                if let Ok(setup) = fetch().await {
-                    // The page may be gone by now.
-                    let _ = due.try_set(!setup.complete);
-                }
+                let answer = match fetch().await {
+                    Ok(found) if !found.complete => OverviewSetup::Due,
+                    Ok(_) | Err(Trouble::NotAllowed) => OverviewSetup::Nothing,
+                    Err(_) => OverviewSetup::Unknown,
+                };
+                // The page may be gone by now.
+                let _ = setup.try_set(answer);
             });
         }
     });
-    due.into()
+    setup.into()
 }
 
 /// The item of the overview's list while the setup is due. `open` is given the setup page's path.
@@ -325,7 +338,6 @@ impl Form {
     }
 }
 
-/// The two steps, once the server has said how far the setup is.
 /// The two steps, once the server has said how far the setup is.
 #[component]
 fn Steps(refused: RwSignal<bool>) -> impl IntoView {

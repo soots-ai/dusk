@@ -4,7 +4,8 @@ use leptos::prelude::*;
 use leptos_router::{hooks::use_navigate, path};
 
 use super::{
-    organization, route,
+    organization::{self, OverviewSetup},
+    route,
     tasks::data::{load, Failure, Status, Task},
     Area, Link,
 };
@@ -57,24 +58,28 @@ fn NeedsAttention() -> impl IntoView {
             .with(|tasks| matches!(tasks, Some(Err(_))))
             .then(|| t("overview.load-failed"))
     });
-    let setup_due = organization::setup_due();
+    let setup = organization::overview_setup();
+    let setup_due = move || setup.get() == OverviewSetup::Due;
+    let setup_unknown = move || setup.get() == OverviewSetup::Unknown;
     let none = Signal::derive(move || {
         blocked
-            .with(|blocked| blocked.is_empty() && !setup_due.get())
+            .with(|blocked| blocked.is_empty() && setup.get() == OverviewSetup::Nothing)
             .then(|| t("overview.attention.none"))
     });
     let count = Signal::derive(move || {
         let answered = tasks.with(|tasks| matches!(tasks, Some(Ok(_))));
-        answered.then(
-            || match blocked.with(Vec::len) + usize::from(setup_due.get()) {
+        // Without the setup's answer the number of items is not known.
+        (answered && !setup_unknown()).then(|| {
+            match blocked.with(Vec::len) + usize::from(setup_due()) {
                 1 => t("overview.attention.one"),
                 count => t_with("overview.attention.many", &[("count", &count.to_string())]),
-            },
-        )
+            }
+        })
     });
     // A person who may not see tasks has nothing here to attend to.
     let hidden = Signal::derive(move || {
-        !setup_due.get() && tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed))))
+        setup.get() == OverviewSetup::Nothing
+            && tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed))))
     });
     let navigate = use_navigate();
     let to = navigate.clone();
@@ -112,8 +117,9 @@ fn NeedsAttention() -> impl IntoView {
             empty=none
             hidden=hidden
         >
+            {setup_unknown().then(|| view! { <p class="state">{t("overview.load-failed")}</p> })}
             <ul class="attention">
-                {setup_due.get().then(|| organization::setup_item(open_setup))}
+                {setup_due().then(|| organization::setup_item(open_setup))}
                 {blocked.get().into_iter().map(row.clone()).collect_view()}
             </ul>
         </Card>
