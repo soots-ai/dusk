@@ -57,6 +57,8 @@ the device. Light counts until chosen. The choice is kept on the device, in the 
 | `--color-shadow` | shadow of `.toast` and `.modal` | `rgb(0 0 0 / 0.2)` | `rgb(0 0 0 / 0.2)` |
 | `--color-scrim` | `.scrim` background | `rgb(9 9 11 / 0.28)` | `rgb(9 9 11 / 0.28)` |
 | `--color-panel-shadow` | shadow of `.drawer` | `rgb(0 0 0 / 0.12)` | `rgb(0 0 0 / 0.12)` |
+| `--color-side-scrim` | `.app.navopen .navscrim` background, at 760px and less | `rgb(0 0 0 / 0.4)` | `rgb(0 0 0 / 0.4)` |
+| `--color-side-shadow` | shadow colour of `.app.navopen .side` | `rgb(0 0 0 / 0.3)` | `rgb(0 0 0 / 0.3)` |
 | `--font-family` | `body` font-family | `Inter, system-ui, -apple-system, sans-serif` | `Inter, system-ui, -apple-system, sans-serif` |
 | `--font-family-mono` | `code` font-family | `"Geist Mono", ui-monospace, monospace` | `"Geist Mono", ui-monospace, monospace` |
 | `--font-family-brand` | `.wm` font-family | `Rationale, Inter, system-ui, sans-serif` | `Rationale, Inter, system-ui, sans-serif` |
@@ -71,6 +73,12 @@ the device. Light counts until chosen. The choice is kept on the device, in the 
 | `--font-size-xl` | `.wm` font-size | `20px` | `20px` |
 | `--font-size-xxl` | `.ph h1` font-size, the heading text | `24px` | `24px` |
 | `--width-side` | `.app` first column, the sidebar width | `220px` | `220px` |
+| `--width-side-menu` | `.side` width, at 760px and less | `264px` | `264px` |
+| `--size-menu-button` | `.hamb` width and height | `40px` | `40px` |
+| `--size-menu-icon` | `.hamb` svg width and height | `20px` | `20px` |
+| `--height-menu-link` | `.side .ni` min-height, at 760px and less | `44px` | `44px` |
+| `--space-page-narrow` | `.content` left and right padding, at 760px and less | `14px` | `14px` |
+| `--shadow-side` | box-shadow of `.app.navopen .side` | `0 0 30px var(--color-side-shadow)` | `0 0 30px var(--color-side-shadow)` |
 | `--height-bar` | `.bar` height, the top bar height | `52px` | `52px` |
 | `--height-side-foot` | `.sfoot.swfoot` height, with the signed-in person in it | `75.7px` | `75.7px` |
 | `--radius-md` | `.ni` border-radius, the entry radius | `6px` | `6px` |

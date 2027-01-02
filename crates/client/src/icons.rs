@@ -64,6 +64,7 @@ pub enum Icon {
     CircleQuestionMark,
     Link,
     ClipboardCheck,
+    Menu,
     #[cfg(feature = "gallery")]
     TriangleAlert,
 }
@@ -251,6 +252,7 @@ impl Icon {
                 Path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"),
                 Path("M12 17h.01"),
             ],
+            Self::Menu => &[Path("M4 6h16"), Path("M4 12h16"), Path("M4 18h16")],
             Self::SlidersHorizontal => &[
                 Path("M21 4h-7"),
                 Path("M10 4H3"),

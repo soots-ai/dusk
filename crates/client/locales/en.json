@@ -2,6 +2,7 @@
   "app.name": "Dusk",
   "page.title": "{page} - Dusk",
   "nav.label": "Main",
+  "nav.menu": "Menu",
   "not-found.title": "Page not found",
   "start.loading": "Loading Dusk. If this message stays, Dusk could not load. Reload the page, or try a current browser with WebAssembly.",
   "start.no-script": "Dusk needs JavaScript and WebAssembly.",
