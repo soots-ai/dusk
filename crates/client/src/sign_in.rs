@@ -13,6 +13,7 @@ use crate::{
     components::{
         banner::{Banner, MessageKind, Notice},
         button::Button,
+        loading::Loading,
     },
     i18n::{self, t, Language},
 };
@@ -103,7 +104,11 @@ enum Answer {
 }
 
 async fn ask_server() -> Answer {
-    let Ok(response) = gloo_net::http::Request::get("/api/session").send().await else {
+    // The limit cancels the request. The browser holds the next request for this address behind
+    // one that is left open, so that asking again would not get through.
+    let limit = web_sys::AbortSignal::timeout_with_u32(LIMIT_MS);
+    let request = gloo_net::http::Request::get("/api/session").abort_signal(Some(&limit));
+    let Ok(response) = request.send().await else {
         return Answer::Unusable;
     };
     let Ok(body) = response.json::<Reply>().await else {
@@ -121,6 +126,9 @@ async fn ask_server() -> Answer {
 /// The question about the session, as the pages see it.
 #[derive(Clone, Copy)]
 pub struct SessionCheck {
+    /// The server has said who the person is, or could not: the workspace may be drawn. It stays
+    /// so when a later question goes otherwise.
+    open: RwSignal<bool>,
     /// The last question got no usable answer.
     unreachable: RwSignal<bool>,
     asking: RwSignal<bool>,
@@ -170,15 +178,12 @@ impl SessionCheck {
         }
     }
 
-    /// Asks the server about the session and leaves the workspace when there is none. When the
-    /// server cannot say, the workspace stays, without data.
+    /// Asks the server about the session and leaves for another page when there is none. When the
+    /// server cannot say, the workspace shows, without data.
     fn ask(self) {
         self.asking.set(true);
         spawn_local(async move {
-            let answer = match select(pin!(ask_server()), TimeoutFuture::new(LIMIT_MS)).await {
-                Either::Left((answer, _)) => answer,
-                Either::Right(_) => Answer::Unusable,
-            };
+            let answer = ask_server().await;
             self.asking.set(false);
             match answer {
                 Answer::SignedIn(person, held, language) => {
@@ -186,11 +191,14 @@ impl SessionCheck {
                     self.capabilities.answered(Some(&held));
                     self.unreachable.set(false);
                     self.chose(language);
+                    // Last: the workspace is drawn once, with all of the answer.
+                    self.open.set(true);
                 }
                 // What the person may do is not known any more: only what takes nothing shows.
                 Answer::Unusable => {
                     self.capabilities.answered(None);
                     self.unreachable.set(true);
+                    self.open.set(true);
                 }
                 // Back does not return to a workspace that would only send the person here
                 // again. Fails only for an address that is none, which these are not.
@@ -205,6 +213,7 @@ impl SessionCheck {
 /// Asks the server about the session, for the pages of the workspace.
 pub fn require_session() -> SessionCheck {
     let check = SessionCheck {
+        open: RwSignal::new(false),
         unreachable: RwSignal::new(false),
         asking: RwSignal::new(false),
         capabilities: Capabilities::new(),
@@ -238,6 +247,19 @@ pub async fn sign_out() -> bool {
     confirmed
 }
 
+/// The workspace, once the server has said who the person is or could not say. Until then, and
+/// for a person who is sent elsewhere, the page only says that it is loading.
+#[component]
+pub fn WhenAnswered(children: ChildrenFn) -> impl IntoView {
+    let check: SessionCheck = expect_context();
+
+    view! {
+        <Show when=move || check.open.get() fallback=|| view! { <Loading text=t("state.loading")/> }>
+            {children()}
+        </Show>
+    }
+}
+
 /// What a page says while the server cannot be reached, with the way to ask again.
 #[component]
 pub fn Unreachable() -> impl IntoView {
@@ -257,11 +279,6 @@ pub fn Unreachable() -> impl IntoView {
     }
 }
 
-fn go(address: &str) {
-    // Fails only for an address that is none, which these are not.
-    let _ = window().location().assign(address);
-}
-
 #[component]
 pub fn AuthScreen(screen: Screen) -> impl IntoView {
     // Nobody is known here, so no person's language counts.
@@ -277,9 +294,10 @@ pub fn AuthScreen(screen: Screen) -> impl IntoView {
     };
     let title = t(title);
     document().set_title(&title);
+    // The text of the button, which starts the sign in.
     let action = match screen {
-        Screen::SignIn | Screen::SignedOut => Some((t("sign-in.action"), START)),
-        Screen::Revoked | Screen::Expired => Some((t("signed-out.action"), "/signin")),
+        Screen::SignIn | Screen::SignedOut => Some(t("sign-in.action")),
+        Screen::Revoked | Screen::Expired => Some(t("signed-out.action")),
         Screen::Suspended => None,
     };
     let sign_in = matches!(screen, Screen::SignIn | Screen::SignedOut);
@@ -302,12 +320,15 @@ pub fn AuthScreen(screen: Screen) -> impl IntoView {
                         {t(text)}
                     </p>
                     {action
-                        .map(|(label, address)| {
+                        .map(|label| {
                             view! {
                                 <Button
                                     label=label
                                     attr:data-test="auth-action"
-                                    on_press=move |()| go(address)
+                                    on_press=|()| {
+                                        // Fails only for an address that is none, which this is not.
+                                        let _ = window().location().assign(START);
+                                    }
                                 />
                             }
                         })}

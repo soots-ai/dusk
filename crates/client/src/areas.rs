@@ -122,6 +122,8 @@ macro_rules! areas {
 }
 
 pub use invitations::Invitations;
+use invitations::{role_name, role_texts};
+pub use people::People;
 pub use security_events::SecurityEvents;
 pub use security_settings::SecuritySettings;
 
@@ -142,4 +144,5 @@ areas! {
     organization,
     security_settings,
     invitations,
+    people,
 }

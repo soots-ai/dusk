@@ -70,6 +70,7 @@
   "events.action.safeguard.changed": "Safeguard changed",
   "events.action.safeguard.linked": "Safeguard linked to a risk",
   "events.action.safeguard.unlinked": "Safeguard link removed",
+  "events.action.role.changed": "Role changed",
   "events.action.denied": "Action denied",
   "events.capability.view": "View",
   "events.capability.edit_records": "Edit records",

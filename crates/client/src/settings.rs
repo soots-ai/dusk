@@ -9,7 +9,7 @@ use leptos_router::{
 use crate::{
     account::Account,
     appearance::Appearance,
-    areas::{route, Invitations, SecurityEvents, SecuritySettings},
+    areas::{route, Invitations, People, SecurityEvents, SecuritySettings},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
     default_language::DefaultLanguage,
@@ -230,6 +230,8 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
             view! { <SecurityEvents/> }.into_any()
         } else if section.href == SECURITY.href {
             view! { <SecuritySettings/> }.into_any()
+        } else if section.href == PEOPLE.href {
+            view! { <People/> }.into_any()
         } else if section.href == INVITES.href {
             view! { <Invitations/> }.into_any()
         } else if section.href == ORGANIZATION.href {

@@ -103,4 +103,5 @@ areas! {
     organization,
     security_settings,
     account,
+    people,
 }
