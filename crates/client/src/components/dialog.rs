@@ -11,6 +11,8 @@ use leptos::{
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlDialogElement, HtmlElement};
 
+use crate::icons::Icon;
+
 use super::{
     announce_modal,
     button::{Button, ButtonKind},
@@ -43,6 +45,12 @@ pub fn Dialog(
     /// What went wrong with the last confirmation.
     #[prop(into, optional)]
     error: Signal<Option<String>>,
+    /// A picture before the text of the confirm button.
+    #[prop(optional)]
+    confirm_icon: Option<Icon>,
+    /// A picture before the text of the cancel button.
+    #[prop(optional)]
+    cancel_icon: Option<Icon>,
     /// Form content between the text and the buttons.
     #[prop(optional)]
     children: Option<ChildrenFn>,
@@ -66,6 +74,8 @@ pub fn Dialog(
                     loading=loading
                     error=error
                     content=children.clone()
+                    confirm_icon=confirm_icon
+                    cancel_icon=cancel_icon
                     confirm_only=confirm_only
                 />
             }
@@ -84,6 +94,8 @@ fn OpenDialog(
     on_cancel: Callback<()>,
     loading: Signal<bool>,
     error: Signal<Option<String>>,
+    confirm_icon: Option<Icon>,
+    cancel_icon: Option<Icon>,
     content: Option<ChildrenFn>,
     confirm_only: bool,
 ) -> impl IntoView {
@@ -218,13 +230,20 @@ fn OpenDialog(
                             view! {
                                 <Button
                                     label=cancel_label
+                                    icon=cancel_icon
                                     on_press=on_cancel
                                     kind=ButtonKind::Quiet
                                 />
                             }
                         })}
                     // The form confirms, so that Enter in a field and a click are the same.
-                    <Button label=confirm_label on_press=|()| {} loading=loading submit=true/>
+                    <Button
+                        label=confirm_label
+                        icon=confirm_icon
+                        on_press=|()| {}
+                        loading=loading
+                        submit=true
+                    />
                 </div>
             </form>
         </dialog>

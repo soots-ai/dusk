@@ -2,12 +2,14 @@
 //! run or written to disk. See docs/procedure-packs.md.
 
 mod archive;
+mod bundled;
 mod format;
 mod nesting;
 mod text;
 
 use std::{fs, io::Read, path::Path};
 
+pub(crate) use bundled::{Bundled, BUNDLED};
 pub(crate) use format::Summary;
 
 /// An acceptable pack.

@@ -19,7 +19,7 @@ use crate::{
     },
     i18n::t,
     icons::Icon,
-    no_pack::NoPack,
+    no_pack::NothingStarted,
     page_states::{PageStates, State},
     Page,
 };
@@ -215,7 +215,7 @@ pub fn Tasks() -> impl IntoView {
             state=state
             on_retry=retry.run
             retrying=retry.busy
-            empty=|| view! { <NoPack/> }
+            empty=|| view! { <NothingStarted/> }
         >
             <div class="task-bar">
                 <Tabs

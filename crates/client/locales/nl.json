@@ -13,6 +13,10 @@
   "state.retry": "Opnieuw proberen",
   "no-pack.install.title": "Geen procedurepakket geïnstalleerd",
   "no-pack.install.text": "Installeer een procedurepakket, zodat mensen een procedure kunnen starten.",
+  "no-pack.install.action": "Een procedurepakket installeren",
   "no-pack.waiting.title": "Wachten op een beheerder",
-  "no-pack.waiting.text": "Wacht even terwijl een beheerder Dusk inricht."
+  "no-pack.waiting.text": "Wacht even terwijl een beheerder Dusk inricht.",
+  "no-baseline.title": "Nog geen nulmeting gestart",
+  "no-baseline.text": "Start een nulmeting, dan verschijnt het werk hier.",
+  "no-baseline.ask": "Vraag iemand die mag bewerken om er een te starten."
 }

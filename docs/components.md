@@ -611,6 +611,7 @@ it or the caller removes it. It is reached with Tab where the stack stands in th
 | content | Optional. Form content between the text and the buttons |
 | `loading` | Optional. The caller is working on a confirmation |
 | `error` | Optional. What went wrong with the confirmation |
+| `confirm_icon`, `cancel_icon` | Optional. A picture before the text of that button |
 | `confirm_only` | Optional. No cancel button, for a dialog that only shows something |
 
 The caller hides the dialog by setting `open` to `false`: it is then not rendered at all.
@@ -987,7 +988,8 @@ with `State::of`, as the [tasks](tasks.md) page does.
 A window over a page, such as a side panel, is not part of the page's states. One that shows what
 the server gave opens with `page_states::confirmed_once` and puts its content in a `PageStates` of
 its own, with `crate::sign_in::Unreachable` above it, as the drawer of a task does. The four pages that are empty without a
-procedure pack show `NoPack`, in `crates/client/src/no_pack.rs`.
+procedure pack show `NothingStarted`, in `crates/client/src/no_pack.rs`: no pack is installed, or no
+baseline is started yet.
 
 ## Progress bar
 

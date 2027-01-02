@@ -29,7 +29,7 @@ use crate::{
     },
     i18n::t,
     icons::Icon,
-    no_pack::NoPack,
+    no_pack::NothingStarted,
     page_area::Scrolling,
     page_states::{PageStates, Retry},
     sign_in,
@@ -427,7 +427,7 @@ pub(super) fn Panel(
                         if others.get().is_some_and(|others| others > 0) {
                             table().into_any()
                         } else {
-                            view! { <NoPack/> }.into_any()
+                            view! { <NothingStarted/> }.into_any()
                         }
                     }}
                 }

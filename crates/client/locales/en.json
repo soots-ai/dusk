@@ -13,6 +13,10 @@
   "state.retry": "Try again",
   "no-pack.install.title": "No procedure pack installed",
   "no-pack.install.text": "Install a procedure pack so people can start a procedure.",
+  "no-pack.install.action": "Install a procedure pack",
   "no-pack.waiting.title": "Waiting for an administrator",
-  "no-pack.waiting.text": "Please wait while an administrator sets up Dusk."
+  "no-pack.waiting.text": "Please wait while an administrator sets up Dusk.",
+  "no-baseline.title": "No baseline started yet",
+  "no-baseline.text": "Start a preparedness baseline and the work will appear here.",
+  "no-baseline.ask": "Ask someone who can edit to start one."
 }

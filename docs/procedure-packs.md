@@ -22,7 +22,53 @@ than the default one. A refused pack gives another exit code and, on standard er
 key and the first problem found.
 
 The pack in [`crates/dusk/src/pack/tests/small`](../crates/dusk/src/pack/tests/small) uses each part
-below, and is a good start for a new one.
+below except phases, and is a good start for a new one.
+
+## The bundled pack
+
+The server ships one pack, **Preparedness baseline**, as a small skeleton: its 3 phases and 10 work
+packages, without their content. Its files are in
+[`crates/dusk/src/pack/bundled/preparedness-baseline`](../crates/dusk/src/pack/bundled/preparedness-baseline)
+and are built into the `dusk` program. Only a bundled pack can be installed.
+
+To check the pack of the [running container](image.md):
+
+```sh
+docker exec dusk dusk vet --bundled
+```
+
+With a server built from this repository, that is `dusk vet --bundled`. It says what `vet` says of
+a zip, and takes no zip.
+
+## Install a bundled pack
+
+An administrator installs it in **Settings**, **Procedure packs**, at `/settings/procedures`.
+**Procedures** then shows it as available to start.
+
+- It takes the capability `manage_packs`, and a [recent sign in](sign-in.md#recent-sign-in).
+- The whole pack is checked before anything is stored.
+- A pack is installed once.
+- The installation is a [security event](security-events.md). When that cannot be written, nothing
+  is installed.
+
+The page uses these addresses:
+
+| Address | Takes | Answers |
+| --- | --- | --- |
+| `GET /api/packs` | `view` | 200 with the installed packs |
+| `GET /api/packs/bundled` | `manage_packs` | 200 with `installed` and `available` packs |
+| `POST /api/packs/<pack>/install` | `manage_packs`, a recent sign in | 201 with the installed pack |
+
+`<pack>` is the folder of the bundled pack, such as `preparedness-baseline`. An installation is
+refused with:
+
+| Answer | When |
+| --- | --- |
+| 403 `{"reason": "not_allowed", "who": […]}` | the person may not [do it](refusals.md) |
+| 403 | another website asks |
+| 403 `{"reason": "sign_in_not_recent"}` | the sign in is not recent |
+| 404 | no such pack is bundled |
+| 409 `{"reason": "already_installed"}` | the pack is installed |
 
 ## Layout
 
@@ -133,11 +179,16 @@ Each question is asked in `intake.toml` or in a work area.
 
 ## `structure.toml`
 
-At least one work area.
+At least one work area. Phases are optional: they group work areas, in the order of the file.
 
 ```toml
+[[phase]]
+id = "insight"
+title = "phase.insight.title"
+
 [[work_area]]
 id = "suppliers"
+phase = "insight"
 title = "area.suppliers.title"
 kind = "supplier_sheet"
 capability = "edit_records"
@@ -148,9 +199,12 @@ relations = ["contracts"]
 templates = ["supplier_email"]
 ```
 
+A `phase` has an `id` and a `title`, the key of its title, and at least one work area is in it.
+
 | Field | What it is |
 | --- | --- |
 | `id` | The id of the work area |
+| `phase` | Optional: the id of its phase |
 | `title` | The key of its title |
 | `text` | Optional: the key of a text that explains it |
 | `kind` | A work area kind of the catalog |
