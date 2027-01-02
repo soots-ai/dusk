@@ -55,6 +55,8 @@
   "events.action.default_language.changed": "Standaardtaal gewijzigd",
   "events.action.organization.set_up": "Organisatie ingesteld",
   "events.action.organization.changed": "Organisatie gewijzigd",
+  "events.action.invitation_limit.turned_on": "Domeinbeperking voor uitnodigingen aangezet",
+  "events.action.invitation_limit.turned_off": "Domeinbeperking voor uitnodigingen uitgezet",
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",

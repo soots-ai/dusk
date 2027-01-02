@@ -30,6 +30,7 @@ use uuid::Uuid;
 use crate::{
     areas::Server,
     config,
+    invitation_domains,
     invite::{self, Accounts},
     recent_sign_in::Window,
     refusal::{self, Guard},
@@ -293,6 +294,7 @@ async fn make(state: &Invitations, new: New, committing: &AtomicBool) -> Result<
     let accounts = Arc::new(sign_in.accounts()?);
     let (_turn, mut connection) = sign_in.connect().await?;
     let mut transaction = one_at_a_time(&mut connection).await?;
+    in_the_domains(&mut transaction, &new.email).await?;
     let taken: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM person WHERE lower(email) = $1 AND status <> 'removed') \
              OR EXISTS (SELECT FROM invitation WHERE lower(email) = $1 \
@@ -483,6 +485,8 @@ async fn send_again(
             "not_expired",
         )));
     }
+    // A new link is a new invitation, so the limit of today counts.
+    in_the_domains(&mut transaction, &found.email).await?;
     // A person with a passkey has an account: they sign in.
     if has_set_up(&accounts, &found.email).await? {
         return Err(address_taken());
@@ -571,6 +575,18 @@ async fn delete_invited(
     committing.store(true, Ordering::Relaxed);
     transaction.commit().await?;
     Ok(sign_in::private(StatusCode::NO_CONTENT))
+}
+
+/// Refuses an address that the limit to the organization's domains leaves out.
+async fn in_the_domains(connection: &mut PgConnection, email: &str) -> Result<(), Trouble> {
+    match invitation_domains::refusing(connection, email).await? {
+        None => Ok(()),
+        Some(domains) => {
+            let body = Json(json!({ "reason": "email_outside_domains", "domains": domains }));
+            let answer = sign_in::private((StatusCode::UNPROCESSABLE_ENTITY, body));
+            Err(Trouble::Refused(answer))
+        }
+    }
 }
 
 /// A transaction that waits until no other request, and no `dusk invite`, changes invitations.

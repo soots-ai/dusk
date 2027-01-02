@@ -190,6 +190,11 @@ pre {
   padding: var(--space-cell) 0;
 }
 
+/* A line between two rows. What is not a row may follow the last one. */
+.setting ~ .setting {
+  border-top: var(--width-border) solid var(--color-border);
+}
+
 .setting-text {
   flex: 1 1 var(--width-message-text);
 }
@@ -201,6 +206,23 @@ pre {
 
 .setting-text span {
   font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+/* A value of a setting and the control that changes it. */
+.setting-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+/* Whether the switch beside it is on, in words. */
+.switch-state {
+  font-size: var(--font-size-sm);
+}
+
+.switch-state[data-off] {
   color: var(--color-muted);
 }
 
@@ -493,6 +515,43 @@ h2 {
 @keyframes turn {
   to {
     rotate: 1turn;
+  }
+}
+
+/* The switch of a setting: the library's button, drawn as a track with a knob. */
+.button[role="switch"] {
+  position: relative;
+  flex: none;
+  width: var(--width-switch);
+  min-height: var(--height-switch);
+  padding: 0;
+  border: 0;
+  background: var(--color-switch-off);
+}
+
+.button[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: var(--space-switch);
+  left: var(--space-switch);
+  width: var(--size-switch-knob);
+  height: var(--size-switch-knob);
+  border-radius: var(--radius-full);
+  background: var(--color-switch-knob);
+  box-shadow: var(--shadow-switch);
+}
+
+.button[role="switch"][aria-checked="true"] {
+  background: var(--color-action);
+}
+
+.button[role="switch"][aria-checked="true"]::before {
+  left: calc(var(--width-switch) - var(--size-switch-knob) - var(--space-switch));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button[role="switch"]::before {
+    transition: left 0.15s;
   }
 }
 
