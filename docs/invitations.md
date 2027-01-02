@@ -23,11 +23,29 @@ then. An expired invitation is sent again in the settings first.
 - There is no revoke. **Remove** deletes the invited person, their account at the identity
   provider included, so their link stops working. The address can be invited again.
 
+## Limit to the organization's domains
+
+**Settings, Organization** lists the organization's **Email domains** and holds the switch **Allow
+invitations from these domains only**, which is on until someone turns it off.
+
+While it is on, an address is refused with `Use a work address at <domains>` unless the part after
+its `@` is one of the domains. A subdomain counts only when it is listed too. The limit is asked
+for every new invitation and every new link: when inviting, when sending an expired invitation
+again and by `dusk invite`. Only the first administrator is never limited. Until the
+[organization is set up](organization.md) there are no domains and nothing is limited.
+
+Changing the domains or the switch leaves the invitations that exist as they are: a link that was
+mailed keeps working.
+
+Turning the switch off asks for confirmation, and the Overview of an administrator then shows
+**Invitations are not limited to your domains** until it is on again.
+
 ## Who may
 
 The server checks at every request. Seeing, inviting, sending again and removing take
 `invite_person`. Inviting or sending again with the role `administrator` also takes
-`invite_administrator` and a [recent sign in](sign-in.md#recent-sign-in).
+`invite_administrator` and a [recent sign in](sign-in.md#recent-sign-in). Changing the domains or
+the switch of the limit takes `manage_security`.
 
 An address that has an open invitation or that belongs to a person is refused.
 
@@ -39,8 +57,8 @@ lack of a capability 403, as [refusals](refusals.md) says.
 | Request | Does | Answers |
 |---|---|---|
 | `GET /api/invitations` | lists the open invitations | 200 with `mail`, the `roles` to choose from, the `default_role` and `invitations` |
-| `POST /api/invitations` with `{"email":…,"name":…,"role":…}` | invites; `name` may be left out | 200 with `command`, which is `null` when the link was mailed. 422 `email_invalid`, `name_too_long` or `role_unknown`, 409 `address_taken` |
-| `POST /api/invitations/{id}/resend` | sends an expired invitation again | 200 as above, 409 `not_expired` or `address_taken` |
+| `POST /api/invitations` with `{"email":…,"name":…,"role":…}` | invites; `name` may be left out | 200 with `command`, which is `null` when the link was mailed. 422 `email_invalid`, `name_too_long`, `role_unknown` or `email_outside_domains` (with the `domains`), 409 `address_taken` |
+| `POST /api/invitations/{id}/resend` | sends an expired invitation again | 200 as above, 409 `not_expired` or `address_taken`, 422 `email_outside_domains` |
 | `DELETE /api/invitations/{id}` | removes the invited person | 204 |
 
 The words in the answers are the value of `reason`. A body that cannot be read answers 400, 415 or

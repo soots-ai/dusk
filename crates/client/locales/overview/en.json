@@ -8,5 +8,7 @@
   "overview.attention.none": "Nothing is blocked.",
   "overview.attention.task": "Task blocked",
   "overview.attention.detail": "{title} · {blocker}",
-  "overview.attention.open": "Open"
+  "overview.attention.open": "Open",
+  "overview.unlimited.title": "Invitations are not limited to your domains",
+  "overview.unlimited.description": "Owners and administrators can invite any email address. Turn the limit on in Settings."
 }

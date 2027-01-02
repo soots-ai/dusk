@@ -12,6 +12,7 @@ mod default_language;
 mod gallery;
 mod i18n;
 mod icons;
+mod invitation_domains;
 mod page_area;
 mod passkeys;
 mod recent_sign_in;
