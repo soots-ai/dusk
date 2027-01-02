@@ -1980,6 +1980,11 @@ body > .loading {
   color: var(--color-muted);
 }
 
+/* What is left to do with what a section shows. */
+.record-action {
+  margin-top: var(--space-cell);
+}
+
 /* The links of an open record: how many there are, each linked record with what is known about it,
    and the choice that links another one. */
 .record-count {

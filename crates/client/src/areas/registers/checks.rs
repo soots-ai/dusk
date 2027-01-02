@@ -12,11 +12,15 @@ use serde::{Deserialize, Serialize};
 
 pub(super) use self::list::{List, Panel};
 use super::{
+    findings::FindingLink,
     inventory::{ask, choice, day, load, Choice, Failure},
     safeguards::{open_other, options, plain},
 };
 use crate::{
-    areas::records::{self, Detail, Loaded, Problem, RecordPage, RecordWindow, Terms},
+    areas::{
+        records::{self, Detail, Loaded, Problem, RecordPage, RecordWindow, Terms},
+        tasks::data::Gap,
+    },
     capability::Capability,
     components::{
         badge::{Badge, BadgeKind},
@@ -161,14 +165,14 @@ impl Verdict {
 /// Where a safeguard is applied, as the person may be told.
 #[derive(Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Place {
+pub(super) enum Place {
     Organisation,
     Record(String),
     Hidden,
 }
 
 impl Place {
-    fn words(&self) -> String {
+    pub(super) fn words(&self) -> String {
         match self {
             Self::Organisation => t("checks.place.organisation"),
             Self::Record(name) => name.clone(),
@@ -213,6 +217,8 @@ struct Check {
     answers: Option<Answers>,
     applied_by: String,
     applied_on: String,
+    /// The finding of this check, when it has one that the person may view.
+    finding: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -273,6 +279,8 @@ pub(super) fn Window(
     /// The id of the check that the address names.
     open: Memo<Option<String>>,
     list: List,
+    /// Runs when a check was given its result, which can make a finding.
+    on_checked: Callback<()>,
 ) -> impl IntoView {
     let one = one(open);
     let navigate = use_navigate();
@@ -306,7 +314,14 @@ pub(super) fn Window(
             on_open_page=open_page
             retry=one.retry
         />
-        {check_form(one, open, Callback::new(move |()| list.load()))}
+        {check_form(
+            one,
+            open,
+            Callback::new(move |()| {
+                list.load();
+                on_checked.run(());
+            }),
+        )}
     }
 }
 
@@ -498,8 +513,27 @@ fn sections(check: &Check) -> impl IntoView {
     } else {
         view! { <p class="record-hint record-description">{criteria}</p> }.into_any()
     };
+    // A check with a finding fell short in one of these two ways.
+    let gap = match check.result {
+        Verdict::Missing => Gap::Missing,
+        _ => Gap::Weak,
+    };
+    let finding = check.finding.clone().map(|id| {
+        records::section(
+            t("findings.title"),
+            view! {
+                <FindingLink
+                    id=id
+                    result=gap
+                    safeguard=check.safeguard.title.clone()
+                    check=title(&check.safeguard.title)
+                />
+            },
+        )
+    });
     view! {
         {records::section(t("checks.criteria"), criteria)}
+        {finding}
         {records::section(
             t("checks.safeguard-checked"),
             view! {

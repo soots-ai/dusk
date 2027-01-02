@@ -26,6 +26,7 @@ use tokio::time::timeout;
 use uuid::Uuid;
 
 use super::{
+    findings,
     inventory::PLACES,
     safeguards::{visible, Named, SAFEGUARD},
     Area, Server,
@@ -42,7 +43,7 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-const CHECK: RecordType = RecordType {
+pub(super) const CHECK: RecordType = RecordType {
     name: "check",
     table: "safeguard_check",
 };
@@ -56,7 +57,7 @@ const PAGE: usize = 50;
 #[derive(Clone, Copy, PartialEq, Deserialize, Serialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-enum Presence {
+pub(super) enum Presence {
     Unknown,
     Missing,
     Partial,
@@ -68,7 +69,7 @@ enum Presence {
 #[derive(Clone, Copy, PartialEq, Deserialize, Serialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-enum Effect {
+pub(super) enum Effect {
     Unknown,
     Untested,
     Ineffective,
@@ -80,7 +81,7 @@ enum Effect {
 /// counts as a pass.
 #[derive(Clone, Copy, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Verdict {
+pub(super) enum Verdict {
     Effective,
     Unproven,
     Weak,
@@ -91,7 +92,7 @@ enum Verdict {
 }
 
 impl Verdict {
-    fn of(answers: Option<(Presence, Effect)>) -> Self {
+    pub(super) fn of(answers: Option<(Presence, Effect)>) -> Self {
         let Some((presence, effect)) = answers else {
             return Self::Unchecked;
         };
@@ -99,9 +100,7 @@ impl Verdict {
             (Presence::Inapplicable, _) => Self::Inapplicable,
             (Presence::Unknown, Effect::Unknown) => Self::Unknown,
             (Presence::Missing, _) => Self::Missing,
-            (Presence::Partial, _) | (_, Effect::Ineffective | Effect::Partial) => {
-                Self::Weak
-            }
+            (Presence::Partial, _) | (_, Effect::Ineffective | Effect::Partial) => Self::Weak,
             (Presence::Present, Effect::Effective) => Self::Effective,
             (Presence::Present, _) => Self::Unproven,
             (Presence::Unknown, _) => Self::Unknown,
@@ -112,7 +111,7 @@ impl Verdict {
 /// Where a safeguard is applied, as one person may be told.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Place {
+pub(super) enum Place {
     Organisation,
     /// A record of the inventory, by its name.
     Record(String),
@@ -223,7 +222,7 @@ async fn seen(
 }
 
 /// The records of the inventory that `person` may view, oldest first.
-async fn places(
+pub(super) async fn places(
     guard: &Guard,
     connection: &mut PgConnection,
     person: Uuid,
@@ -328,6 +327,8 @@ struct Check {
     answers: Option<Answers>,
     applied_by: String,
     applied_on: String,
+    /// The finding of this check, when it has one that the person may view.
+    finding: Option<Uuid>,
 }
 
 #[derive(Serialize)]
@@ -582,6 +583,8 @@ async fn assess(
             before.safeguard.id,
         );
         security_events::write(&mut transaction, assessed).await?;
+        let result = Verdict::of(Some((finding.in_place, finding.works)));
+        findings::raise(&mut transaction, id, result, person.id).await?;
         transaction.commit().await?;
         let after = check(&guard, &mut connection, person.id, id).await?;
         let _ = connection.close().await;
@@ -645,6 +648,7 @@ async fn check(
         }),
         _ => None,
     };
+    let finding = findings::of_check(guard, connection, person, id).await?;
     Ok(Some(Check {
         id,
         safeguard: Named::from(safeguard),
@@ -654,11 +658,12 @@ async fn check(
         answers,
         applied_by: stored.applied_by,
         applied_on: stored.applied_on,
+        finding,
     }))
 }
 
 /// Whether there is a record of this type with this id that `person` may view.
-async fn known(
+pub(super) async fn known(
     guard: &Guard,
     connection: &mut PgConnection,
     person: Uuid,

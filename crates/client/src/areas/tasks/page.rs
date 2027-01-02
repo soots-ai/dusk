@@ -243,6 +243,7 @@ pub fn Tasks() -> impl IntoView {
                 .then(|| {
                     view! {
                         <AddForm
+                            address="/api/tasks".to_string()
                             on_close=Callback::new(move |()| adding.set(false))
                             on_added=added
                         />

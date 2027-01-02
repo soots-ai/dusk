@@ -12,6 +12,8 @@ pub mod data;
 mod page;
 mod panel;
 
+pub use self::{add::AddForm, page::status_badge};
+
 pub const AREA: Area = Area {
     texts: [
         include_str!("../../locales/tasks/en.json"),

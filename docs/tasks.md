@@ -14,6 +14,9 @@ A task is open, blocked, done or cancelled. A blocked task says what is in the w
 characters), and the **Overview** shows it under **Needs attention**. A note is at most 10 000
 characters and shows who wrote it and when.
 
+A task can be created from a [finding](findings.md). Its **About** then names that finding and opens
+it. A task that follows up nothing says **Nothing linked** there.
+
 ## Who can do what
 
 | | Takes |

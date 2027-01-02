@@ -17,7 +17,10 @@ use time::{macros::format_description, Date};
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::{Area, Server};
+use super::{
+    findings::{self, About},
+    Area, Server,
+};
 use crate::{
     authorization::roles,
     refusal::{self, Guard},
@@ -31,7 +34,7 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-const TASK: RecordType = RecordType {
+pub(super) const TASK: RecordType = RecordType {
     name: "task",
     table: "task",
 };
@@ -91,7 +94,7 @@ impl Status {
 
 /// A new task.
 #[derive(Deserialize)]
-struct New {
+pub(super) struct New {
     title: String,
     kind: Kind,
     /// Without one the task is unassigned.
@@ -151,6 +154,8 @@ struct Detail {
     /// Oldest first.
     notes: Vec<Note>,
     may_change_status: bool,
+    /// What the task follows up, when something does.
+    about: Option<About>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -241,45 +246,85 @@ async fn add(
 ) -> Result<Response, Response> {
     let person = guard.sign_in.signed_in(&jar).await?;
     guard.require(person.id, "edit_records").await?;
-    let new = read(body)?;
-    let title = checked(&new.title, TITLE_LIMIT, "title_required", "title_too_long")?;
-    let due = new.due.as_deref().map(day).transpose()?;
+    let task = accept(read(body)?)?;
     let id = Uuid::now_v7();
     let added = within(async {
         let (_turn, mut connection) = guard.sign_in.connect().await?;
-        if let Some(owner) = new.owner {
-            let people = assignable(&mut connection).await?;
-            if !people.iter().any(|person| person.id == owner) {
-                let _ = connection.close().await;
-                return Ok(false);
-            }
+        if !owner_can_work(&mut connection, &task).await? {
+            let _ = connection.close().await;
+            return Ok(false);
         }
         let mut transaction = connection.begin().await?;
-        sqlx::query(
-            "INSERT INTO task (id, title, kind, owner_id, due, created_by) \
-             VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(id)
-        .bind(&title)
-        .bind(new.kind.stored())
-        .bind(new.owner)
-        .bind(due)
-        .bind(person.id)
-        .execute(&mut *transaction)
-        .await?;
-        registry::register(&mut transaction, &registration(id, new.owner))
-            .await
-            .map_err(|_| Unavailable("the task could not be registered"))?;
+        insert(&mut transaction, id, &task, person.id).await?;
         transaction.commit().await?;
         let _ = connection.close().await;
         Ok(true)
     })
     .await?;
     if !added {
-        return Err(unprocessable("owner_unknown"));
+        return Err(owner_unknown());
     }
     let detail = detail(&guard, &person, id).await?;
     Ok(sign_in::private((StatusCode::CREATED, Json(detail))))
+}
+
+/// A new task whose title and day can be stored.
+pub(super) struct Accepted {
+    title: String,
+    kind: Kind,
+    owner: Option<Uuid>,
+    due: Option<Date>,
+}
+
+/// The new task as it is stored, or 422 with the reason it cannot be.
+pub(super) fn accept(new: New) -> Result<Accepted, Response> {
+    Ok(Accepted {
+        title: checked(&new.title, TITLE_LIMIT, "title_required", "title_too_long")?,
+        kind: new.kind,
+        owner: new.owner,
+        due: new.due.as_deref().map(day).transpose()?,
+    })
+}
+
+/// Whether the task is for nobody yet, or for somebody who can be given it. When not, the answer
+/// is [`owner_unknown`].
+pub(super) async fn owner_can_work(
+    connection: &mut PgConnection,
+    task: &Accepted,
+) -> Result<bool, Unavailable> {
+    let Some(owner) = task.owner else {
+        return Ok(true);
+    };
+    let people = assignable(connection).await?;
+    Ok(people.iter().any(|person| person.id == owner))
+}
+
+pub(super) fn owner_unknown() -> Response {
+    unprocessable("owner_unknown")
+}
+
+/// Writes the task and its row in the registry.
+pub(super) async fn insert(
+    transaction: &mut Transaction<'_, Postgres>,
+    id: Uuid,
+    task: &Accepted,
+    creator: Uuid,
+) -> Result<(), Unavailable> {
+    sqlx::query(
+        "INSERT INTO task (id, title, kind, owner_id, due, created_by) \
+         VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(id)
+    .bind(&task.title)
+    .bind(task.kind.stored())
+    .bind(task.owner)
+    .bind(task.due)
+    .bind(creator)
+    .execute(&mut **transaction)
+    .await?;
+    registry::register(transaction, &registration(id, task.owner))
+        .await
+        .map_err(|_| Unavailable("the task could not be registered"))
 }
 
 /// `GET /api/tasks/{id}`: one task with its notes.
@@ -451,11 +496,13 @@ async fn detail(guard: &Guard, person: &Person, id: Uuid) -> Result<Detail, Resp
         .bind(id)
         .fetch_all(&mut connection)
         .await?;
+        let about = findings::about(guard, &mut connection, person.id, id).await?;
         let _ = connection.close().await;
         Ok(Detail {
             task,
             notes,
             may_change_status,
+            about,
         })
     })
     .await
@@ -472,7 +519,7 @@ async fn within<T>(work: impl Future<Output = Result<T, Unavailable>>) -> Result
 }
 
 /// The body of a request. Read only once the person is allowed to send it.
-fn read<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, Response> {
+pub(super) fn read<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, Response> {
     body.map(|Json(body)| body).map_err(|rejection| {
         sign_in::private((rejection.status(), "Not a request about a task.\n"))
     })

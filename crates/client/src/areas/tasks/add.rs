@@ -2,9 +2,9 @@
 
 use gloo_net::http::Request;
 use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use super::data::{ask, Failure, Kind, Task};
+use super::data::{ask, Failure, Kind};
 use crate::{
     components::{date_field::DateField, dialog::Dialog, select::Select, text_field::TextField},
     i18n::t,
@@ -32,8 +32,20 @@ struct Draft {
     due: Option<String>,
 }
 
+/// The form of a new task. It is saved at `address`, which answers with `Saved`.
 #[component]
-pub fn AddForm(on_close: Callback<()>, on_added: Callback<Task>) -> impl IntoView {
+pub fn AddForm<Saved>(
+    address: String,
+    on_close: Callback<()>,
+    on_added: Callback<Saved>,
+    /// Runs when the server does not save it.
+    #[prop(optional)]
+    on_refused: Option<Callback<Failure>>,
+) -> impl IntoView
+where
+    Saved: DeserializeOwned + 'static,
+{
+    let address = StoredValue::new(address);
     let owners = PageData::<Owners>::get("/api/tasks/owners");
     let retry = owners.retry();
     let asked = owners.state(|_| false);
@@ -97,15 +109,18 @@ pub fn AddForm(on_close: Callback<()>, on_added: Callback<Task>) -> impl IntoVie
         saving.set(true);
         failure.set(None);
         spawn_local(async move {
-            let request = Request::post("/api/tasks").json(&draft);
+            let request = Request::post(&address.get_value()).json(&draft);
             // The form or its page may be gone by the time the answer is here.
-            match ask::<Task>(request).await {
-                Ok(task) => {
-                    let _ = on_added.try_run(task);
+            match ask::<Saved>(request).await {
+                Ok(saved) => {
+                    let _ = on_added.try_run(saved);
                 }
                 Err(why) => {
                     let _ = saving.try_set(false);
                     let _ = failure.try_set(Some(why));
+                    if let Some(on_refused) = on_refused {
+                        let _ = on_refused.try_run(why);
+                    }
                 }
             }
         });

@@ -108,6 +108,40 @@ pub struct Detail {
     pub task: Task,
     pub notes: Vec<Note>,
     pub may_change_status: bool,
+    /// What the task follows up, when something does.
+    pub about: Option<About>,
+}
+
+/// What a task follows up, as the person may be told.
+#[derive(Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum About {
+    Finding {
+        id: String,
+        safeguard: String,
+        result: Gap,
+    },
+    /// A finding that the person may not view.
+    Hidden,
+}
+
+/// What the check of a finding says.
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gap {
+    Missing,
+    Weak,
+}
+
+impl Gap {
+    /// The name of the finding of the safeguard with this title.
+    pub fn name(self, safeguard: &str) -> String {
+        let key = match self {
+            Self::Missing => "findings.name.missing",
+            Self::Weak => "findings.name.weak",
+        };
+        t_with(key, &[("title", safeguard)])
+    }
 }
 
 /// The tasks of the list, once the server has answered.
@@ -125,6 +159,10 @@ pub enum Failure {
     NoteRequired,
     NoteTooLong,
     AlreadyOwned,
+    /// A finding that has its task already.
+    TaskExists,
+    /// A finding whose task is still to be done.
+    TaskNotDone,
     NotAllowed,
     Unusable,
 }
@@ -142,6 +180,8 @@ impl Failure {
             Self::NoteRequired => "tasks.error.note-required",
             Self::NoteTooLong => "tasks.error.note-too-long",
             Self::AlreadyOwned => "tasks.error.already-owned",
+            Self::TaskExists => "tasks.error.task-exists",
+            Self::TaskNotDone => "tasks.error.task-not-done",
             Self::NotAllowed => "tasks.error.not-allowed",
             Self::Unusable => "tasks.error.not-saved",
         }
@@ -181,6 +221,8 @@ pub async fn ask<T: DeserializeOwned>(
             "note_required" => Failure::NoteRequired,
             "note_too_long" => Failure::NoteTooLong,
             "already_owned" => Failure::AlreadyOwned,
+            "task_exists" => Failure::TaskExists,
+            "task_not_done" => Failure::TaskNotDone,
             "not_allowed" => Failure::NotAllowed,
             _ => Failure::Unusable,
         })

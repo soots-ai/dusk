@@ -3,13 +3,15 @@
 
 use gloo_net::http::Request;
 use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
+use leptos_router::hooks::use_navigate;
 use serde::Serialize;
 
 use super::{
-    data::{ask, load, moment, Detail, Failure, Note, Status, Tasks},
+    data::{ask, load, moment, About, Detail, Failure, Note, Status, Tasks},
     page,
 };
 use crate::{
+    areas::records,
     capability::{self, Capability},
     components::{
         banner::{Banner, MessageKind, Notice},
@@ -309,6 +311,14 @@ fn body(drawer: Drawer, retry: Retry) -> impl IntoView {
         &[Failure::BlockerRequired, Failure::BlockerTooLong],
     );
     let blocker_error = drawer.said(&[Action::Block], &[Failure::NotAllowed, Failure::Unusable]);
+    let navigate = use_navigate();
+    let open_finding = Callback::new(move |id: String| {
+        let to = format!(
+            "/registers?tab=findings&record={}",
+            String::from(js_sys::encode_uri_component(&id))
+        );
+        records::enter(&navigate, &to);
+    });
 
     view! {
         <Banner
@@ -325,7 +335,10 @@ fn body(drawer: Drawer, retry: Retry) -> impl IntoView {
                 on_retry=retry.run
                 retrying=retry.busy
                 children=ChildrenFn::to_children(move || {
-                    move || drawer.detail.get().and_then(Result::ok).map(facts)
+                    move || {
+                        let detail = drawer.detail.get().and_then(Result::ok);
+                        detail.map(|detail| facts(detail, open_finding))
+                    }
                 })
             />
         </div>
@@ -373,8 +386,40 @@ fn body(drawer: Drawer, retry: Retry) -> impl IntoView {
     }
 }
 
-/// What the task is, and its notes.
-fn facts(detail: Detail) -> impl IntoView {
+/// What the task follows up, which opens it.
+fn about(about: Option<About>, open_finding: Callback<String>) -> Option<impl IntoView> {
+    let body = match about {
+        None => view! { <p class="muted">{t("tasks.about.none")}</p> }.into_any(),
+        Some(About::Hidden) => return None,
+        Some(About::Finding {
+            id,
+            safeguard,
+            result,
+        }) => view! {
+            <ul class="record-links">
+                <li>
+                    <span class="record-link">
+                        <Button
+                            label=result.name(&safeguard)
+                            kind=ButtonKind::Quiet
+                            attr:data-kind-name=t("findings.kind")
+                            on_press=move |()| open_finding.run(id.clone())
+                        />
+                    </span>
+                </li>
+            </ul>
+        }
+        .into_any(),
+    };
+    Some(view! {
+        <h3 class="task-section">{t("tasks.about")}</h3>
+        {body}
+    })
+}
+
+/// What the task is, what it follows up, and its notes.
+fn facts(detail: Detail, open_finding: Callback<String>) -> impl IntoView {
+    let about = about(detail.about, open_finding);
     let task = detail.task;
     let due = t_with(
         "tasks.meta.due",
@@ -398,6 +443,7 @@ fn facts(detail: Detail) -> impl IntoView {
             <span>{due}</span>
         </p>
         {blocker}
+        {about}
         <h3 class="task-section">{t("tasks.notes")}</h3>
         {notes}
     }

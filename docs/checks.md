@@ -38,6 +38,11 @@ The first line of this table that fits gives the result:
 | in place | unknown or untested | In place, not proven |
 | unknown | untested or effective | Unknown |
 
+## Findings
+
+A result that is **Not in place** or **Weak** makes a [finding](findings.md), which the check then
+links to.
+
 ## On a risk
 
 A [risk](risks.md) shows beside each linked safeguard **Not checked yet**, until a check of that

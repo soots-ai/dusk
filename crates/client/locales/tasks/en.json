@@ -66,5 +66,9 @@
   "tasks.error.already-owned": "This was not done: someone has already taken this task.",
   "tasks.error.not-allowed": "This was not done: you are not allowed to do it.",
   "tasks.error.not-saved": "This could not be saved. Try again.",
-  "tasks.help.intro": "A task is one piece of work with an owner, a due date and a status. Tasks come from procedures and findings, or you add them yourself. You can see your own, the team’s and those without an owner."
+  "tasks.help.intro": "A task is one piece of work with an owner, a due date and a status. Tasks come from procedures and findings, or you add them yourself. You can see your own, the team’s and those without an owner.",
+  "tasks.about": "About",
+  "tasks.about.none": "Nothing linked",
+  "tasks.error.task-exists": "This was not done: this finding has a task already.",
+  "tasks.error.task-not-done": "This was not done: the task of this finding is not done yet."
 }

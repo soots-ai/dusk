@@ -94,6 +94,7 @@ areas! {
     risks,
     safeguards,
     checks,
+    findings,
     tasks,
     test_routes,
     security_events,

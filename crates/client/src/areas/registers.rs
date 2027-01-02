@@ -1,5 +1,6 @@
-//! Registers: the inventory, the risks, the safeguards and the checks, each behind its tab. See
-//! docs/inventory.md, docs/risks.md, docs/safeguards.md and docs/checks.md.
+//! Registers: the inventory, the risks, the safeguards, the checks and the findings, each behind
+//! its tab. See docs/inventory.md, docs/risks.md, docs/safeguards.md, docs/checks.md and
+//! docs/findings.md.
 
 use leptos::prelude::*;
 use leptos_router::{
@@ -22,6 +23,7 @@ use crate::{
 };
 
 mod checks;
+mod findings;
 mod inventory;
 mod risks;
 mod safeguards;
@@ -53,17 +55,22 @@ pub const AREA: Area = Area {
                 path!("/registers/checks/:id"),
                 || view! { <checks::Record/> },
             ),
+            route(
+                path!("/registers/findings/:id"),
+                || view! { <findings::Record/> },
+            ),
         ]
     },
     record_section: safeguards::section,
     ..Area::EMPTY
 };
 
-/// The places of the tabs of the risks, the safeguards and the checks; the inventory stands
-/// before them.
+/// The places of the tabs of the risks, the safeguards, the checks and the findings; the
+/// inventory stands before them.
 const RISKS: usize = 1;
 const SAFEGUARDS: usize = 2;
 const CHECKS: usize = 3;
+const FINDINGS: usize = 4;
 
 /// `/registers`: the registers. The address names the tab and the record in the window.
 #[component]
@@ -79,6 +86,7 @@ fn Register() -> impl IntoView {
             Some(value) if value == "risks" => RISKS,
             Some(value) if value == "safeguards" => SAFEGUARDS,
             Some(value) if value == "checks" => CHECKS,
+            Some(value) if value == "findings" => FINDINGS,
             _ => 0,
         }
     });
@@ -94,11 +102,13 @@ fn Register() -> impl IntoView {
     let in_risks = Memo::new(move |_| record.get().filter(|_| tab.get() == RISKS));
     let in_safeguards = Memo::new(move |_| record.get().filter(|_| tab.get() == SAFEGUARDS));
     let in_checks = Memo::new(move |_| record.get().filter(|_| tab.get() == CHECKS));
+    let in_findings = Memo::new(move |_| record.get().filter(|_| tab.get() == FINDINGS));
 
     let inventory = Inventory::new();
     let risks = risks::List::new();
     let safeguards = safeguards::List::new();
     let checks = checks::List::new();
+    let findings = findings::List::new();
     let adding_risk = RwSignal::new(false);
     let adding_safeguard = RwSignal::new(false);
     let applying = RwSignal::new(false);
@@ -113,6 +123,7 @@ fn Register() -> impl IntoView {
                 RISKS => risks::LIST_PAGE,
                 SAFEGUARDS => safeguards::LIST_PAGE,
                 CHECKS => checks::LIST_PAGE,
+                FINDINGS => findings::LIST_PAGE,
                 _ => "/registers",
             };
             let options = NavigateOptions {
@@ -135,6 +146,7 @@ fn Register() -> impl IntoView {
     let safeguards_answered = Signal::derive(move || safeguards.state().answered());
     let check_count = Signal::derive(move || checks.total());
     let checks_answered = Signal::derive(move || checks.state().answered());
+    let finding_count = Signal::derive(move || findings.total());
     // What there is in the other registers.
     let others = Signal::derive(move || match (risk_count.get(), safeguard_count.get()) {
         (None, None) => None,
@@ -186,6 +198,8 @@ fn Register() -> impl IntoView {
                                 }
                                     .into_any()
                             }
+                            // A finding comes from a check, not from a button here.
+                            FINDINGS => ().into_any(),
                             _ => inventory.add_button().into_any(),
                         }
                     }}
@@ -200,6 +214,7 @@ fn Register() -> impl IntoView {
                 Tab::new(t("risks.title")).count(risk_count),
                 Tab::new(t("safeguards.title")).count(safeguard_count),
                 Tab::new(t("checks.title")).count(check_count),
+                Tab::new(t("findings.title")).count(finding_count),
             ]
             selected=tab
             on_select=select
@@ -213,6 +228,7 @@ fn Register() -> impl IntoView {
                         .into_any()
                 }
                 CHECKS => view! { <checks::Panel list=checks applying=applying/> }.into_any(),
+                FINDINGS => view! { <findings::Panel list=findings/> }.into_any(),
                 _ => {
                     view! {
                         <inventory::Panel
@@ -228,7 +244,12 @@ fn Register() -> impl IntoView {
         <inventory::Over inventory=inventory open=in_inventory/>
         <risks::Window open=in_risks list=risks/>
         <safeguards::Window open=in_safeguards list=safeguards/>
-        <checks::Window open=in_checks list=checks/>
+        <checks::Window
+            open=in_checks
+            list=checks
+            on_checked=Callback::new(move |()| findings.load())
+        />
+        <findings::Window open=in_findings list=findings/>
         {move || {
             supplier
                 .get()
