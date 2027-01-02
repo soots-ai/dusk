@@ -131,28 +131,36 @@ fn opened() -> bool {
         .is_some_and(|number| number >= OPENED)
 }
 
-fn push(navigate: &impl Fn(&str, NavigateOptions), to: &str, state: JsValue) {
-    let options = NavigateOptions {
-        scroll: false,
-        state: State::new(Some(state)),
-        ..Default::default()
-    };
-    navigate(to, options);
+/// The path and query in the address bar.
+fn address() -> Option<String> {
+    let location = window().location();
+    Some(location.pathname().ok()? + &location.search().ok()?)
 }
 
-fn go(navigate: &impl Fn(&str, NavigateOptions), to: &str, replace: bool) {
+/// Goes to `to`, with `replace` in the place of this history entry, and in a new one otherwise.
+fn go(navigate: &impl Fn(&str, NavigateOptions), to: &str, state: JsValue, replace: bool) {
+    let before = address();
     let options = NavigateOptions {
         scroll: false,
         replace,
+        state: State::new(Some(state.clone())),
         ..Default::default()
     };
     navigate(to, options);
+    // The router adds no entry for the address that it takes for the one on screen, and after a
+    // jump back over several entries it can be wrong about which that is.
+    if !replace && address() == before && before.as_deref() != Some(to) {
+        if let Ok(history) = window().history() {
+            // It fails only for a document that is not shown.
+            let _ = history.push_state_with_url(&state, "", Some(to));
+        }
+    }
 }
 
 /// Goes to `to`, in a history entry that [`leave`] can go back from.
 pub fn enter(navigate: &impl Fn(&str, NavigateOptions), to: &str) {
     let number = OPENED + js_sys::Math::random();
-    push(navigate, to, JsValue::from_f64(number));
+    go(navigate, to, JsValue::from_f64(number), false);
 }
 
 /// Goes to `to`, the window of another record, from the window of the record named `name`.
@@ -167,7 +175,7 @@ pub fn follow(navigate: &impl Fn(&str, NavigateOptions), to: &str, kind: &str, n
         listed: before.map_or_else(opened, |before| before.listed),
     };
     match serde_json::to_string(&trail) {
-        Ok(state) => push(navigate, to, JsValue::from_str(&state)),
+        Ok(state) => go(navigate, to, JsValue::from_str(&state), false),
         Err(_) => enter(navigate, to),
     }
 }
@@ -184,7 +192,7 @@ pub fn close(navigate: &impl Fn(&str, NavigateOptions), list: &str) {
             .history()
             .is_ok_and(|history| history.go_with_delta(-(trail.steps + 1)).is_ok());
     if !back {
-        go(navigate, list, true);
+        go(navigate, list, JsValue::UNDEFINED, true);
     }
 }
 
@@ -194,7 +202,7 @@ pub fn close(navigate: &impl Fn(&str, NavigateOptions), list: &str) {
 pub fn leave(navigate: &impl Fn(&str, NavigateOptions), otherwise: &str, replace: bool) {
     match window().history() {
         Ok(history) if opened() && history.back().is_ok() => {}
-        _ => go(navigate, otherwise, replace),
+        _ => go(navigate, otherwise, JsValue::UNDEFINED, replace),
     }
 }
 
