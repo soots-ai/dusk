@@ -680,7 +680,19 @@ fn unavailable(why: &str) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::command;
+    use axum::{
+        body::{to_bytes, Body},
+        http::{uri::Authority, Request},
+    };
+    use tower::ServiceExt;
+
+    use super::*;
+    use crate::{
+        ready::Database,
+        registry::tests::Postgres17,
+        session::{self, SignedIn},
+        sign_in::SignIn,
+    };
 
     #[test]
     fn a_shell_takes_no_part_of_an_invited_address_for_its_own() {
@@ -700,6 +712,97 @@ mod tests {
             ("-h@example.test", "dusk invite -- -h@example.test"),
         ] {
             assert_eq!(command(email), expected);
+        }
+    }
+
+    /// Without the capability the server refuses, whatever the page shows.
+    #[tokio::test]
+    async fn a_viewer_can_neither_invite_nor_list_invitations() {
+        let postgres = Postgres17::start().await;
+        let mut connection = postgres.connect().await;
+        let port: String = sqlx::query_scalar("SHOW port")
+            .fetch_one(&mut connection)
+            .await
+            .unwrap();
+        let url = format!("postgres://postgres@127.0.0.1:{port}/postgres");
+
+        // The identity provider: it has each signed in account, and none for an address.
+        let account = |Path(id): Path<String>| async move {
+            Json(json!({ "id": id, "email": "kim@example.test", "enabled": true }))
+        };
+        let app = Router::new().route("/auth/v1/users/{id}", get(account));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let provider: Authority = listener.local_addr().unwrap().to_string().parse().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let identity = tempfile::tempdir().unwrap();
+        std::fs::create_dir(identity.path().join("keys")).unwrap();
+        std::fs::write(identity.path().join("keys/dusk"), "dusk$key").unwrap();
+
+        let database = Database::from_url(&url).unwrap();
+        let sign_in = Arc::new(SignIn::new(
+            database.clone(),
+            provider.clone(),
+            Some("https://dusk.example.test".to_string()),
+            Some(identity.path().to_path_buf()),
+        ));
+        let app = routes(&Server {
+            database,
+            identity_provider: provider,
+            sign_in,
+        });
+
+        // The owner shows that the request itself is one that the server takes.
+        for (role, listed, invited, count) in [("viewer", 403, 403, 0), ("owner", 200, 200, 1)] {
+            sqlx::query(
+                "WITH new AS (INSERT INTO person (email, status) VALUES ($1, 'active') \
+                     RETURNING id), \
+                 given AS (INSERT INTO role_assignment (person_id, role) SELECT id, $1 FROM new) \
+                 INSERT INTO person_identity (issuer, subject, person_id) \
+                 SELECT 'https://issuer.test', $1, id FROM new",
+            )
+            .bind(role)
+            .execute(&mut connection)
+            .await
+            .unwrap();
+            let signed_in = SignedIn {
+                access_token: String::new(),
+                id_token: String::new(),
+                refresh_token: None,
+                renew_after: std::time::Duration::from_secs(1800),
+                methods: vec!["mfa".to_string()],
+                provider_session: None,
+                with_passkey: true,
+            };
+            let session = session::create(&mut connection, "https://issuer.test", role, &signed_in)
+                .await
+                .unwrap()
+                .expect("a session");
+            let typed = json!({ "email": "lee@example.test", "role": "member" });
+            for (method, body, expected) in [
+                ("GET", String::new(), listed),
+                ("POST", typed.to_string(), invited),
+            ] {
+                let request = Request::builder()
+                    .method(method)
+                    .uri("/api/invitations")
+                    .header("cookie", format!("{}={session}", sign_in::SESSION_COOKIE))
+                    .header("sec-fetch-site", "same-origin")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body))
+                    .unwrap();
+                let answer = app.clone().oneshot(request).await.unwrap();
+                assert_eq!(answer.status(), expected, "{role} {method}");
+                let body = to_bytes(answer.into_body(), 65536).await.unwrap();
+                let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                if expected == 403 {
+                    assert_eq!(body["reason"], "not_allowed", "{role} {method}");
+                }
+            }
+            let made: i64 = sqlx::query_scalar("SELECT count(*) FROM invitation")
+                .fetch_one(&mut connection)
+                .await
+                .unwrap();
+            assert_eq!(made, count, "{role}");
         }
     }
 }
