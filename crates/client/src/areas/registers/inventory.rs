@@ -241,7 +241,7 @@ where
 }
 
 /// The day `iso`, written `YYYY-MM-DD`, as a person reads it.
-pub(super) fn day(iso: &str) -> String {
+pub(in crate::areas) fn day(iso: &str) -> String {
     let months = t("inventory.months");
     let mut parts = iso.split('-');
     let (year, month, day) = (parts.next(), parts.next(), parts.next());
@@ -617,7 +617,7 @@ fn loaded(record: Option<Result<Item, Failure>>) -> Loaded {
 }
 
 /// Who made a record and who last changed it, in one sentence.
-pub(super) fn history(creator: &str, created: &str, changer: &str, changed: &str) -> String {
+pub(in crate::areas) fn history(creator: &str, created: &str, changer: &str, changed: &str) -> String {
     filled("inventory.meta", |place| match place {
         "creator" => creator.to_string(),
         "created" => day(created),

@@ -14,6 +14,8 @@ pub enum Capability {
     ReadProcedureHistory,
     ManageProcedure,
     ManagePeople,
+    AskManagement,
+    AcceptRisk,
 }
 
 impl Capability {
@@ -28,6 +30,8 @@ impl Capability {
             "read_procedure_history" => Some(Self::ReadProcedureHistory),
             "manage_procedure" => Some(Self::ManageProcedure),
             "manage_people" => Some(Self::ManagePeople),
+            "ask_management" => Some(Self::AskManagement),
+            "accept_risk" => Some(Self::AcceptRisk),
             _ => None,
         }
     }

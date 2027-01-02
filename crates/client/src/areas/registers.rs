@@ -8,6 +8,7 @@ use leptos_router::{
 };
 
 use self::inventory::Inventory;
+pub(super) use self::inventory::{day, history};
 use super::{route, Area, Help, HelpPart, Link};
 use crate::{
     capability::Capability,

@@ -34,6 +34,7 @@ pub const CONFIRMATION_STRENGTH_CHANGED: &str = "confirmation_strength.changed";
 pub const SESSION_LENGTH_CHANGED: &str = "session_length.changed";
 pub const RISK_ADDED: &str = "risk.added";
 pub const RISK_CHANGED: &str = "risk.changed";
+pub const RISK_ACCEPTED: &str = "risk.accepted";
 pub const SAFEGUARD_ADDED: &str = "safeguard.added";
 pub const SAFEGUARD_CHANGED: &str = "safeguard.changed";
 pub const SAFEGUARD_LINKED: &str = "safeguard.linked";

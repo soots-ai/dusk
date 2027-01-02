@@ -2075,6 +2075,28 @@ body > .loading {
   white-space: nowrap;
 }
 
+/* The treatment of a risk, and what can be done about it. */
+.record-treatment {
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.record-action {
+  margin-top: var(--space-sm);
+}
+
+.record-decision {
+  margin-top: var(--space-xl);
+}
+
+.record-treatment + .record-links {
+  margin-top: var(--space-field);
+}
+
+.record-decision > .field + .field {
+  margin-top: var(--space-sm);
+}
+
 .muted {
   color: var(--color-muted);
 }

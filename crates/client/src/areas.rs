@@ -132,6 +132,7 @@ areas! {
     overview,
     procedures,
     registers,
+    decisions,
     tasks,
     reports,
     settings,

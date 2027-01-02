@@ -64,6 +64,7 @@
   "events.action.session_length.changed": "Maximum session length changed (hours)",
   "events.action.risk.added": "Risk added",
   "events.action.risk.changed": "Risk changed",
+  "events.action.risk.accepted": "Risk accepted",
   "events.action.check.applied": "Safeguard applied",
   "events.action.check.assessed": "Safeguard checked",
   "events.action.safeguard.added": "Safeguard added",

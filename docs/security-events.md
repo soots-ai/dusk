@@ -28,6 +28,7 @@ before. So a change or a removal shows when the hashes are computed again.
 | `session_length.changed` | the [maximum session length](sign-in.md#maximum-session-length) is changed | the person who changed it | `{"old":12,"new":8}`, in hours |
 | `risk.added` | a [risk](risks.md) is added | the person who added it | `{"risk":"<id>"}` |
 | `risk.changed` | a risk is changed | the person who changed it | `{"risk":"<id>"}` |
+| `risk.accepted` | a [management decision](risks.md#management-decisions) that accepts a risk is recorded. A decision for another treatment writes no event | the person who decided | `{"risk":"<id>"}` |
 | `safeguard.added` | a [safeguard](safeguards.md) is added | the person who added it | `{"safeguard":"<id>"}` |
 | `safeguard.changed` | a safeguard is changed | the person who changed it | `{"safeguard":"<id>"}` |
 | `safeguard.linked` | a safeguard is linked to a risk | the person who linked them | `{"risk":"<id>","safeguard":"<id>"}` |
