@@ -2326,3 +2326,15 @@ body > .loading {
     transition: transform 0.2s;
   }
 }
+
+/* When an open record was last confirmed, and the button that confirms it. */
+.record-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-cell);
+  margin-top: var(--space-cell);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}

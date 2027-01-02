@@ -42,6 +42,23 @@ enum Order {
     Desc,
 }
 
+/// Which records the list is narrowed to by when they were last confirmed.
+#[derive(Clone, Copy, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Confirmation {
+    Overdue,
+}
+
+impl Choice for Confirmation {
+    const ALL: &'static [Self] = &[Self::Overdue];
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Overdue => "inventory.confirmed.not-in-12-months",
+        }
+    }
+}
+
 /// What the list is narrowed to and how it is sorted, as the server reads and keeps it.
 #[derive(Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
@@ -49,6 +66,7 @@ struct Wanted {
     search: String,
     r#type: Option<Kind>,
     criticality: Option<Criticality>,
+    confirmed: Option<Confirmation>,
     order: Option<Order>,
 }
 
@@ -94,9 +112,15 @@ impl Wanted {
         let criticality = self
             .criticality
             .map(|value| part("inventory.column.criticality", value.key()));
+        let confirmed = self
+            .confirmed
+            .map(|value| part("inventory.column.last-confirmed", value.key()));
         let search = (!self.search.is_empty())
             .then(|| t_with("inventory.filtered.search", &[("search", &self.search)]));
-        [kind, criticality, search].into_iter().flatten().collect()
+        [kind, criticality, confirmed, search]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 }
 
@@ -502,6 +526,7 @@ impl List {
     fn panel(self) -> impl IntoView {
         let kind = Signal::derive(move || self.filters.with(|filters| filters.r#type));
         let criticality = Signal::derive(move || self.filters.with(|filters| filters.criticality));
+        let confirmed = Signal::derive(move || self.filters.with(|filters| filters.confirmed));
         view! {
             <div class="list-filters">
                 <div class="list-fields">
@@ -518,6 +543,13 @@ impl List {
                         Criticality::ALL,
                         criticality,
                         move |value| self.filters.update(|filters| filters.criticality = value),
+                    )}
+                    {filter(
+                        "inventory.column.last-confirmed",
+                        "inventory.filter.any",
+                        Confirmation::ALL,
+                        confirmed,
+                        move |value| self.filters.update(|filters| filters.confirmed = value),
                     )}
                 </div>
                 <div class="list-panel-actions">

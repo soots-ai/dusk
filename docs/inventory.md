@@ -13,6 +13,15 @@ kind (system, third party, data or operation), which stays, and:
 
 Each record also shows who created it and who last changed it, and when (the day in UTC).
 
+## Confirm that a record is still correct
+
+The list and an open record say when a record was **Last confirmed**, or **Never**. An open record
+also says by whom, by the name they were invited with, or else by email address. **Confirm** keeps
+today (the day in UTC) and the person, and changes nothing else: not who last changed the record
+or when. Changing a record does not confirm it, and keeps its confirmation.
+
+Confirming takes the capability `confirm_record`, which owners and administrators have.
+
 Every signed in person with a role sees the inventory. Adding and changing takes the capability
 `edit_records`: without it the buttons are not there, and the server [refuses](refusals.md) the
 request.
@@ -20,9 +29,15 @@ request.
 ## Search, filter and sort
 
 The field above the list searches by a part of the name, whatever the letter case. **Filters** has
-**Type** and **Criticality**, and the heading **Name** sorts by name, either way. Without it the
+**Type**, **Criticality** and **Last confirmed**, and the heading **Name** sorts by name, either way. Without it the
 oldest record comes first. The server searches, filters, sorts and counts, over the records that
-the person may view and no others. The page gets 50 records at a time: **Show more** gets the next
+the person may view and no others.
+
+**Last confirmed** can be set to **Not in the last 12 months**. That shows the records never
+confirmed, and those last confirmed before the same day 12 months ago: a record confirmed on that
+day itself is not shown.
+
+The page gets 50 records at a time: **Show more** gets the next
 ones. After a record is added or changed, the list is asked for again, from its first records.
 
 **Save for next time** keeps the search, the filters and the sort for the person who saves, and for
@@ -58,13 +73,15 @@ All kinds are in the table `inventory_record`. Every record has one row in the
 | `GET /api/inventory/{id}` | `view` | 200 with the record |
 | `POST /api/inventory` | `edit_records` | 201 with the new record |
 | `PUT /api/inventory/{id}` | `edit_records` | 200 with the changed record |
+| `POST /api/inventory/{id}/confirm` | `confirm_record` | 200 with the confirmed record |
 | `GET /api/inventory/saved-view` | `view` | 200 with the person's saved view, or `null` |
 | `PUT /api/inventory/saved-view` | `view` | 200 with the view, which is now saved |
 | `DELETE /api/inventory/saved-view` | `view` | 200 with `null`: nothing is saved |
 
 `GET /api/inventory` reads these query parameters, each of which can be left out: `search`, `type`
-(`system`, `third_party`, `data` or `operation`), `criticality`, `order` (`asc` or `desc`, by
-name) and `from`, the number of records to pass over. Anything else in one of them gives 400. The
+(`system`, `third_party`, `data` or `operation`), `criticality`, `confirmed`
+(`overdue`: not in the last 12 months), `order` (`asc` or `desc`, by name) and `from`, the
+number of records to pass over. Anything else in one of them gives 400. The
 answer holds at most 50 records:
 
 ```json
@@ -77,10 +94,13 @@ is left out when there are none.
 A saved view is JSON such as:
 
 ```json
-{"search":"","type":"system","criticality":null,"order":"desc"}
+{"search":"","type":"system","criticality":null,"confirmed":null,"order":"desc"}
 ```
 
-`POST` takes JSON such as:
+A record in an answer has `last_confirmed`, a day as `YYYY-MM-DD`, and `confirmed_by`. Both are
+`null` for a record that was never confirmed. `POST /api/inventory/{id}/confirm` takes no body.
+
+`POST /api/inventory` takes JSON such as:
 
 ```json
 {"kind":"system","name":"Mail server","description":"","criticality":"unknown","lifecycle":"in_use"}

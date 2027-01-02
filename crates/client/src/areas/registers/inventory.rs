@@ -1,6 +1,7 @@
 //! The inventory register: its list, one record in its window and on its page, and the form that
 //! adds or changes a record. The server decides what a person may do; see docs/inventory.md.
 
+mod confirmation;
 mod list;
 
 use std::pin::pin;
@@ -13,7 +14,7 @@ use leptos_router::hooks::{use_location, use_navigate};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 pub(super) use self::list::filter;
-use self::list::List;
+use self::{confirmation::Confirm, list::List};
 use super::risks::Source;
 use crate::{
     areas::records::{self, Detail, Loaded, Problem, RecordPage, RecordWindow, Terms},
@@ -128,6 +129,9 @@ struct Item {
     created_on: String,
     changed_by: String,
     changed_on: String,
+    /// `None`: never confirmed.
+    last_confirmed: Option<String>,
+    confirmed_by: Option<String>,
 }
 
 /// What the form sends.
@@ -269,12 +273,21 @@ fn columns() -> Vec<TextProp> {
         "inventory.column.criticality",
         "inventory.column.lifecycle",
         "inventory.column.created-by",
+        "inventory.column.last-confirmed",
     ]
     .into_iter()
     .map(|key| t(key).into())
     // Above what can be done with a row stands no word.
     .chain([String::new().into()])
     .collect()
+}
+
+/// The cell that says the day on which a record was last confirmed.
+fn last_confirmed(day_of: Option<&str>) -> impl IntoView {
+    match day_of {
+        Some(iso) => day(iso).into_any(),
+        None => view! { <span class="muted">{t("inventory.never")}</span> }.into_any(),
+    }
 }
 
 /// A record that a risk can be added from.
@@ -386,12 +399,14 @@ pub(super) fn Panel(
                     })
                 });
                 let created_by = item.created_by;
+                let confirmed = item.last_confirmed;
                 vec![
                     name,
                     ViewFn::from(move || t(item.kind.key())),
                     ViewFn::from(move || criticality(item.criticality)),
                     ViewFn::from(move || t(item.lifecycle.key())),
                     ViewFn::from(move || created_by.clone()),
+                    ViewFn::from(move || last_confirmed(confirmed.as_deref())),
                     add_risk,
                 ]
             })
@@ -483,12 +498,19 @@ pub(super) fn Over(
         // The server says where the new record stands.
         list.load();
     });
+    let confirmed = Callback::new(move |item: Item| {
+        list.load();
+        if open.get_untracked().as_ref() == Some(&item.id) {
+            record.set(Some(Ok(item)));
+        }
+    });
+    let confirm = Confirm::new(open, record_retry, confirmed);
 
     view! {
         <RecordWindow
             terms=TERMS
             open=Signal::derive(move || open.with(Option::is_some))
-            record=Signal::derive(move || loaded(record.get()))
+            record=Signal::derive(move || loaded(record.get(), confirm))
             on_close=close
             on_open_page=open_page
             on_edit=Callback::new(move |()| editing.set(true))
@@ -532,11 +554,17 @@ pub fn Record() -> impl IntoView {
             record.set(Some(Ok(item)));
         }
     });
+    let confirmed = Callback::new(move |item: Item| {
+        if id.get_untracked().as_ref() == Some(&item.id) {
+            record.set(Some(Ok(item)));
+        }
+    });
+    let confirm = Confirm::new(id, retry, confirmed);
 
     view! {
         <RecordPage
             terms=TERMS
-            record=Signal::derive(move || loaded(record.get()))
+            record=Signal::derive(move || loaded(record.get(), confirm))
             on_back=back
             on_edit=Callback::new(move |()| editing.set(true))
             retry=retry
@@ -597,7 +625,7 @@ fn edit_form(
 }
 
 /// What the window and the page show of what the server gave.
-fn loaded(record: Option<Result<Item, Failure>>) -> Loaded {
+fn loaded(record: Option<Result<Item, Failure>>, confirm: Confirm) -> Loaded {
     record.map(|record| match record {
         Ok(item) => Ok(Detail {
             id: item.id.clone(),
@@ -608,8 +636,11 @@ fn loaded(record: Option<Result<Item, Failure>>) -> Loaded {
                 &item.changed_by,
                 &item.changed_on,
             ),
+            sections: ViewFn::from({
+                let item = item.clone();
+                move || confirm.line(&item)
+            }),
             summary: ViewFn::from(move || summary(&item)),
-            sections: ViewFn::default(),
         }),
         Err(Failure::NotFound) => Err(Problem::Hidden),
         Err(_) => Err(Problem::Failed),

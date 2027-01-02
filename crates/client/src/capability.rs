@@ -14,6 +14,7 @@ pub enum Capability {
     ReadProcedureHistory,
     ManageProcedure,
     ManagePeople,
+    ConfirmRecord,
 }
 
 impl Capability {
@@ -28,6 +29,7 @@ impl Capability {
             "read_procedure_history" => Some(Self::ReadProcedureHistory),
             "manage_procedure" => Some(Self::ManageProcedure),
             "manage_people" => Some(Self::ManagePeople),
+            "confirm_record" => Some(Self::ConfirmRecord),
             _ => None,
         }
     }

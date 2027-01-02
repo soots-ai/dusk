@@ -10,7 +10,7 @@ use axum::{
     },
     http::StatusCode,
     response::Response,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use axum_extra::extract::cookie::CookieJar;
@@ -139,6 +139,14 @@ enum Order {
     Desc,
 }
 
+/// What the list is narrowed to by when a record was last confirmed.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Confirmation {
+    /// Never, or longer than 12 months ago.
+    Overdue,
+}
+
 /// What the list is narrowed to and how it is sorted, as a request asks for it and as a person
 /// keeps it for next time. What is not given narrows nothing.
 #[derive(Default, Deserialize, Serialize)]
@@ -149,6 +157,7 @@ struct View {
     #[serde(rename = "type")]
     kind: Option<Kind>,
     criticality: Option<Criticality>,
+    confirmed: Option<Confirmation>,
     /// By name. Without it the oldest record comes first.
     order: Option<Order>,
 }
@@ -163,6 +172,9 @@ impl View {
                 && self
                     .criticality
                     .is_none_or(|criticality| item.criticality == criticality.stored())
+                && self.confirmed.is_none_or(|confirmed| match confirmed {
+                    Confirmation::Overdue => item.stale,
+                })
                 && item.name.to_lowercase().contains(&search)
         });
         if let Some(order) = self.order {
@@ -215,6 +227,13 @@ struct Item {
     created_on: String,
     changed_by: String,
     changed_on: String,
+    /// The day in UTC of the last confirmation, as `YYYY-MM-DD`. `None`: never confirmed.
+    last_confirmed: Option<String>,
+    /// Who confirmed it then: by the name they were invited with, else by email address.
+    confirmed_by: Option<String>,
+    /// Not confirmed in the last 12 months.
+    #[serde(skip)]
+    stale: bool,
 }
 
 const ITEMS: &str = "SELECT record.id, record.kind, record.name, record.description, \
@@ -222,19 +241,31 @@ const ITEMS: &str = "SELECT record.id, record.kind, record.name, record.descript
             owner.email AS owner, creator.email AS created_by, \
             to_char(record.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS created_on, \
             changer.email AS changed_by, \
-            to_char(record.changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS changed_on \
+            to_char(record.changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS changed_on, \
+            to_char(record.last_confirmed, 'YYYY-MM-DD') AS last_confirmed, \
+            coalesce( \
+                (SELECT invitation.name FROM invitation \
+                 WHERE lower(invitation.email) = lower(confirmer.email) \
+                     AND invitation.status = 'joined' AND invitation.name IS NOT NULL \
+                 ORDER BY invitation.invited_at DESC LIMIT 1), \
+                confirmer.email) AS confirmed_by, \
+            coalesce( \
+                record.last_confirmed < (now() AT TIME ZONE 'UTC')::date - interval '12 months', \
+                true) AS stale \
      FROM inventory_record record \
      JOIN resource_registry registry \
        ON registry.record_type = record.kind AND registry.record_id = record.id \
      JOIN person owner ON owner.id = registry.owner_id \
      JOIN person creator ON creator.id = record.created_by \
-     JOIN person changer ON changer.id = record.changed_by";
+     JOIN person changer ON changer.id = record.changed_by \
+     LEFT JOIN person confirmer ON confirmer.id = record.confirmed_by";
 
 fn routes(server: &Server) -> Router {
     Router::new()
         .route("/api/inventory", get(list).post(add))
         .route("/api/inventory/saved-view", get(saved).put(save).delete(clear))
         .route("/api/inventory/{id}", get(open).put(edit))
+        .route("/api/inventory/{id}/confirm", post(confirm))
         .with_state(Guard::shipped(Arc::clone(&server.sign_in)))
 }
 
@@ -450,6 +481,37 @@ async fn edit(
         .bind(&fields.description)
         .bind(fields.criticality.stored())
         .bind(fields.lifecycle.stored())
+        .bind(person.id)
+        .execute(&mut connection)
+        .await?;
+        let item = item(&mut connection, id).await?;
+        let _ = connection.close().await;
+        Ok(item)
+    })
+    .await?;
+    Ok(sign_in::private(Json(item)))
+}
+
+/// `POST /api/inventory/{id}/confirm`: the person says that the record is still correct. The day
+/// and the person are kept, and nothing else of the record changes.
+async fn confirm(
+    State(guard): State<Guard>,
+    Path(id): Path<String>,
+    jar: CookieJar,
+) -> Result<Response, Response> {
+    let person = guard.sign_in.signed_in(&jar).await?;
+    let (id, record_type) = find(&guard, &id).await?;
+    guard
+        .require_on_record(person.id, record_type, id, "confirm_record")
+        .await?;
+    let item = within(async {
+        let (_turn, mut connection) = guard.sign_in.connect().await?;
+        sqlx::query(
+            "UPDATE inventory_record \
+             SET last_confirmed = (now() AT TIME ZONE 'UTC')::date, confirmed_by = $2 \
+             WHERE id = $1",
+        )
+        .bind(id)
         .bind(person.id)
         .execute(&mut connection)
         .await?;
