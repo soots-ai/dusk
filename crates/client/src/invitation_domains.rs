@@ -236,6 +236,13 @@ impl Page {
         self.editing.set(true);
     }
 
+    /// Closes the dialogs without a change. What a dialog said goes with it.
+    fn cancel(self) {
+        self.editing.set(false);
+        self.confirming.set(false);
+        self.wrong.set(None);
+    }
+
     fn save(self) {
         let typed = Typed {
             domains: self.typed.get_untracked(),
@@ -376,7 +383,7 @@ pub fn InvitationDomains() -> impl IntoView {
             confirm_label=t("invitation-domains.form.save")
             cancel_label=t("invitation-domains.cancel")
             on_confirm=move |()| page.save()
-            on_cancel=move |()| page.editing.set(false)
+            on_cancel=move |()| page.cancel()
             loading=page.busy
             error=error
         >
@@ -394,7 +401,7 @@ pub fn InvitationDomains() -> impl IntoView {
             confirm_label=t("invitation-domains.confirm.turn-off")
             cancel_label=t("invitation-domains.cancel")
             on_confirm=move |()| page.switch(false)
-            on_cancel=move |()| page.confirming.set(false)
+            on_cancel=move |()| page.cancel()
             loading=page.busy
             error=error
         />
