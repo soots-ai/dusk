@@ -1,5 +1,5 @@
-//! Registers: the inventory, the risks and the safeguards, each behind its tab. See
-//! docs/inventory.md, docs/risks.md and docs/safeguards.md.
+//! Registers: the inventory, the risks, the safeguards and the checks, each behind its tab. See
+//! docs/inventory.md, docs/risks.md, docs/safeguards.md and docs/checks.md.
 
 use leptos::prelude::*;
 use leptos_router::{
@@ -12,7 +12,7 @@ use super::{route, Area, Help, HelpPart, Link};
 use crate::{
     capability::Capability,
     components::{
-        button::Button,
+        button::{Button, ButtonKind},
         tabs::{Tab, Tabs},
     },
     i18n::t,
@@ -21,6 +21,7 @@ use crate::{
     Page,
 };
 
+mod checks;
 mod inventory;
 mod risks;
 mod safeguards;
@@ -43,13 +44,14 @@ pub const AREA: Area = Area {
                 path!("/registers/inventory/:id"),
                 || view! { <inventory::Record/> },
             ),
-            route(
-                path!("/registers/risks/:id"),
-                || view! { <risks::Record/> },
-            ),
+            route(path!("/registers/risks/:id"), || view! { <risks::Record/> }),
             route(
                 path!("/registers/safeguards/:id"),
                 || view! { <safeguards::Record/> },
+            ),
+            route(
+                path!("/registers/checks/:id"),
+                || view! { <checks::Record/> },
             ),
         ]
     },
@@ -57,9 +59,11 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-/// The places of the tabs of the risks and the safeguards; the inventory stands before them.
+/// The places of the tabs of the risks, the safeguards and the checks; the inventory stands
+/// before them.
 const RISKS: usize = 1;
 const SAFEGUARDS: usize = 2;
+const CHECKS: usize = 3;
 
 /// `/registers`: the registers. The address names the tab and the record in the window.
 #[component]
@@ -74,6 +78,7 @@ fn Register() -> impl IntoView {
         match named {
             Some(value) if value == "risks" => RISKS,
             Some(value) if value == "safeguards" => SAFEGUARDS,
+            Some(value) if value == "checks" => CHECKS,
             _ => 0,
         }
     });
@@ -88,12 +93,15 @@ fn Register() -> impl IntoView {
     let in_inventory = Memo::new(move |_| record.get().filter(|_| tab.get() == 0));
     let in_risks = Memo::new(move |_| record.get().filter(|_| tab.get() == RISKS));
     let in_safeguards = Memo::new(move |_| record.get().filter(|_| tab.get() == SAFEGUARDS));
+    let in_checks = Memo::new(move |_| record.get().filter(|_| tab.get() == CHECKS));
 
     let inventory = Inventory::new();
     let risks = risks::List::new();
     let safeguards = safeguards::List::new();
+    let checks = checks::List::new();
     let adding_risk = RwSignal::new(false);
     let adding_safeguard = RwSignal::new(false);
+    let applying = RwSignal::new(false);
     // The supplier that a risk is being added from.
     let supplier = RwSignal::new(None::<risks::Source>);
 
@@ -104,6 +112,7 @@ fn Register() -> impl IntoView {
             let to = match at {
                 RISKS => risks::LIST_PAGE,
                 SAFEGUARDS => safeguards::LIST_PAGE,
+                CHECKS => checks::LIST_PAGE,
                 _ => "/registers",
             };
             let options = NavigateOptions {
@@ -124,12 +133,12 @@ fn Register() -> impl IntoView {
     let risk_count = Signal::derive(move || risks.total());
     let safeguard_count = Signal::derive(move || safeguards.total());
     let safeguards_answered = Signal::derive(move || safeguards.state().answered());
+    let check_count = Signal::derive(move || checks.total());
+    let checks_answered = Signal::derive(move || checks.state().answered());
     // What there is in the other registers.
-    let others = Signal::derive(move || {
-        match (risk_count.get(), safeguard_count.get()) {
-            (None, None) => None,
-            (risks, safeguards) => Some(risks.unwrap_or(0) + safeguards.unwrap_or(0)),
-        }
+    let others = Signal::derive(move || match (risk_count.get(), safeguard_count.get()) {
+        (None, None) => None,
+        (risks, safeguards) => Some(risks.unwrap_or(0) + safeguards.unwrap_or(0)),
     });
     let session = confirmed();
 
@@ -164,6 +173,19 @@ fn Register() -> impl IntoView {
                                 }
                                     .into_any()
                             }
+                            CHECKS => {
+                                view! {
+                                    <Button
+                                        label=t("checks.apply")
+                                        icon=Icon::Plus
+                                        kind=ButtonKind::Outlined
+                                        capability=Capability::EditRecords
+                                        hidden=Signal::derive(move || !checks_answered.get())
+                                        on_press=move |()| applying.set(true)
+                                    />
+                                }
+                                    .into_any()
+                            }
                             _ => inventory.add_button().into_any(),
                         }
                     }}
@@ -177,6 +199,7 @@ fn Register() -> impl IntoView {
                 Tab::new(t("inventory.title")).count(inventory.count()),
                 Tab::new(t("risks.title")).count(risk_count),
                 Tab::new(t("safeguards.title")).count(safeguard_count),
+                Tab::new(t("checks.title")).count(check_count),
             ]
             selected=tab
             on_select=select
@@ -189,6 +212,7 @@ fn Register() -> impl IntoView {
                     view! { <safeguards::Panel list=safeguards adding=adding_safeguard/> }
                         .into_any()
                 }
+                CHECKS => view! { <checks::Panel list=checks applying=applying/> }.into_any(),
                 _ => {
                     view! {
                         <inventory::Panel
@@ -204,6 +228,7 @@ fn Register() -> impl IntoView {
         <inventory::Over inventory=inventory open=in_inventory/>
         <risks::Window open=in_risks list=risks/>
         <safeguards::Window open=in_safeguards list=safeguards/>
+        <checks::Window open=in_checks list=checks/>
         {move || {
             supplier
                 .get()

@@ -11,7 +11,7 @@ use serde::{de::DeserializeOwned, Deserialize};
 
 use super::{ask, load, plain, Failure, CONFIRMED_MS};
 use crate::{
-    areas::{records, OpenRecord},
+    areas::{records, registers::checks::Outcome, OpenRecord},
     capability::{self, Capability},
     components::{
         badge::{Badge, BadgeKind},
@@ -31,6 +31,9 @@ use crate::{
 struct Named {
     id: String,
     title: String,
+    /// What the checks of a linked safeguard say. Empty while it has not been checked.
+    #[serde(default)]
+    checks: Vec<Outcome>,
 }
 
 /// The safeguards of a risk, and those that could be linked to it.
@@ -88,7 +91,7 @@ pub(in super::super) fn section(record: &OpenRecord) -> Option<AnyView> {
 /// Opens a record of `register`: in the window, at the address that `window` starts, when a
 /// window is open now, and on its page from a page. The window leads back to the record that is
 /// open now, which `from` names: the key of what it is, and its name.
-fn open_other(
+pub(in super::super) fn open_other(
     register: &'static str,
     window: &'static str,
     from: (&'static str, String),
@@ -192,16 +195,15 @@ fn HelpsWith(safeguard: String, name: String) -> impl IntoView {
 }
 
 /// The names of the choice, each of which stands for one safeguard only.
-fn options(safeguards: &[Named]) -> Vec<String> {
+pub(in super::super) fn options<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut taken = HashSet::new();
-    safeguards
-        .iter()
-        .map(|safeguard| {
-            let mut option = safeguard.title.clone();
+    names
+        .map(|name| {
+            let mut option = name.to_string();
             let mut number = 1;
             while !taken.insert(option.clone()) {
                 number += 1;
-                option = format!("{} ({number})", safeguard.title);
+                option = format!("{name} ({number})");
             }
             option
         })
@@ -290,12 +292,25 @@ fn Managed(risk: String, name: String) -> impl IntoView {
             let linked = safeguards
                 .linked
                 .into_iter()
-                .map(|safeguard| {
+                .map(|mut safeguard| {
                     let id = safeguard.id.clone();
+                    let checks = std::mem::take(&mut safeguard.checks);
+                    let checked = if checks.is_empty() {
+                        view! {
+                            <Badge text=t("safeguards.not-checked") kind=BadgeKind::Outlined/>
+                        }
+                        .into_any()
+                    } else {
+                        checks
+                            .into_iter()
+                            .map(Outcome::view)
+                            .collect_view()
+                            .into_any()
+                    };
                     view! {
                         <li>
                             {link(safeguard, "safeguards.column.title", open)}
-                            <Badge text=t("safeguards.not-checked") kind=BadgeKind::Outlined/>
+                            {checked}
                             <Button
                                 label=t("safeguards.unlink")
                                 icon=Icon::X
@@ -310,7 +325,7 @@ fn Managed(risk: String, name: String) -> impl IntoView {
                     }
                 })
                 .collect_view();
-            let names = options(&safeguards.other);
+            let names = options(safeguards.other.iter().map(|other| other.title.as_str()));
             let picked = names.clone();
             let shown = names.clone();
             let ids = StoredValue::new(

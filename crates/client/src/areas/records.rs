@@ -47,6 +47,8 @@ pub struct Detail {
     pub name: String,
     /// What the record is, shown first.
     pub summary: ViewFn,
+    /// The register's own sections, shown below the summary. Nothing unless it gives them.
+    pub sections: ViewFn,
     /// Who made and last changed it, shown last.
     pub meta: String,
 }
@@ -206,6 +208,21 @@ pub fn leave(navigate: &impl Fn(&str, NavigateOptions), otherwise: &str, replace
     }
 }
 
+/// The button that changes the record, for a record that can be changed.
+fn edit_button(on_edit: Option<Callback<()>>) -> Option<impl IntoView> {
+    on_edit.map(|on_edit| {
+        view! {
+            <Button
+                label=t("records.edit")
+                icon=Icon::Pencil
+                kind=ButtonKind::Outlined
+                capability=Capability::EditRecords
+                on_press=on_edit
+            />
+        }
+    })
+}
+
 /// The summary, what areas add to it, and who made the record.
 fn body(terms: Terms, detail: Detail) -> impl IntoView {
     let open = OpenRecord {
@@ -219,6 +236,7 @@ fn body(terms: Terms, detail: Detail) -> impl IntoView {
         .collect_view();
     view! {
         <div class="dsum">{detail.summary.run()}</div>
+        {detail.sections.run()}
         {sections}
         <p class="record-meta">{detail.meta}</p>
     }
@@ -248,7 +266,9 @@ pub fn RecordWindow(
     record: Signal<Loaded>,
     on_close: Callback<()>,
     on_open_page: Callback<()>,
-    on_edit: Callback<()>,
+    /// Without one the record cannot be changed, and there is no button for it.
+    #[prop(optional)]
+    on_edit: Option<Callback<()>>,
     /// Asks for the record again after it could not be had.
     retry: Retry,
 ) -> impl IntoView {
@@ -288,13 +308,7 @@ pub fn RecordWindow(
                     .get()
                     .then(|| {
                         view! {
-                            <Button
-                                label=t("records.edit")
-                                icon=Icon::Pencil
-                                kind=ButtonKind::Outlined
-                                capability=Capability::EditRecords
-                                on_press=on_edit
-                            />
+                            {edit_button(on_edit)}
                             <Button
                                 label=t("records.open-page")
                                 icon=Icon::ExternalLink
@@ -357,7 +371,9 @@ pub fn RecordPage(
     terms: Terms,
     record: Signal<Loaded>,
     on_back: Callback<()>,
-    on_edit: Callback<()>,
+    /// Without one the record cannot be changed, and there is no button for it.
+    #[prop(optional)]
+    on_edit: Option<Callback<()>>,
     /// Asks for the record again after it could not be had.
     retry: Retry,
 ) -> impl IntoView {
@@ -379,13 +395,7 @@ pub fn RecordPage(
                 actions=move || {
                     view! {
                         {back()}
-                        <Button
-                            label=t("records.edit")
-                            icon=Icon::Pencil
-                            kind=ButtonKind::Outlined
-                            capability=Capability::EditRecords
-                            on_press=on_edit
-                        />
+                        {edit_button(on_edit)}
                     }
                 }
             />

@@ -21,7 +21,8 @@ takes the capability `edit_records`: without it the controls are not there, and 
 An open [risk](risks.md) has **How it is managed (safeguards)**. There **Link safeguard** links one
 of the safeguards, and **Remove link** beside a safeguard takes the link away. Both records stay.
 One safeguard can be linked to several risks, and one risk to several safeguards. A linked
-safeguard shows as **Not checked yet**: linking it does not say that it is in place or works.
+safeguard shows as **Not checked yet**: linking it does not say that it is in place or works. That
+changes once a [check](checks.md) of the safeguard has its answers.
 
 An open safeguard has **Risks it helps with**. A click on a risk or a safeguard there opens it. Its
 window has **Back to** above the record, which returns to the record before, as the browser's Back

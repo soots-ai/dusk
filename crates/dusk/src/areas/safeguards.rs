@@ -24,7 +24,11 @@ use sqlx::{Connection, PgConnection};
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::{risks::RISK, Area, Server};
+use super::{
+    checks::{self, Outcome},
+    risks::RISK,
+    Area, Server,
+};
 use crate::{
     refusal::{self, Guard},
     registry::{self, Link, RecordRef, RecordType, Registration, WORKSPACE},
@@ -37,7 +41,7 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-const SAFEGUARD: RecordType = RecordType {
+pub(super) const SAFEGUARD: RecordType = RecordType {
     name: "safeguard",
     table: "safeguard",
 };
@@ -115,9 +119,9 @@ struct Safeguard {
 
 /// A record on the other side of a link.
 #[derive(Serialize)]
-struct Named {
-    id: Uuid,
-    title: String,
+pub(super) struct Named {
+    pub(super) id: Uuid,
+    pub(super) title: String,
 }
 
 impl From<Link> for Named {
@@ -129,10 +133,18 @@ impl From<Link> for Named {
     }
 }
 
+/// A safeguard of a risk, with what its checks say. None when it has not been checked.
+#[derive(Serialize)]
+struct Linked {
+    #[serde(flatten)]
+    safeguard: Named,
+    checks: Vec<Outcome>,
+}
+
 /// The safeguards of one risk, and those that could be linked to it.
 #[derive(Serialize)]
 struct OfRisk {
-    linked: Vec<Named>,
+    linked: Vec<Linked>,
     other: Vec<Named>,
 }
 
@@ -471,17 +483,25 @@ async fn of_risk(
     let ids: Vec<Uuid> =
         sqlx::query_scalar("SELECT safeguard_id FROM risk_safeguard WHERE risk_id = $1")
             .bind(risk)
-            .fetch_all(connection)
+            .fetch_all(&mut *connection)
             .await?;
-    let (linked, other) = safeguards
+    let (linked, other): (Vec<Named>, Vec<Named>) = safeguards
         .into_iter()
         .map(Named::from)
         .partition(|safeguard| ids.contains(&safeguard.id));
+    let mut outcomes = checks::outcomes(guard, connection, person).await?;
+    let linked = linked
+        .into_iter()
+        .map(|safeguard| Linked {
+            checks: outcomes.remove(&safeguard.id).unwrap_or_default(),
+            safeguard,
+        })
+        .collect();
     Ok(OfRisk { linked, other })
 }
 
 /// The records of a type that `person` may view, oldest first.
-async fn visible(
+pub(super) async fn visible(
     guard: &Guard,
     connection: &mut PgConnection,
     person: Uuid,

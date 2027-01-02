@@ -1981,6 +1981,23 @@ main:focus-visible,
   flex: none;
 }
 
+/* What the check of a linked safeguard says in one place. */
+.record-outcome {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-cell);
+  font-size: var(--font-size-sm);
+}
+
+/* The two answers of a check, beside each other. */
+.check-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin: var(--space-field) 0;
+}
+
 /* On a narrow screen the name takes a row of its own, above what is said about it. */
 .record-link {
   flex: 1 1 calc(3 * var(--width-link-kind));

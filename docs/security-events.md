@@ -29,6 +29,8 @@ before. So a change or a removal shows when the hashes are computed again.
 | `safeguard.changed` | a safeguard is changed | the person who changed it | `{"safeguard":"<id>"}` |
 | `safeguard.linked` | a safeguard is linked to a risk | the person who linked them | `{"risk":"<id>","safeguard":"<id>"}` |
 | `safeguard.unlinked` | that link is removed | the person who removed it | `{"risk":"<id>","safeguard":"<id>"}` |
+| `check.applied` | a safeguard is [applied](checks.md) | the person who applied it | `{"check":"<id>","safeguard":"<id>"}` |
+| `check.assessed` | what a check found is saved | the person who checked | `{"check":"<id>","safeguard":"<id>"}` |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 For `account.recovery` the outcome is `refused` when the run changed nothing. A run that goes

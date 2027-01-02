@@ -52,6 +52,8 @@ const SYSTEM: RecordType = record_type("system");
 const THIRD_PARTY: RecordType = record_type("third_party");
 const DATA: RecordType = record_type("data");
 const OPERATION: RecordType = record_type("operation");
+/// The types of the inventory, each of which a safeguard can be applied to.
+pub(super) const PLACES: [&RecordType; 4] = [&OPERATION, &SYSTEM, &DATA, &THIRD_PARTY];
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
