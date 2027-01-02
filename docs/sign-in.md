@@ -511,6 +511,7 @@ Neither has a body. Both answer:
 | 409 `{"reason": "own_account"}` | nobody suspends themselves |
 | 409 `{"reason": "last_administrator"}` | no administrator would remain |
 | 409 `{"reason": "person_not_active"}` | the person is removed |
+
 ### Remove a person
 
 **Remove**, in the list of [people](#change-a-role), asks to confirm and takes a person out of the
@@ -546,4 +547,3 @@ and answers:
 | 409 `{"reason": "last_administrator"}` | no administrator would remain |
 | 409 `{"reason": "owns_items", "items": 3}` | the person owns items and `to` is not given |
 | 422 `{"reason": "taker_unknown"}` | `to` is not somebody who can take the items over |
-
