@@ -88,7 +88,11 @@ enum Command {
 impl Run for Command {
     async fn run(self, deployment: Deployment) -> i32 {
         let Self::Verify { file } = self;
-        let (line, code) = match verify(&file, &deployment.database).await {
+        let checked = match deployment.database {
+            Ok(database) => verify(&file, &database).await,
+            Err(why) => Err(why),
+        };
+        let (line, code) = match checked {
             Ok((number, None)) => (
                 format!(
                     "The chain reaches the checkpoint: event {number} and every event before it \

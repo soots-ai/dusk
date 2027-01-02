@@ -39,6 +39,9 @@ impl Run for Command {
     /// Prints whether all parts answer. Without addresses in the arguments, they are those of
     /// the image.
     async fn run(self, deployment: Deployment) -> i32 {
+        let database = deployment
+            .database
+            .unwrap_or_else(|message| refuse(&message));
         let (server, identity_provider) = deployment.served.unwrap_or_else(|| {
             let port = config::port_from_environment().unwrap_or_else(|message| refuse(&message));
             let server = address_and_port(&format!("127.0.0.1:{port}"));
@@ -48,7 +51,7 @@ impl Run for Command {
             )
         });
         let data = config::data_dir_from_environment();
-        let check = Check::new(deployment.database, identity_provider, data);
+        let check = Check::new(database, identity_provider, data);
         let (line, all) = ready::command(&server, &check).await;
         // The exit code still tells when nothing reads the line.
         let _ = std::io::stdout().write_all(line.as_bytes());

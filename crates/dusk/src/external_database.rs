@@ -12,7 +12,7 @@ use tokio::{
     time::{sleep, timeout, Instant},
 };
 
-use crate::{config::ExternalDatabase, ready::Database};
+use crate::{config::ExternalDatabase, migrations::sqlstate, ready::Database};
 
 /// How long a start waits for a server that does not answer.
 const START_LIMIT: Duration = Duration::from_secs(30);
@@ -49,7 +49,8 @@ pub async fn reach(settings: &ExternalDatabase) -> Result<(), String> {
     let deadline = Instant::now() + START_LIMIT;
     loop {
         let limit = ATTEMPT_LIMIT.min(deadline.saturating_duration_since(Instant::now()));
-        match timeout(limit, database.connect()).await {
+        // The SQLSTATE that the server answered this attempt with, when it did.
+        let answered = match timeout(limit, database.connect()).await {
             Ok(Ok(connection)) => {
                 // The answer is in; how the goodbye goes does not change it.
                 let _ = connection.close().await;
@@ -59,12 +60,22 @@ pub async fn reach(settings: &ExternalDatabase) -> Result<(), String> {
                 if let Some(message) = refusal(&error) {
                     return Err(message);
                 }
+                sqlstate(&error)
             }
             // No answer in time.
-            Err(_) => {}
-        }
-        if Instant::now() + PAUSE >= deadline {
-            return Err(UNREACHABLE.into());
+            Err(_) => None,
+        };
+        // The next attempt gets a pause's time at least: one cut shorter says nothing.
+        if Instant::now() + PAUSE * 2 >= deadline {
+            return Err(answered.map_or_else(
+                || UNREACHABLE.into(),
+                |code| {
+                    format!(
+                        "the database server answers but takes no connection now (SQLSTATE \
+                         {code}): see its log"
+                    )
+                },
+            ));
         }
         sleep(PAUSE).await;
     }
@@ -80,8 +91,7 @@ fn refusal(error: &sqlx::Error) -> Option<String> {
              the server's TLS"
         }
         _ => {
-            let code = error.as_database_error().and_then(|error| error.code());
-            match code.as_deref() {
+            match sqlstate(error).as_deref() {
                 Some("28P01") => {
                     "the database refused the sign in: check DUSK_DATABASE_PASSWORD or \
                      DUSK_DATABASE_PASSWORD_FILE, and DUSK_DATABASE_USER"

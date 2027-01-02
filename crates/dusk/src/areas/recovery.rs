@@ -6,7 +6,7 @@ use axum::http::uri::Authority;
 use clap::Subcommand;
 
 use super::{Area, Commands, Deployment, Run};
-use crate::{recover, BUNDLED_IDENTITY_PROVIDER};
+use crate::{recover, refuse, BUNDLED_IDENTITY_PROVIDER};
 
 pub const AREA: Area = Area {
     commands: Some(Commands::of::<Command>()),
@@ -27,11 +27,14 @@ enum Command {
 impl Run for Command {
     async fn run(self, deployment: Deployment) -> i32 {
         let Self::Recover { email } = self;
+        let database = deployment
+            .database
+            .unwrap_or_else(|message| refuse(&message));
         let identity_provider = deployment.served.map_or_else(
             || Authority::from_static(BUNDLED_IDENTITY_PROVIDER),
             |(_, identity_provider)| identity_provider,
         );
-        match recover::run(&email, deployment.database, identity_provider).await {
+        match recover::run(&email, database, identity_provider).await {
             Ok(said) => {
                 // The exit code still tells when nothing reads the lines.
                 let _ = std::io::stdout().write_all(said.as_bytes());

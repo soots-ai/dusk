@@ -34,7 +34,8 @@ docker run -d --name dusk -p 8080:8080 -v dusk-data:/var/lib/dusk \
 [`dusk ready`](image.md#ready), [`dusk invite`](image.md#invite-the-first-administrator),
 [`dusk recover`](image.md#recover-an-administrator) and
 [`dusk verify`](security-events.md#check-a-checkpoint-with-dusk) read the same settings, so
-`docker exec` needs nothing more.
+`docker exec` needs nothing more. With a setting that is missing or not allowed they say so and
+end with code 1, `dusk verify` with code 2. `dusk catalog` and `dusk vet` do not look at them.
 
 ## Prepare the database
 
@@ -84,6 +85,9 @@ database.
 Before anything is created or started, Dusk signs in to the database once. A server that does not
 answer is tried for 30 seconds. When the sign in does not work, the start prints one line that
 names the setting to fix, without its value, and ends with code 1.
+
+A server that answers but takes no connection now, for example because it has too many or is still
+starting, is tried for 30 seconds too. The line then gives its SQLSTATE code instead.
 
 A database that stops answering later does not stop Dusk: [`dusk ready`](image.md#ready) names
 `database` until it answers again. A right that is missing for a migration is reported in the log:

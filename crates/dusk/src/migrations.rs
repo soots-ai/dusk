@@ -93,7 +93,7 @@ pub async fn all_applied(connection: &mut PgConnection) -> bool {
     })
 }
 
-fn sqlstate(error: &sqlx::Error) -> Option<String> {
+pub fn sqlstate(error: &sqlx::Error) -> Option<String> {
     Some(error.as_database_error()?.code()?.into_owned())
 }
 

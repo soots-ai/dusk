@@ -124,21 +124,23 @@ async fn main() {
     let matches = line.get_matches_mut();
     let args =
         Args::from_arg_matches(&matches).unwrap_or_else(|error| error.format(&mut line).exit());
-    // The external database of the settings, when the arguments name no other.
-    let mut external = None;
+    // The external database of the settings, when the arguments name no other. Wrong settings
+    // do not end here: not every command needs the database.
+    let external = match args.database {
+        None => config::external_database_from_environment(),
+        Some(_) => Ok(None),
+    };
     let database = match args.database.as_deref() {
-        None => {
-            external = config::external_database_from_environment()
-                .unwrap_or_else(|message| refuse(&message));
-            match &external {
-                Some(settings) => external_database::database(settings),
-                None => Database::bundled(config::data_dir_from_environment()),
-            }
-        }
-        // The message does not repeat the value: it can hold a password.
-        Some(url) => Database::from_url(url).unwrap_or_else(|| {
-            refuse("--database must be an address such as postgres://user:password@host:5432/name")
+        None => external.as_ref().map_err(String::clone).map(|external| {
+            external.as_ref().map_or_else(
+                || Database::bundled(config::data_dir_from_environment()),
+                external_database::database,
+            )
         }),
+        // The message does not repeat the value: it can hold a password.
+        Some(url) => Ok(Database::from_url(url).unwrap_or_else(|| {
+            refuse("--database must be an address such as postgres://user:password@host:5432/name")
+        })),
     };
     // Each of the two arguments requires the other.
     let served = args.listen.zip(args.identity_provider);
@@ -152,6 +154,7 @@ async fn main() {
         // It returns only when the start did not happen.
         refuse(&start().await);
     };
+    let database = database.unwrap_or_else(|message| refuse(&message));
     match config::log_level_from_environment() {
         Ok(level) => logging::init(level),
         Err(message) => refuse(&message),
@@ -171,7 +174,7 @@ async fn main() {
     };
     // In the image the start has looked already, before it started anything.
     if args.bundled_identity.is_none() {
-        if let Some(settings) = &external {
+        if let Ok(Some(settings)) = &external {
             if let Err(message) = external_database::reach(settings).await {
                 refuse(&message);
             }
