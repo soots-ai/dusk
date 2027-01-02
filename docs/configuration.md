@@ -16,7 +16,7 @@ setup page. An empty value counts as not set.
 | `DUSK_SMTP_PASSWORD` | no | | Password at the mail server. |
 | `DUSK_SMTP_FROM` | no | | Address that mail is sent from. |
 | `DUSK_SMTP_MODE` | no | `starttls` | How to connect to the mail server: `starttls`, `tls` or `none`. |
-| `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. See [Languages](languages.md). |
+| `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. It counts until an administrator has chosen one in Settings. See [Languages](languages.md). |
 | `DUSK_LOG_LEVEL` | no | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`. See [Logs](#logs). |
 | `DUSK_RECENT_SIGN_IN_MINUTES` | no | `15` | In minutes, from 1 to 720: how old a sign in may be for a sensitive action. See [Recent sign in](sign-in.md#recent-sign-in). |
 | `DUSK_INVITE_WAIT_SECONDS` | no | `1800` | How long [`dusk invite`](image.md#invite-the-first-administrator) waits for the person, in seconds, from 1 to 1800. The default is 30 minutes. Only that command reads it. |

@@ -30,7 +30,7 @@ pub enum Language {
 }
 
 impl Language {
-    fn code(self) -> &'static str {
+    pub fn code(self) -> &'static str {
         match self {
             Self::English => "en",
             Self::Dutch => "nl",
@@ -47,6 +47,14 @@ pub fn pick(stored: Option<&str>, default: Option<&str>) -> Language {
     }
 }
 
+/// The default of everyone who has not chosen a language of their own, as the server named it
+/// when it served the page.
+pub fn default_language() -> Language {
+    let root = document().document_element();
+    let named = root.and_then(|root| root.get_attribute(DEFAULT_ATTRIBUTE));
+    pick(None, named.as_deref())
+}
+
 /// Picks the language of this page and names it on the root element.
 pub fn init() {
     // None when there is no choice, or when storage cannot be read.
@@ -55,12 +63,9 @@ pub fn init() {
         .ok()
         .flatten()
         .and_then(|storage| storage.get_item(STORAGE_KEY).ok().flatten());
-    let root = document().document_element();
-    let default = root
-        .as_ref()
-        .and_then(|root| root.get_attribute(DEFAULT_ATTRIBUTE));
-    let language = *CURRENT.get_or_init(|| pick(stored.as_deref(), default.as_deref()));
-    if let Some(root) = root {
+    let default = default_language();
+    let language = *CURRENT.get_or_init(|| pick(stored.as_deref(), Some(default.code())));
+    if let Some(root) = document().document_element() {
         // Fails only for an invalid attribute name, which this is not.
         let _ = root.set_attribute("lang", language.code());
     }

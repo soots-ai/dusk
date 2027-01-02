@@ -13,6 +13,8 @@ pub enum BadgeKind {
     // No screen shows this one yet.
     #[cfg(any(feature = "gallery", test))]
     Info,
+    /// The current one of a few.
+    Accent,
     /// Without a background: a border only.
     Outlined,
 }
@@ -21,7 +23,7 @@ impl BadgeKind {
     /// Its name in the markup, which the styles follow.
     fn name(self) -> &'static str {
         match self {
-            Self::Neutral | Self::Outlined => "neutral",
+            Self::Neutral | Self::Accent | Self::Outlined => "neutral",
             Self::Good => "good",
             Self::Warning => "warning",
             Self::Bad => "bad",
@@ -50,6 +52,7 @@ pub fn Badge(
                 <span
                     class="badge"
                     data-kind=move || kind.get().name()
+                    data-accent=move || matches!(kind.get(), BadgeKind::Accent).then_some("true")
                     data-outlined=move || matches!(kind.get(), BadgeKind::Outlined).then_some("true")
                     role="note"
                     aria-label=move || name.get()

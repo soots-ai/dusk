@@ -20,6 +20,7 @@ pub const INVITATION_SENT: &str = "invitation.sent";
 pub const PERSON_SIGNED_IN: &str = "person.signed_in";
 pub const CHAIN_CHECKED: &str = "chain.checked";
 pub const CHECKPOINT_EXPORTED: &str = "checkpoint.exported";
+pub const DEFAULT_LANGUAGE_CHANGED: &str = "default_language.changed";
 pub const ORGANIZATION_SET_UP: &str = "organization.set_up";
 pub const ORGANIZATION_CHANGED: &str = "organization.changed";
 

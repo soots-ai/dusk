@@ -17,5 +17,13 @@
   "settings.security.title": "Beveiliging van de organisatie",
   "settings.events.title": "Beveiligingsgebeurtenissen",
   "settings.glossary.title": "Woordenlijst",
-  "settings.about.title": "Over"
+  "settings.about.title": "Over",
+  "default-language.title": "Standaardtaal",
+  "default-language.description": "Geldt voor iedereen die geen eigen taal heeft gekozen. Alleen beheerders kunnen dit wijzigen.",
+  "default-language.en": "English",
+  "default-language.nl": "Nederlands",
+  "default-language.failed": "De standaardtaal is niet gewijzigd.",
+  "default-language.retry": "Opnieuw proberen",
+  "default-language.saved": "Standaardtaal: {name}",
+  "default-language.close": "Sluiten"
 }
