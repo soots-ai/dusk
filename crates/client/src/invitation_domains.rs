@@ -14,14 +14,16 @@ use serde::{Deserialize, Serialize};
 use crate::{
     capability::{self, Capability},
     components::{
-        banner::MessageKind,
+        banner::{Banner, MessageKind},
         button::{Button, ButtonKind},
         dialog::Dialog,
+        loading::Loading,
         text_field::TextField,
         toast::{Toast, ToastStack},
     },
     i18n::{t, t_with},
     icons::Icon,
+    page_states::Retry,
     sign_in,
 };
 
@@ -98,29 +100,44 @@ pub enum Warning {
     /// answered yet.
     #[default]
     Nothing,
+    /// It is this person's to change, and the server has not answered yet.
+    Asking,
     Unlimited,
     /// The server did not say.
     Unknown,
 }
 
-/// Only who can change the limit asks the server.
-pub fn warning() -> Signal<Warning> {
+/// Only who can change the limit asks the server, and can ask again with the returned [`Retry`].
+pub fn warning() -> (Signal<Warning>, Retry) {
     let allowed = capability::permitted(Some(Capability::ManageSecurity));
-    let warning = RwSignal::new(Warning::default());
+    let warning = RwSignal::new(None::<Warning>);
+    let busy = RwSignal::new(false);
+    let run = Callback::new(move |()| {
+        busy.set(true);
+        spawn_local(async move {
+            let answer = match fetch().await {
+                Some(limit) if limit.set_up && !limit.limited => Warning::Unlimited,
+                Some(_) => Warning::Nothing,
+                None => Warning::Unknown,
+            };
+            // The page may be gone by now.
+            let _ = busy.try_set(false);
+            let _ = warning.try_set(Some(answer));
+        });
+    });
     Effect::new(move |_| {
         if allowed.get() {
-            spawn_local(async move {
-                let answer = match fetch().await {
-                    Some(limit) if limit.set_up && !limit.limited => Warning::Unlimited,
-                    Some(_) => Warning::Nothing,
-                    None => Warning::Unknown,
-                };
-                // The page may be gone by now.
-                let _ = warning.try_set(answer);
-            });
+            warning.set(None);
+            run.run(());
         }
     });
-    warning.into()
+    let shown = Signal::derive(move || {
+        warning.get().unwrap_or(match allowed.get() {
+            true => Warning::Asking,
+            false => Warning::Nothing,
+        })
+    });
+    (shown, Retry { run, busy })
 }
 
 /// The item of the overview's list while the limit is off. `open` is given the path of the
@@ -366,13 +383,33 @@ pub fn InvitationDomains() -> impl IntoView {
             </div>
         }
     };
+    let retrying = RwSignal::new(false);
+    let retry = move |()| {
+        if retrying.get_untracked() {
+            return;
+        }
+        retrying.set(true);
+        spawn_local(async move {
+            page.load().await;
+            let _ = retrying.try_set(false);
+        });
+    };
     let content = move || {
         if failed_to_load.get() {
-            view! { <p class="state">{t("invitation-domains.load-failed")}</p> }.into_any()
+            view! {
+                <Banner
+                    text=t("invitation-domains.load-failed")
+                    kind=MessageKind::Error
+                    close_label=t("state.retry")
+                    on_close=retry
+                    loading=retrying
+                />
+            }
+            .into_any()
         } else if loaded.get() {
             rows().into_any()
         } else {
-            view! { <p class="state">{t("invitation-domains.loading")}</p> }.into_any()
+            view! { <Loading text=t("state.loading")/> }.into_any()
         }
     };
     let error = Signal::derive(move || page.wrong.get().map(t));

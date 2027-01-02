@@ -21,6 +21,7 @@ use crate::{
     },
     i18n::{t, t_with},
     icons::Icon,
+    page_states::State,
 };
 
 const LIST: &str = "/api/inventory";
@@ -177,6 +178,8 @@ pub(super) struct List {
     newest: StoredValue<u64>,
     /// The next part of the list is on its way.
     loading_more: RwSignal<bool>,
+    /// The list is asked for again after a failure.
+    pub(super) retrying: RwSignal<bool>,
     said: RwSignal<Option<Said>>,
     /// The number of the newest message: only its own time takes it away.
     messages: StoredValue<u64>,
@@ -205,6 +208,7 @@ impl List {
             asking_saved: RwSignal::new(false),
             newest: StoredValue::new(0),
             loading_more: RwSignal::new(false),
+            retrying: RwSignal::new(false),
             said: RwSignal::new(None),
             messages: StoredValue::new(0),
         };
@@ -225,6 +229,7 @@ impl List {
                 .shown
                 .with_untracked(|shown| matches!(shown, Some(Err(Failure::Unusable))));
             if answered && failed {
+                list.shown.set(None);
                 list.load();
             }
             if answered && list.saved_unknown.get_untracked() {
@@ -273,6 +278,10 @@ impl List {
         let number = self.newest.get_value() + 1;
         self.newest.set_value(number);
         self.loading_more.set(false);
+        let failed = self
+            .shown
+            .with_untracked(|shown| matches!(shown, Some(Err(_))));
+        self.retrying.set(failed);
         let typed = self.shown.with_untracked(
             |shown| matches!(shown, Some(Ok(shown)) if shown.wanted.search != wanted.search),
         );
@@ -293,6 +302,7 @@ impl List {
                 matched: answer.matched,
                 total: answer.total,
             });
+            let _ = self.retrying.try_set(false);
             let _ = self.shown.try_set(Some(shown));
         });
     }
@@ -389,6 +399,12 @@ impl List {
         }
     }
 
+    /// Where the list stands. It is empty when there are no records at all.
+    pub(super) fn state(self) -> State {
+        self.shown
+            .with(|shown| State::of(shown.as_ref(), |shown| shown.total == 0))
+    }
+
     /// How many records there are, once that is known.
     pub(super) fn total(self) -> Option<u32> {
         self.shown.with(|shown| match shown {
@@ -412,9 +428,9 @@ impl List {
     /// There are records, and none of them matches.
     pub(super) fn nothing_matches(self) -> Memo<bool> {
         Memo::new(move |_| {
-            self.shown.with(|shown| {
-                matches!(shown, Some(Ok(shown)) if shown.matched == 0 && shown.total > 0)
-            })
+            self.shown.with(
+                |shown| matches!(shown, Some(Ok(shown)) if shown.matched == 0 && shown.total > 0),
+            )
         })
     }
 

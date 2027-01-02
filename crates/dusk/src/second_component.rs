@@ -122,6 +122,11 @@ const COMPONENTS: &[Component] = &[
         text: &[r#"class="empty-state""#],
     },
     Component {
+        module: "loading",
+        elements: &[],
+        text: &[r#"class="loading""#],
+    },
+    Component {
         module: "checkbox",
         elements: &[],
         text: &[

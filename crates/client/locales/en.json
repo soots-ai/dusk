@@ -6,5 +6,12 @@
   "start.loading": "Loading Dusk. If this message stays, Dusk could not load. Reload the page, or try a current browser with WebAssembly.",
   "start.no-script": "Dusk needs JavaScript and WebAssembly.",
   "page-help.name": "About this page",
-  "page-help.close": "Close"
+  "page-help.close": "Close",
+  "state.loading": "Loading",
+  "state.load-failed": "This could not be loaded.",
+  "state.retry": "Try again",
+  "no-pack.install.title": "No procedure pack installed",
+  "no-pack.install.text": "Install a procedure pack so people can start a procedure.",
+  "no-pack.waiting.title": "Waiting for an administrator",
+  "no-pack.waiting.text": "Please wait while an administrator sets up Dusk."
 }

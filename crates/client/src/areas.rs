@@ -1,12 +1,12 @@
 //! The areas of the client, each in its own file in `areas/`. See docs/areas.md.
 
-use leptos::prelude::{view, AnyView, IntoAny, IntoView};
+use leptos::prelude::{AnyView, IntoAny, IntoView};
 use leptos_router::{
     any_nested_route::{AnyNestedRoute, IntoAnyNestedRoute},
     NestedRoute, PossibleRouteMatch,
 };
 
-use crate::{capability::Capability, i18n::t, icons::Icon, Page};
+use crate::{capability::Capability, icons::Icon};
 
 /// What an area adds to the client. Leave out what it does not have, with `..Area::EMPTY`.
 pub struct Area {
@@ -111,14 +111,6 @@ where
     View: IntoView + 'static,
 {
     NestedRoute::new(path, move || view().into_any()).into_any_nested_route()
-}
-
-/// A route to a page that has only its heading, the text of `title`.
-pub fn titled_page<Path>(path: Path, title: &'static str) -> AnyNestedRoute
-where
-    Path: PossibleRouteMatch + Clone + Send + 'static,
-{
-    route(path, move || view! { <Page title=t(title)/> })
 }
 
 macro_rules! areas {

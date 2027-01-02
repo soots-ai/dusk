@@ -1,13 +1,14 @@
 //! The form that adds a task.
 
 use gloo_net::http::Request;
-use leptos::{prelude::*, task::spawn_local};
+use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
 use serde::{Deserialize, Serialize};
 
-use super::data::{ask, load, Failure, Kind, Task};
+use super::data::{ask, Failure, Kind, Task};
 use crate::{
     components::{date_field::DateField, dialog::Dialog, select::Select, text_field::TextField},
     i18n::t,
+    page_states::{PageData, State},
 };
 
 #[derive(Clone, Deserialize)]
@@ -17,7 +18,7 @@ struct Person {
 }
 
 /// Who a task can be for, and who asks.
-#[derive(Clone, Deserialize)]
+#[derive(Deserialize)]
 struct Owners {
     me: String,
     people: Vec<Person>,
@@ -33,8 +34,10 @@ struct Draft {
 
 #[component]
 pub fn AddForm(on_close: Callback<()>, on_added: Callback<Task>) -> impl IntoView {
-    let owners = RwSignal::new(None::<Result<Owners, Failure>>);
-    load("/api/tasks/owners".to_string(), owners);
+    let owners = PageData::<Owners>::get("/api/tasks/owners");
+    let retry = owners.retry();
+    let asked = owners.state(|_| false);
+    let failed = Memo::new(move |_| asked.get() == State::Failed);
     let title = RwSignal::new(String::new());
     let date = RwSignal::new(String::new());
     let kind = RwSignal::new(Kind::investigate);
@@ -45,19 +48,19 @@ pub fn AddForm(on_close: Callback<()>, on_added: Callback<Task>) -> impl IntoVie
 
     let people = move || {
         owners
-            .get()
-            .and_then(Result::ok)
-            .map(|owners| owners.people)
+            .with(|owners| owners.people.clone())
             .unwrap_or_default()
     };
     let owner = move || {
         chosen.get().unwrap_or_else(|| {
-            let owners = owners.get().and_then(Result::ok)?;
-            let me = owners
-                .people
-                .iter()
-                .find(|person| person.email == owners.me);
-            me.map(|person| person.id.clone())
+            let me = owners.with(|owners| {
+                let me = owners
+                    .people
+                    .iter()
+                    .find(|person| person.email == owners.me);
+                me.map(|person| person.id.clone())
+            });
+            me.flatten()
         })
     };
     let owner_options = Signal::derive(move || {
@@ -114,7 +117,7 @@ pub fn AddForm(on_close: Callback<()>, on_added: Callback<Task>) -> impl IntoVie
             .map(|why| t(why.key()))
     });
     let error = Signal::derive(move || {
-        if owners.with(|owners| matches!(owners, Some(Err(_)))) {
+        if failed.get() {
             return Some(t("tasks.load-failed"));
         }
         failure
@@ -122,19 +125,39 @@ pub fn AddForm(on_close: Callback<()>, on_added: Callback<Task>) -> impl IntoVie
             .filter(|why| !matches!(why, Failure::TitleRequired | Failure::TitleTooLong))
             .map(|why| t(why.key()))
     });
-    // Without the people nobody knows who the task is for: nothing is saved until they are here.
+    // Without the people nobody knows who the task is for: nothing is saved until they are here,
+    // and when they could not be had the button asks for them again.
     let busy = Signal::derive(move || {
-        saving.get() || !owners.with(|owners| matches!(owners, Some(Ok(_))))
+        saving.get()
+            || match asked.get() {
+                State::Loading => true,
+                State::Failed => retry.busy.get(),
+                State::Empty | State::Ready => false,
+            }
     });
+    let confirm_label = TextProp::from(move || {
+        t(if failed.get() {
+            "state.retry"
+        } else {
+            "tasks.save"
+        })
+    });
+    let confirm = move |()| {
+        if failed.get_untracked() {
+            retry.run.run(());
+        } else {
+            save(());
+        }
+    };
 
     view! {
         <Dialog
             open=true
             title=t("tasks.new")
             text=t("tasks.form.text")
-            confirm_label=t("tasks.save")
+            confirm_label=confirm_label
             cancel_label=t("tasks.cancel")
-            on_confirm=save
+            on_confirm=confirm
             on_cancel=on_close
             loading=busy
             error=error

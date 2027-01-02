@@ -19,6 +19,8 @@ use crate::{
     },
     i18n::t,
     icons::Icon,
+    no_pack::NoPack,
+    page_states::{PageStates, State},
     Page,
 };
 
@@ -113,7 +115,9 @@ fn cells(task: Task, open: RwSignal<Option<String>>) -> Vec<ViewFn> {
 #[component]
 pub fn Tasks() -> impl IntoView {
     let tasks: Loaded = RwSignal::new(None);
-    load("/api/tasks".to_string(), tasks);
+    let retry = load("/api/tasks".to_string(), tasks);
+    let state =
+        Signal::derive(move || tasks.with(|tasks| State::of(tasks.as_ref(), Vec::is_empty)));
     let adding = RwSignal::new(false);
     // The task in the drawer. The Overview names one in the address.
     let open = RwSignal::new(use_location().pathname.with_untracked(|path| {
@@ -168,12 +172,6 @@ pub fn Tasks() -> impl IntoView {
     .into_iter()
     .map(|key| t(key).into())
     .collect();
-    let loading = Signal::derive(move || tasks.with(Option::is_none).then(|| t("tasks.loading")));
-    let failed = Signal::derive(move || {
-        tasks
-            .with(|tasks| matches!(tasks, Some(Err(_))))
-            .then(|| t("tasks.load-failed"))
-    });
     let empty = TextProp::from(move || {
         t(if scope.get() == Scope::Mine {
             "tasks.empty.mine"
@@ -207,37 +205,38 @@ pub fn Tasks() -> impl IntoView {
                         label=t("tasks.new")
                         icon=Icon::Plus
                         capability=Capability::EditRecords
+                        hidden=Signal::derive(move || !state.get().answered())
                         on_press=move |()| adding.set(true)
                     />
                 }
             }
         />
-        <div class="task-bar">
-            <Tabs
-                name=t("tasks.scope")
-                tabs=tabs
-                selected=selected
-                on_select=move |at: usize| {
-                    if let Some(chosen) = Scope::ALL.get(at) {
-                        scope.set(*chosen);
+        <PageStates
+            state=state
+            on_retry=retry.run
+            retrying=retry.busy
+            empty=|| view! { <NoPack/> }
+        >
+            <div class="task-bar">
+                <Tabs
+                    name=t("tasks.scope")
+                    tabs=tabs.clone()
+                    selected=selected
+                    on_select=move |at: usize| {
+                        if let Some(chosen) = Scope::ALL.get(at) {
+                            scope.set(*chosen);
+                        }
                     }
-                }
-            />
-            <Button
-                label=completed_label
-                kind=ButtonKind::Quiet
-                small=true
-                on_press=move |()| completed.update(|completed| *completed = !*completed)
-            />
-        </div>
-        <Table
-            name=t("nav.tasks")
-            columns=columns
-            rows=rows
-            empty_text=empty
-            loading=loading
-            error=failed
-        />
+                />
+                <Button
+                    label=completed_label.clone()
+                    kind=ButtonKind::Quiet
+                    small=true
+                    on_press=move |()| completed.update(|completed| *completed = !*completed)
+                />
+            </div>
+            <Table name=t("nav.tasks") columns=columns.clone() rows=rows empty_text=empty.clone()/>
+        </PageStates>
         {move || {
             adding
                 .get()

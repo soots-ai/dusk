@@ -22,6 +22,8 @@ use crate::{
     },
     i18n::{t, t_with},
     icons::Icon,
+    page_states::{confirmed, confirmed_once, PageStates, Retry, State},
+    sign_in::Unreachable,
 };
 
 /// What a request changes, which says where its failure is shown.
@@ -60,6 +62,8 @@ struct Drawer {
     blocking: RwSignal<bool>,
     blocker: RwSignal<String>,
     note: RwSignal<String>,
+    /// Whether the server has confirmed the session: until then nothing of the task shows.
+    confirmed: Memo<bool>,
 }
 
 impl Drawer {
@@ -136,8 +140,11 @@ impl Drawer {
         self.send(Action::Note, request);
     }
 
-    /// What the task on screen says, once there is one.
+    /// What the task on screen says, once there is one and the session is confirmed.
     fn with<T>(self, read: impl FnOnce(&Detail) -> T) -> Option<T> {
+        if !self.confirmed.get() {
+            return None;
+        }
         self.detail.with(|detail| match detail {
             Some(Ok(detail)) => Some(read(detail)),
             _ => None,
@@ -180,8 +187,10 @@ pub fn Panel(id: String, tasks: Tasks, on_close: Callback<()>) -> impl IntoView 
         blocking: RwSignal::new(false),
         blocker: RwSignal::new(String::new()),
         note: RwSignal::new(String::new()),
+        confirmed: confirmed(),
     };
-    load(address, drawer.detail);
+    let retry = load(address, drawer.detail);
+    let opened = confirmed_once();
     let title = TextProp::from(move || {
         drawer
             .with(|detail| detail.task.title.clone())
@@ -190,13 +199,13 @@ pub fn Panel(id: String, tasks: Tasks, on_close: Callback<()>) -> impl IntoView 
 
     view! {
         <SidePanel
-            open=true
+            open=opened
             title=title
             close_label=t("tasks.close")
             on_close=on_close
             footer=Some(ViewFn::from(move || footer(drawer, on_close)))
         >
-            {body(drawer)}
+            {body(drawer, retry)}
         </SidePanel>
     }
 }
@@ -272,12 +281,12 @@ fn footer(drawer: Drawer, on_close: Callback<()>) -> impl IntoView {
     }
 }
 
-fn body(drawer: Drawer) -> impl IntoView {
-    let facts = move || match drawer.detail.get() {
-        None => view! { <p class="state">{t("tasks.loading")}</p> }.into_any(),
-        Some(Err(_)) => view! { <p class="state">{t("tasks.load-failed")}</p> }.into_any(),
-        Some(Ok(detail)) => facts(detail).into_any(),
-    };
+fn body(drawer: Drawer, retry: Retry) -> impl IntoView {
+    let state = Signal::derive(move || {
+        drawer
+            .detail
+            .with(|detail| State::of(detail.as_ref(), |_| false))
+    });
     let writes = capability::permitted(Some(Capability::EditRecords));
     let cannot_write = Signal::derive(move || !writes.get() || drawer.with(|_| ()).is_none());
 
@@ -309,7 +318,17 @@ fn body(drawer: Drawer) -> impl IntoView {
             on_close=move |()| drawer.failure.set(None)
             hidden=no_refusal
         />
-        <div>{facts}</div>
+        <Unreachable/>
+        <div>
+            <PageStates
+                state=state
+                on_retry=retry.run
+                retrying=retry.busy
+                children=ChildrenFn::to_children(move || {
+                    move || drawer.detail.get().and_then(Result::ok).map(facts)
+                })
+            />
+        </div>
         <TextArea
             label=t("tasks.notes.field")
             value=drawer.note

@@ -13,7 +13,8 @@ use crate::{
     components::button::{Button, ButtonKind},
     i18n::t,
     icons::Icon,
-    sign_in::{SessionCheck, LIMIT_MS},
+    page_states::{PageStates, Retry, State},
+    sign_in::{self, SessionCheck, LIMIT_MS},
 };
 
 /// The identity provider's page of the person's own account, on this server.
@@ -26,6 +27,8 @@ pub enum Count {
     Asking,
     /// The server could not say.
     Unknown,
+    /// The server did not answer.
+    Failed,
     Known(u32),
 }
 
@@ -34,20 +37,39 @@ struct Reply {
     count: Option<u32>,
 }
 
-async fn ask_server() -> Option<u32> {
-    let response = gloo_net::http::Request::get("/api/passkeys")
-        .send()
-        .await
-        .ok()?;
-    if response.status() != 200 {
-        return None;
-    }
-    response.json::<Reply>().await.ok()?.count
+#[derive(Deserialize)]
+struct Refusal {
+    reason: String,
 }
 
-/// The number of passkeys, asked now and again each time the person returns to the page.
-pub fn count() -> ReadSignal<Count> {
+async fn ask_server() -> Count {
+    let Ok(response) = gloo_net::http::Request::get("/api/passkeys").send().await else {
+        return Count::Failed;
+    };
+    if response.status() != 200 {
+        let refusal = response.json::<Refusal>().await;
+        let reason = refusal.map(|refusal| refusal.reason).unwrap_or_default();
+        if let Some(address) = sign_in::destination(response.status(), &reason) {
+            // Fails only for an address that is none, which these are not.
+            let _ = window().location().replace(address);
+        }
+        // Refused is an answer too: asking again would not change it.
+        return match reason.as_str() {
+            "not_allowed" => Count::Unknown,
+            _ => Count::Failed,
+        };
+    }
+    match response.json::<Reply>().await {
+        Ok(reply) => reply.count.map_or(Count::Unknown, Count::Known),
+        Err(_) => Count::Failed,
+    }
+}
+
+/// The number of passkeys, asked now and again each time the person returns to the page, and with
+/// the returned [`Retry`].
+pub fn count() -> (ReadSignal<Count>, Retry) {
     let (count, set_count) = signal(Count::Asking);
+    let busy = RwSignal::new(false);
     // Only the answer to the newest question counts.
     let newest = StoredValue::new(0_u32);
     let ask = move || {
@@ -57,14 +79,16 @@ pub fn count() -> ReadSignal<Count> {
         }) else {
             return;
         };
+        let _ = busy.try_set(true);
         spawn_local(async move {
             let answer = match select(pin!(ask_server()), TimeoutFuture::new(LIMIT_MS)).await {
                 Either::Left((answer, _)) => answer,
-                Either::Right(_) => None,
+                Either::Right(_) => Count::Failed,
             };
             // Nothing happens when what asked has left the screen.
             if newest.try_get_value() == Some(question) {
-                set_count.try_set(answer.map_or(Count::Unknown, Count::Known));
+                let _ = busy.try_set(false);
+                set_count.try_set(answer);
             }
         });
     };
@@ -92,12 +116,17 @@ pub fn count() -> ReadSignal<Count> {
     Effect::new(move |before: Option<bool>| {
         let now = unreachable.get();
         if before == Some(true) && !now {
+            // What failed then is on its way again.
+            if count.get_untracked() == Count::Failed {
+                set_count.set(Count::Asking);
+            }
             ask();
         }
         now
     });
 
-    count
+    let run = Callback::new(move |()| ask());
+    (count, Retry { run, busy })
 }
 
 /// The way to the page where a passkey is added. Back returns from there.
@@ -134,18 +163,29 @@ pub fn BackupEntry() -> impl IntoView {
 /// How many passkeys the person has, with the way to add one.
 #[component]
 pub fn Passkeys() -> impl IntoView {
-    let count = count();
+    let (count, retry) = count();
+    let state = Signal::derive(move || match count.get() {
+        Count::Asking => State::Loading,
+        Count::Failed => State::Failed,
+        Count::Unknown | Count::Known(_) => State::Ready,
+    });
     let value = move || match count.get() {
-        Count::Asking => String::new(),
-        Count::Unknown => t("passkeys.unknown"),
         Count::Known(count) => count.to_string(),
+        _ => t("passkeys.unknown"),
     };
 
     view! {
         <div class="passkeys">
             <b>{t("passkeys.label")}</b>
             <div>
-                <span data-test="passkey-count">{value}</span>
+                <PageStates
+                    state=state
+                    on_retry=retry.run
+                    retrying=retry.busy
+                    children=ChildrenFn::to_children(move || {
+                        view! { <span data-test="passkey-count">{value}</span> }
+                    })
+                />
                 <AddPasskey kind=ButtonKind::Quiet/>
             </div>
         </div>

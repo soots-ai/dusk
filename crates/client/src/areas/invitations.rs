@@ -16,7 +16,7 @@ use crate::{
     capability::Capability,
     components::{
         badge::{Badge, BadgeKind},
-        banner::{MessageKind, Notice},
+        banner::{Banner, MessageKind, Notice},
         button::{Button, ButtonKind},
         card::Card,
         dialog::Dialog,
@@ -154,6 +154,8 @@ async fn fetch() -> Result<Listed, Trouble> {
 struct Page {
     /// `None`: on its way. `Some(None)`: the server did not say.
     listed: RwSignal<Option<Option<Listed>>>,
+    /// The list is asked for again after a failure.
+    retrying: RwSignal<bool>,
     inviting: RwSignal<bool>,
     email: RwSignal<String>,
     name: RwSignal<String>,
@@ -183,6 +185,7 @@ impl Page {
     fn new() -> Self {
         Self {
             listed: RwSignal::new(None),
+            retrying: RwSignal::new(false),
             inviting: RwSignal::new(false),
             email: RwSignal::new(String::new()),
             name: RwSignal::new(String::new()),
@@ -229,8 +232,16 @@ impl Page {
         spawn_local(async move {
             let answer = fetch().await;
             // The page may be gone by now.
+            let _ = self.retrying.try_set(false);
             let _ = self.listed.try_set(Some(answer.ok()));
         });
+    }
+
+    fn retry(self) {
+        if !self.retrying.get_untracked() {
+            self.retrying.set(true);
+            self.load();
+        }
     }
 
     fn say(self, kind: MessageKind, text: String) {
@@ -450,17 +461,14 @@ pub fn Invitations() -> impl IntoView {
     let page = Page::new();
     page.load();
 
-    let loading = Signal::derive(move || {
+    let loading = Memo::new(move |_| {
         page.listed
             .with(Option::is_none)
             .then(|| t("invitations.loading"))
     });
-    let error = Signal::derive(move || {
-        page.listed
-            .with(|listed| matches!(listed, Some(None)))
-            .then(|| t("invitations.load-failed"))
-    });
-    let empty = Signal::derive(move || {
+    // A memo: another failed try leaves the button, and the focus on it, where they are.
+    let failed = Memo::new(move |_| page.listed.with(|listed| matches!(listed, Some(None))));
+    let empty = Memo::new(move |_| {
         page.listed
             .with(|listed| matches!(listed, Some(Some(listed)) if listed.invitations.is_empty()))
             .then(|| t("invitations.empty"))
@@ -500,25 +508,42 @@ pub fn Invitations() -> impl IntoView {
             description=Some(t("invitations.description"))
             action=action
             loading=loading
-            error=error
             empty=empty
         >
-            <Table
-                name=t("invitations.title")
-                columns=[
-                    "invitations.column.person",
-                    "invitations.column.role",
-                    "invitations.column.status",
-                    "invitations.column.invited",
-                ]
-                    .into_iter()
-                    .map(|key| t(key).into())
-                    // The buttons need no heading.
-                    .chain([String::new().into()])
-                    .collect()
-                rows=rows
-                empty_text=t("invitations.empty")
-            />
+            {move || {
+                if failed.get() {
+                    view! {
+                        <Banner
+                            text=t("invitations.load-failed")
+                            kind=MessageKind::Error
+                            close_label=t("state.retry")
+                            on_close=move |()| page.retry()
+                            loading=page.retrying
+                        />
+                    }
+                        .into_any()
+                } else {
+                    view! {
+                        <Table
+                            name=t("invitations.title")
+                            columns=[
+                                "invitations.column.person",
+                                "invitations.column.role",
+                                "invitations.column.status",
+                                "invitations.column.invited",
+                            ]
+                                .into_iter()
+                                .map(|key| t(key).into())
+                                // The buttons need no heading.
+                                .chain([String::new().into()])
+                                .collect()
+                            rows=rows
+                            empty_text=t("invitations.empty")
+                        />
+                    }
+                        .into_any()
+                }
+            }}
         </Card>
         {invite_dialog(page)}
         {command_dialog(page)}

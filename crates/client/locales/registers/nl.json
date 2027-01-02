@@ -33,8 +33,6 @@
   "inventory.more": "Meer tonen",
   "inventory.more.failed": "Er konden niet meer onderdelen worden geladen. Probeer het opnieuw.",
   "inventory.toast.close": "Sluiten",
-  "inventory.loading": "Bezig met laden",
-  "inventory.load-failed": "Dit kon niet worden geladen. Herlaad de pagina om het opnieuw te proberen.",
   "inventory.column.name": "Naam",
   "inventory.column.type": "Type",
   "inventory.column.criticality": "Kriticiteit",

@@ -399,5 +399,7 @@
   "gallery.help-reports.intro": "Een rapport vat het werk samen.",
   "gallery.old-help": "Oude uitleg",
   "gallery.old-help.title": "Oude pagina",
-  "gallery.old-help.intro": "Niet meer in gebruik."
+  "gallery.old-help.intro": "Niet meer in gebruik.",
+  "gallery.loading-state": "Laadstatus",
+  "gallery.loading-suppliers": "De leveranciers worden geladen."
 }

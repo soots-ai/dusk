@@ -47,6 +47,7 @@ the reason. A test fails for a file in `components/` without a row:
 | `dialog.rs` | `.modal` | With its head `.dh`, body `.db` and footer `.df`, on the dimmed layer `.scrim` |
 | `empty_state.rs` | `.empty` | |
 | `file_field.rs` | none | The mockup has no file input |
+| `loading.rs` | none | The mockup has no loading state |
 | `menu.rs` | `.swbtn`, `.swmenu` | The button, and the list it opens with its buttons |
 | `nav_link.rs` | `.side .ni` | The current one is `.ni.on` |
 | `page_header.rs` | `.ph` | |
@@ -818,6 +819,159 @@ The title and the text are plain paragraphs. It takes no keyboard focus; its act
 | Error | No | Content that could not be had is not empty: a [banner](#banner) says what failed |
 | Disabled | No | It does nothing that could be unavailable. Its action has its own state |
 | Read only | No | It holds no value that could be changed. Where nothing can be added, leave the action out |
+
+## Loading state
+
+`components::loading::Loading`, what a place says while its content is on its way, styled by
+`.loading` in `crates/client/style.css`.
+
+| Input | Meaning |
+|---|---|
+| `text` | What is on its way. It starts with the word for loading |
+| `hidden` | Optional. Not rendered at all |
+
+A turning ring stands before the text. With reduced motion it does not turn. The role is `status`,
+with `aria-busy="true"`. It takes no keyboard focus, as it does nothing. A page does not use it
+itself: [`PageStates`](#the-three-states-of-a-page) does.
+
+| State | Applies | Behaviour, or why not |
+|---|---|---|
+| Loading | Yes | It is the loading state itself: the ring and the text |
+| Empty | No | Content that is there and holds nothing is an [empty state](#empty-state) |
+| Error | No | Content that could not be had is not on its way: a [banner](#banner) says what failed |
+| Disabled | No | It does nothing that could be unavailable |
+| Read only | No | It holds no value that could be changed |
+
+The mockup has no loading state: this one is not compared.
+
+## The three states of a page
+
+A page that asks the server for something has three states besides its content: loading, an error
+with a retry, and empty. `PageStates`, in `crates/client/src/page_states.rs`, shows them, and
+`PageData` asks for what the page shows. A page builds none of them itself.
+
+An area `sample` with a page at `/sample` that lists the names that `GET /api/sample` gives as a
+JSON list, such as `["Alpha","Beta"]`. Its server route is added as [areas](areas.md#server)
+describes; a real one checks the [capability](refusals.md) of every request. The page is
+`crates/client/src/areas/sample.rs`, and `sample,` is one more line in the list of
+`crates/client/src/areas.rs`:
+
+```rust
+//! The sample area.
+
+use leptos::prelude::*;
+use leptos_router::path;
+
+use super::{route, Area};
+use crate::{
+    components::empty_state::EmptyState,
+    i18n::t,
+    icons::Icon,
+    page_states::{PageData, PageStates},
+    Page,
+};
+
+pub const AREA: Area = Area {
+    texts: [
+        include_str!("../../locales/sample/en.json"),
+        include_str!("../../locales/sample/nl.json"),
+    ],
+    pages: || vec![route(path!("/sample"), page)],
+    ..Area::EMPTY
+};
+
+fn page() -> impl IntoView {
+    let names = PageData::<Vec<String>>::get("/api/sample");
+    view! {
+        <Page title=t("sample.title")/>
+        <PageStates
+            state=names.state(Vec::is_empty)
+            loading=t("sample.loading")
+            failed=t("sample.failed")
+            on_retry=names.retry().run
+            retrying=names.retry().busy
+            empty=nothing
+        >
+            <ul>
+                {move || {
+                    names
+                        .with(|names| {
+                            names
+                                .iter()
+                                .map(|name| view! { <li>{name.clone()}</li> })
+                                .collect_view()
+                        })
+                }}
+            </ul>
+        </PageStates>
+    }
+}
+
+fn nothing() -> impl IntoView {
+    view! {
+        <EmptyState
+            icon=Icon::Package
+            title=t("sample.empty.title")
+            text=t("sample.empty.text")
+        />
+    }
+}
+```
+
+Its texts, in `crates/client/locales/sample/en.json`:
+
+```json
+{
+  "sample.title": "Sample area",
+  "sample.loading": "Loading the names.",
+  "sample.failed": "The names could not be loaded.",
+  "sample.empty.title": "No names yet",
+  "sample.empty.text": "Add a name and it shows here."
+}
+```
+
+And in `nl.json`:
+
+```json
+{
+  "sample.title": "Voorbeeldgebied",
+  "sample.loading": "Laden van de namen.",
+  "sample.failed": "De namen konden niet worden geladen.",
+  "sample.empty.title": "Nog geen namen",
+  "sample.empty.text": "Voeg een naam toe, dan staat die hier."
+}
+```
+
+What the page then does, without more code:
+
+- Until the server has confirmed the session and answered, it says that it is loading, and shows
+  none of its content.
+- When the answer is an empty list, it shows the empty state.
+- When the request fails, or gets no answer within 15 seconds, it says so with a button **Try
+  again**, which asks again. Each visit of the page asks anew: older data never shows.
+- A person whose session has ended leaves for the sign in page. While the session cannot be
+  checked, only the message of the page's heading shows.
+
+The inputs of `PageStates`, all optional:
+
+| Input | Meaning |
+|---|---|
+| `state` | `State::Loading`, `Failed`, `Empty` or `Ready` (the default). `PageData::state` gives it |
+| `loading` | The loading text. Without it: **Loading** |
+| `failed` | The error text. Without it: **This could not be loaded.** |
+| `on_retry` | Asks again. Needed with `State::Failed` |
+| `retrying` | The retry is running: the button is busy and keeps the focus |
+| `empty` | What shows with `State::Empty`, usually an [empty state](#empty-state) |
+| content | What stands between the tags, shown with `State::Ready` |
+
+A page that asks nothing gives a state that stays, such as `state=State::Empty`. A page that keeps
+its answer itself, because it also changes it, asks with `page_states::load` and gets the state
+with `State::of`, as the [tasks](tasks.md) page does.
+
+A window over a page, such as a side panel, is not part of the page's states. One that shows what
+the server gave opens with `page_states::confirmed_once` and puts its content in a `PageStates` of
+its own, with `crate::sign_in::Unreachable` above it, as the drawer of a task does. The four pages that are empty without a
+procedure pack show `NoPack`, in `crates/client/src/no_pack.rs`.
 
 ## Progress bar
 

@@ -28,7 +28,9 @@ use crate::{
     },
     i18n::t,
     icons::Icon,
+    no_pack::NoPack,
     page_area::Scrolling,
+    page_states::{PageStates, Retry},
     sign_in, Page,
 };
 
@@ -187,17 +189,21 @@ async fn ask<T: DeserializeOwned>(request: Result<Request, gloo_net::Error>) -> 
     }
 }
 
-/// Loads `address` into `into`, and again after a failure once the session is asked anew.
-fn load<T>(address: Memo<Option<String>>, into: RwSignal<Option<Result<T, Failure>>>)
+/// Loads `address` into `into`, again with the returned [`Retry`], and by itself after a failure
+/// once the session is asked anew.
+fn load<T>(address: Memo<Option<String>>, into: RwSignal<Option<Result<T, Failure>>>) -> Retry
 where
     T: DeserializeOwned + Send + Sync + 'static,
 {
     let person: Capabilities = expect_context();
+    let busy = RwSignal::new(false);
     let fetch = move |asked: String| {
+        busy.set(true);
         spawn_local(async move {
             let answer = ask(Request::get(&asked).build()).await;
             // The page may be gone by now, or be about something else.
             if address.try_get_untracked().flatten() == Some(asked) {
+                let _ = busy.try_set(false);
                 let _ = into.try_set(Some(answer));
             }
         });
@@ -212,9 +218,16 @@ where
         let answered = person.allows(Some(Capability::EditRecords)).is_some();
         let failed = into.with_untracked(|into| matches!(into, Some(Err(Failure::Unusable))));
         if let Some(address) = address.get_untracked().filter(|_| answered && failed) {
+            into.set(None);
             fetch(address);
         }
     });
+    let run = Callback::new(move |()| {
+        if let Some(address) = address.get_untracked().filter(|_| !busy.get_untracked()) {
+            fetch(address);
+        }
+    });
+    Retry { run, busy }
 }
 
 /// The day `iso`, written `YYYY-MM-DD`, as a person reads it.
@@ -238,6 +251,20 @@ fn criticality(value: Criticality) -> impl IntoView {
     view! { <span class:muted=value == Criticality::unknown>{t(value.key())}</span> }
 }
 
+/// The headings of the list.
+fn columns() -> Vec<TextProp> {
+    [
+        "inventory.column.name",
+        "inventory.column.type",
+        "inventory.column.criticality",
+        "inventory.column.lifecycle",
+        "inventory.column.created-by",
+    ]
+    .into_iter()
+    .map(|key| t(key).into())
+    .collect()
+}
+
 /// `/registers`: the inventory, as the server narrows and sorts it for the person.
 #[component]
 pub fn Register() -> impl IntoView {
@@ -253,7 +280,7 @@ pub fn Register() -> impl IntoView {
             .find(|(name, id)| name == "record" && !id.is_empty())
             .map(|(_, id)| id)
     });
-    let (record, editing) = one(open);
+    let (record, editing, record_retry) = one(open);
     let navigate = use_navigate();
     let scrolling: Scrolling = expect_context();
     let path = use_location().pathname;
@@ -336,26 +363,8 @@ pub fn Register() -> impl IntoView {
             })
             .collect::<Vec<_>>()
     });
-    let columns: Vec<TextProp> = [
-        "inventory.column.name",
-        "inventory.column.type",
-        "inventory.column.criticality",
-        "inventory.column.lifecycle",
-        "inventory.column.created-by",
-    ]
-    .into_iter()
-    .map(|key| t(key).into())
-    .collect();
-    let loading = Signal::derive(move || {
-        list.shown
-            .with(Option::is_none)
-            .then(|| t("inventory.loading"))
-    });
-    let failed = Signal::derive(move || {
-        list.shown
-            .with(|shown| matches!(shown, Some(Err(_))))
-            .then(|| t("inventory.load-failed"))
-    });
+    let state = Signal::derive(move || list.state());
+    let retry = Callback::new(move |()| list.load());
     let count = Signal::derive(move || list.total());
     let added = Callback::new(move |_: Item| {
         adding.set(false);
@@ -372,32 +381,38 @@ pub fn Register() -> impl IntoView {
                         label=t("inventory.add")
                         icon=Icon::Plus
                         capability=Capability::EditRecords
+                        hidden=Signal::derive(move || !state.get().answered())
                         on_press=move |()| adding.set(true)
                     />
                 }
             }
         />
-        <Tabs
-            name=t("nav.registers")
-            tabs=vec![Tab::new(t("inventory.title")).count(count)]
-            selected=0
-            on_select=|_: usize| {}
-        />
-        {list.tools()}
-        <Card title=move || list.heading() hidden=list.nothing_matches()>
-            <Table
-                name=t("inventory.title")
-                columns=columns.clone()
-                rows=rows
-                empty_text=t("inventory.empty")
-                loading=loading
-                error=failed
-                sortable=vec![0]
-                sorted=list.sorted
-                on_row_press=show_row
+        <PageStates
+            state=state
+            on_retry=retry
+            retrying=list.retrying
+            empty=|| view! { <NoPack/> }
+        >
+            <Tabs
+                name=t("nav.registers")
+                tabs=vec![Tab::new(t("inventory.title")).count(count)]
+                selected=0
+                on_select=|_: usize| {}
             />
-        </Card>
-        {list.below()}
+            {list.tools()}
+            <Card title=move || list.heading() hidden=list.nothing_matches()>
+                <Table
+                    name=t("inventory.title")
+                    columns=columns()
+                    rows=rows
+                    empty_text=t("inventory.empty")
+                    sortable=vec![0]
+                    sorted=list.sorted
+                    on_row_press=show_row
+                />
+            </Card>
+            {list.below()}
+        </PageStates>
         <RecordWindow
             terms=TERMS
             open=Signal::derive(move || open.with(Option::is_some))
@@ -405,6 +420,7 @@ pub fn Register() -> impl IntoView {
             on_close=close
             on_open_page=open_page
             on_edit=Callback::new(move |()| editing.set(true))
+            retry=record_retry
         />
         {edit_form(record, editing, changed)}
         {move || {
@@ -435,7 +451,7 @@ pub fn Record() -> impl IntoView {
                 .map(String::from)
         })
     });
-    let (record, editing) = one(id);
+    let (record, editing, retry) = one(id);
     let navigate = use_navigate();
     let back = Callback::new(move |()| records::leave(&navigate, "/registers", false));
     let changed = Callback::new(move |item: Item| {
@@ -451,13 +467,19 @@ pub fn Record() -> impl IntoView {
             record=Signal::derive(move || loaded(record.get()))
             on_back=back
             on_edit=Callback::new(move |()| editing.set(true))
+            retry=retry
         />
         {edit_form(record, editing, changed)}
     }
 }
 
-/// What the server gives for one record, and whether the form that changes it is open.
-type One = (RwSignal<Option<Result<Item, Failure>>>, RwSignal<bool>);
+/// What the server gives for one record, whether the form that changes it is open, and the way
+/// to ask again.
+type One = (
+    RwSignal<Option<Result<Item, Failure>>>,
+    RwSignal<bool>,
+    Retry,
+);
 
 /// The record with the id in `id`, which comes from the address.
 fn one(id: Memo<Option<String>>) -> One {
@@ -470,14 +492,14 @@ fn one(id: Memo<Option<String>>) -> One {
         })
     });
     let record = RwSignal::new(None);
-    load(address, record);
+    let retry = load(address, record);
     let editing = RwSignal::new(false);
     // The form is about the record that was open when it was asked for.
     Effect::new(move |_| {
         id.track();
         editing.set(false);
     });
-    (record, editing)
+    (record, editing, retry)
 }
 
 /// The form that changes the record, while `editing`.

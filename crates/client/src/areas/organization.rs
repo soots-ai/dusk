@@ -26,6 +26,7 @@ use crate::{
     },
     i18n::{t, t_with},
     icons::Icon,
+    page_states::{self, PageStates, Retry, State},
     sign_in::{self, Unreachable},
     Page,
 };
@@ -131,29 +132,44 @@ pub enum OverviewSetup {
     /// Nothing: it is done, it is not this person's to do, or the server has not answered yet.
     #[default]
     Nothing,
+    /// It is this person's to do, and the server has not answered yet.
+    Asking,
     Due,
     /// The server did not say.
     Unknown,
 }
 
-/// Only who may set up asks the server.
-pub fn overview_setup() -> Signal<OverviewSetup> {
+/// Only who may set up asks the server, and can ask again with the returned [`Retry`].
+pub fn overview_setup() -> (Signal<OverviewSetup>, Retry) {
     let allowed = may_set_up();
-    let setup = RwSignal::new(OverviewSetup::default());
+    let setup = RwSignal::new(None::<OverviewSetup>);
+    let busy = RwSignal::new(false);
+    let run = Callback::new(move |()| {
+        busy.set(true);
+        spawn_local(async move {
+            let answer = match fetch().await {
+                Ok(found) if !found.complete => OverviewSetup::Due,
+                Ok(_) | Err(Trouble::NotAllowed) => OverviewSetup::Nothing,
+                Err(_) => OverviewSetup::Unknown,
+            };
+            // The page may be gone by now.
+            let _ = busy.try_set(false);
+            let _ = setup.try_set(Some(answer));
+        });
+    });
     Effect::new(move |_| {
         if allowed.get() == Some(true) {
-            spawn_local(async move {
-                let answer = match fetch().await {
-                    Ok(found) if !found.complete => OverviewSetup::Due,
-                    Ok(_) | Err(Trouble::NotAllowed) => OverviewSetup::Nothing,
-                    Err(_) => OverviewSetup::Unknown,
-                };
-                // The page may be gone by now.
-                let _ = setup.try_set(answer);
-            });
+            setup.set(None);
+            run.run(());
         }
     });
-    setup.into()
+    let shown = Signal::derive(move || {
+        setup.get().unwrap_or(match allowed.get() {
+            Some(true) => OverviewSetup::Asking,
+            _ => OverviewSetup::Nothing,
+        })
+    });
+    (shown, Retry { run, busy })
 }
 
 /// The item of the overview's list while the setup is due. `open` is given the setup page's path.
@@ -212,7 +228,12 @@ fn SetupPage() -> impl IntoView {
         _ if refused.get() => only_administrators().into_any(),
         Some(false) => only_administrators().into_any(),
         Some(true) => view! { <Steps refused=refused/> }.into_any(),
-        None => view! { <Unreachable/> }.into_any(),
+        // No heading yet: which one it is depends on what the server says.
+        None => view! {
+            <Unreachable/>
+            <PageStates/>
+        }
+        .into_any(),
     }
 }
 
@@ -342,23 +363,25 @@ impl Form {
 #[component]
 fn Steps(refused: RwSignal<bool>) -> impl IntoView {
     let form = Form::new(refused);
-    // `Some(false)`: the server did not say.
-    let loaded = RwSignal::new(None::<bool>);
-    spawn_local(async move {
-        let answer = fetch().await;
-        // The page may be gone by now.
-        if loaded.try_get_untracked().is_none() {
-            return;
-        }
-        match answer {
-            Ok(setup) => {
-                form.show(setup);
-                loaded.set(Some(true));
+    // `Err`: the server did not say.
+    let loaded = RwSignal::new(None::<Result<(), ()>>);
+    let retry = page_states::load(
+        move || async move {
+            match fetch().await {
+                // Unless the page is gone by now.
+                Ok(setup) if loaded.try_get_untracked().is_some() => {
+                    form.show(setup);
+                    Ok(())
+                }
+                Err(Trouble::NotAllowed) => {
+                    let _ = refused.try_set(true);
+                    Ok(())
+                }
+                _ => Err(()),
             }
-            Err(Trouble::NotAllowed) => refused.set(true),
-            Err(_) => loaded.set(Some(false)),
-        }
-    });
+        },
+        loaded,
+    );
     let navigate = use_navigate();
     let leave = StoredValue::new_local(move |said: &'static str| {
         SAID.set(Some(said));
@@ -366,14 +389,17 @@ fn Steps(refused: RwSignal<bool>) -> impl IntoView {
     });
     let step = Memo::new(move |_| form.step.get());
 
-    move || match loaded.get() {
-        None => ().into_any(),
-        Some(false) => view! {
+    // A memo: another failed try leaves the button, and the focus on it, where they are.
+    let state = Memo::new(move |_| loaded.with(|loaded| State::of(loaded.as_ref(), |()| false)));
+
+    move || match state.get() {
+        State::Failed => view! {
             {heading()}
-            <p class="state">{t("organization.load-failed")}</p>
+            <PageStates state=State::Failed on_retry=retry.run retrying=retry.busy/>
         }
         .into_any(),
-        Some(true) => {
+        State::Loading => view! { <PageStates state=State::Loading/> }.into_any(),
+        State::Empty | State::Ready => {
             let step = step.get();
             let description = t_with("organization.step", &[("count", &step.to_string())]);
             let save = move || {

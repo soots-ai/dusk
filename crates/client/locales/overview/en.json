@@ -1,11 +1,8 @@
 {
   "nav.overview": "Overview",
-  "overview.loading": "Loading",
-  "overview.load-failed": "This could not be loaded. Reload the page to try again.",
   "overview.attention.title": "Needs attention",
   "overview.attention.one": "1 item",
   "overview.attention.many": "{count} items",
-  "overview.attention.none": "Nothing is blocked.",
   "overview.attention.task": "Task blocked",
   "overview.attention.detail": "{title} · {blocker}",
   "overview.attention.open": "Open",

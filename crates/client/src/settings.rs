@@ -15,7 +15,7 @@ use crate::{
     i18n::t,
     icons::Icon,
     invitation_domains::InvitationDomains,
-    sign_in::SessionCheck,
+    page_states::PageStates,
     Page,
 };
 
@@ -168,7 +168,6 @@ fn opened(requested: Option<&Section>, person: Capabilities) -> Option<&'static 
 #[component]
 fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoView {
     let person: Capabilities = expect_context();
-    let unreachable = expect_context::<SessionCheck>().unreachable();
     let open = Memo::new(move |_| opened(requested, person));
 
     // The address of a section that is not the person's becomes that of what shows instead.
@@ -242,20 +241,24 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
     let body = move || {
         let open = open.get();
         let shown = open.and_then(section_view);
-        // `/settings` itself keeps the account, and with it the way to sign out, also when the
-        // server cannot say what else the person may open: the account takes nothing.
-        let below = open.map_or_else(|| unreachable.get(), |open| open != ACCOUNT.href);
+        // `/settings` itself has the account, and with it the way to sign out, below the section
+        // that it opens.
+        let below = open.is_some_and(|open| open != ACCOUNT.href);
         let account = (requested.is_none() && below).then(|| view! { <Account/> });
         (shown, account)
     };
 
     view! {
         <Page title=t("nav.settings")/>
-        <div class="setlay">
-            <nav class="setnav" aria-label=t("nav.settings")>
-                {GROUPS.iter().map(group).collect_view()}
-            </nav>
-            <div class="setbody">{body}</div>
-        </div>
+        <PageStates children=ChildrenFn::to_children(move || {
+            view! {
+                <div class="setlay">
+                    <nav class="setnav" aria-label=t("nav.settings")>
+                        {GROUPS.iter().map(group).collect_view()}
+                    </nav>
+                    <div class="setbody">{body}</div>
+                </div>
+            }
+        })/>
     }
 }

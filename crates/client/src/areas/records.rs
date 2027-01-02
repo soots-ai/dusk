@@ -8,11 +8,14 @@ use super::{Area, OpenRecord};
 use crate::{
     capability::Capability,
     components::{
+        banner::{Banner, MessageKind},
         button::{Button, ButtonKind},
         side_panel::SidePanel,
     },
-    i18n::t,
+    i18n::{t, t_with},
     icons::Icon,
+    page_states::{confirmed, confirmed_once, PageStates, Retry, State as PageState},
+    sign_in::Unreachable,
     Page,
 };
 
@@ -125,9 +128,20 @@ fn body(terms: Terms, detail: Detail) -> impl IntoView {
     }
 }
 
-/// Whether a record is shown, which changes less often than what it holds.
-fn is_shown(record: Signal<Loaded>) -> Memo<bool> {
-    Memo::new(move |_| record.with(|record| matches!(record, Some(Ok(_)))))
+/// What there is of the open record. It changes less often than what the record holds, so that a
+/// retry that fails again leaves the button, and the focus on it, where they are. Until the
+/// session is confirmed it is loading, whatever the server gave for the record.
+fn progress(record: Signal<Loaded>, confirmed: Memo<bool>) -> Memo<Result<PageState, Problem>> {
+    Memo::new(move |_| {
+        if !confirmed.get() {
+            return Ok(PageState::Loading);
+        }
+        record.with(|record| match record {
+            None => Ok(PageState::Loading),
+            Some(Err(problem)) => Err(*problem),
+            Some(Ok(_)) => Ok(PageState::Ready),
+        })
+    })
 }
 
 /// The side window over a list.
@@ -139,8 +153,14 @@ pub fn RecordWindow(
     on_close: Callback<()>,
     on_open_page: Callback<()>,
     on_edit: Callback<()>,
+    /// Asks for the record again after it could not be had.
+    retry: Retry,
 ) -> impl IntoView {
+    let confirmed = confirmed();
     let title = move || {
+        if !confirmed.get() {
+            return t(terms.name);
+        }
         record.with(|record| match record {
             None => t("records.loading"),
             Some(Err(Problem::Hidden)) => t("records.hidden"),
@@ -148,7 +168,9 @@ pub fn RecordWindow(
             Some(Ok(detail)) => detail.name.clone(),
         })
     };
-    let shown = is_shown(record);
+    let progress = progress(record, confirmed);
+    let opened = confirmed_once();
+    let shown = Memo::new(move |_| progress.get() == Ok(PageState::Ready));
     let description = Signal::derive(move || shown.get().then(|| t(terms.subtitle)));
     let footer = ViewFn::from(move || {
         view! {
@@ -179,23 +201,40 @@ pub fn RecordWindow(
 
     view! {
         <SidePanel
-            open=open
+            open=Signal::derive(move || open.get() && opened.get())
             title=TextProp::from(title)
             close_label=t("records.close")
             on_close=on_close
             description=description
             footer=Some(footer)
         >
-            {move || match record.get() {
-                None => None,
-                Some(Err(problem)) => {
-                    let why = match problem {
-                        Problem::Hidden => "records.hidden-why",
-                        Problem::Failed => "records.load-failed",
-                    };
-                    Some(view! { <p class="state">{t(why)}</p> }.into_any())
+            {move || match progress.get() {
+                Err(Problem::Hidden) => {
+                    view! { <p class="state">{t("records.hidden-why")}</p> }.into_any()
                 }
-                Some(Ok(detail)) => Some(body(terms, detail).into_any()),
+                Err(Problem::Failed) => {
+                    view! {
+                        <Banner
+                            text=t("records.load-failed")
+                            kind=MessageKind::Error
+                            close_label=t("state.retry")
+                            on_close=retry.run
+                            loading=retry.busy
+                        />
+                    }
+                        .into_any()
+                }
+                Ok(PageState::Ready) => {
+                    (move || record.get().and_then(Result::ok).map(|detail| body(terms, detail)))
+                        .into_any()
+                }
+                Ok(_) => {
+                    view! {
+                        <Unreachable/>
+                        <PageStates state=PageState::Loading/>
+                    }
+                        .into_any()
+                }
             }}
         </SidePanel>
     }
@@ -208,6 +247,8 @@ pub fn RecordPage(
     record: Signal<Loaded>,
     on_back: Callback<()>,
     on_edit: Callback<()>,
+    /// Asks for the record again after it could not be had.
+    retry: Retry,
 ) -> impl IntoView {
     let back = move || {
         view! {
@@ -219,20 +260,8 @@ pub fn RecordPage(
             />
         }
     };
-    move || match record.get() {
-        None => view! { <p class="state">{t("records.loading")}</p> }.into_any(),
-        Some(Err(problem)) => {
-            let (title, why) = match problem {
-                Problem::Hidden => ("records.hidden", "records.hidden-why"),
-                Problem::Failed => (terms.name, "records.load-failed"),
-            };
-            view! {
-                <Page title=t(title) actions=back/>
-                <p class="state">{t(why)}</p>
-            }
-            .into_any()
-        }
-        Some(Ok(detail)) => view! {
+    let shown = move |detail: Detail| {
+        view! {
             <Page
                 title=detail.name.clone()
                 description=t(terms.subtitle)
@@ -252,6 +281,40 @@ pub fn RecordPage(
             <div class="record-card">
                 <div class="record-card-body">{body(terms, detail)}</div>
             </div>
+        }
+    };
+    let confirmed = confirmed();
+    let progress = progress(record, confirmed);
+    // Nor does the name of the tab keep the record's when the session cannot be checked.
+    Effect::new(move |before: Option<bool>| {
+        let now = confirmed.get();
+        if before == Some(true) && !now {
+            document().set_title(&t_with("page.title", &[("page", &t(terms.name))]));
+        }
+        now
+    });
+
+    move || match progress.get() {
+        Err(Problem::Hidden) => view! {
+            <Page title=t("records.hidden") actions=back/>
+            <p class="state">{t("records.hidden-why")}</p>
+        }
+        .into_any(),
+        Err(Problem::Failed) => view! {
+            <Page title=t(terms.name) actions=back/>
+            <PageStates
+                state=PageState::Failed
+                failed=t("records.load-failed")
+                on_retry=retry.run
+                retrying=retry.busy
+            />
+        }
+        .into_any(),
+        Ok(PageState::Ready) => (move || record.get().and_then(Result::ok).map(shown)).into_any(),
+        // No heading yet: its text is the record's name.
+        Ok(_) => view! {
+            <Unreachable/>
+            <PageStates state=PageState::Loading/>
         }
         .into_any(),
     }
