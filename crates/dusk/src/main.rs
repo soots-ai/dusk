@@ -32,6 +32,7 @@ mod registry;
 #[cfg(test)]
 mod second_component;
 mod security_events;
+mod security_settings;
 mod session;
 mod settings;
 #[cfg(test)]

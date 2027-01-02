@@ -6,6 +6,8 @@
   "overview.attention.task": "Taak geblokkeerd",
   "overview.attention.detail": "{title} · {blocker}",
   "overview.attention.open": "Openen",
+  "overview.mfa-off.title": "MFA staat uit",
+  "overview.mfa-off.description": "Wachtwoorden zijn weer toegestaan. Zet het aan in Instellingen.",
   "overview.unlimited.title": "Uitnodigingen zijn niet beperkt tot je domeinen",
   "overview.unlimited.description": "Eigenaren en beheerders kunnen elk e-mailadres uitnodigen. Zet de beperking aan in Instellingen.",
   "overview.help.intro": "Hoe je werk er vandaag voor staat en wat nu aandacht vraagt.",

@@ -60,7 +60,7 @@ force_mfa = true
 
 [lifetimes]
 session_renew_mfa = true
-refresh_token_lifetime = 43200
+refresh_token_lifetime = 604800
 magic_link_pwd_first = 259200
 magic_link_pwd_reset = 1800
 
@@ -129,6 +129,7 @@ def identity_files(identity, ports):
             rights("Sessions", "read", "delete"),
         ],
         "dusk-password-policy": [rights("Secrets", "update")],
+        "dusk-mfa": [rights("Clients", "read", "update")],
         "dusk-recovery": [rights("Users", "read", "delete"), rights("Sessions", "delete")],
     }
     entries = []

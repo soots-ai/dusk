@@ -54,6 +54,7 @@ use crate::{
     invite::{self, Accounts},
     ready::Database,
     refusal::Guard,
+    security_settings::{self, SecuritySettings},
     session::{self, Due, End, Person, Refusal, Renewed, SignedIn},
     sign_out,
 };
@@ -532,7 +533,7 @@ impl SignIn {
         if claims.subject().as_str() != subject {
             return Ok(Refreshed::Refused);
         }
-        if !with_mfa(&claims) {
+        if !with_mfa(&claims) && self.security_settings().await?.mfa_required {
             return Ok(Refreshed::NoMfa);
         }
         // The access token's time runs from when it was made, which a late answer is long after.
@@ -578,7 +579,7 @@ impl SignIn {
     }
 
     /// Makes an invited person active who did not join yet, once the identity provider shows a
-    /// passkey of the account.
+    /// passkey of the account. While MFA is off, the sign in with a password is enough.
     async fn join(
         &self,
         connection: &mut PgConnection,
@@ -594,13 +595,26 @@ impl SignIn {
         let passkeys = self.accounts()?.passkeys(subject).await;
         let passkeys =
             passkeys.map_err(|_| Unavailable("the identity provider did not list the passkeys"))?;
-        if passkeys == 0 {
+        if passkeys == 0 && security_settings::read(connection).await?.mfa_required {
             return Ok(());
         }
         Ok(invite::join(connection, issuer, email, subject, passkeys).await?)
     }
 
-    fn identity(&self) -> Result<&PathBuf, Unavailable> {
+    /// Where the identity provider listens for this server.
+    pub fn identity_provider(&self) -> Authority {
+        self.identity_provider.clone()
+    }
+
+    async fn security_settings(&self) -> Result<SecuritySettings, Unavailable> {
+        let (_turn, mut connection) = self.connect().await?;
+        let settings = security_settings::read(&mut connection).await?;
+        let _ = connection.close().await;
+        Ok(settings)
+    }
+
+    /// The folder of the image's identity provider, with the keys.
+    pub fn identity(&self) -> Result<&PathBuf, Unavailable> {
         self.identity
             .as_ref()
             .ok_or(Unavailable("there is no folder of the identity provider"))
@@ -647,6 +661,25 @@ impl SignIn {
         )
     }
 
+    /// Whether a sign in may give a session now that MFA is required: the claims say MFA, and it
+    /// did not begin while MFA was off. The identity provider fills `amr` from the account as it
+    /// is when the code is exchanged, so the claims alone can tell too much of such a sign in.
+    fn with_required_mfa(
+        &self,
+        claims: &SessionClaims,
+        attempt: &Attempt,
+        settings: SecuritySettings,
+    ) -> Result<bool, Unavailable> {
+        if !with_mfa(claims) {
+            return Ok(false);
+        }
+        let Some(since) = settings.mfa_since else {
+            return Ok(true);
+        };
+        let began = started(&self.client_secret()?, &attempt.state, &attempt.nonce);
+        Ok(began.is_some_and(|began| i64::try_from(began).is_ok_and(|began| began >= since)))
+    }
+
     /// Exchanges the code for tokens, checks who they name and makes the session. Returns the
     /// value for its cookie, or why that person gets none.
     async fn complete(
@@ -684,7 +717,8 @@ impl SignIn {
             .set_allowed_algs([CoreJwsSigningAlgorithm::EdDsa]);
         let claims = claims(&id_token, &verifier, &Nonce::new(attempt.nonce.clone()))?;
         // Before anything is recorded, a joining person included.
-        if !with_mfa(&claims) {
+        let settings = self.security_settings().await?;
+        if settings.mfa_required && !self.with_required_mfa(&claims, &attempt, settings)? {
             return Ok(Err(refused_without_mfa()));
         }
         let methods = claims.auth_method_refs().into_iter().flatten();

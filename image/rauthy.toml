@@ -37,9 +37,9 @@ force_mfa = true
 
 [lifetimes]
 session_renew_mfa = true
-# In seconds, after the access token expires: 12 hours, so that a session of Dusk, which ends 12
-# hours after the sign in, can be renewed for as long as it lasts.
-refresh_token_lifetime = 43200
+# In seconds, after the access token expires: 7 days, so that a session of Dusk, which lasts at
+# most that long after the sign in, can be renewed for as long as it lasts.
+refresh_token_lifetime = 604800
 # In seconds: the link that sets up a new account lives 3 days, as long as an invitation.
 magic_link_pwd_first = 259200
 # And a link that `dusk recover` prints lives 30 minutes.

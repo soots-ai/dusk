@@ -142,6 +142,7 @@ if [ -f "$first_start" ] || [ ! -d "$identity/data" ]; then
   add_key dusk-install '{"group":"Users","access_rights":["read","create","delete"]}' "$(($(date +%s) + 86400))"
   add_key dusk '{"group":"Users","access_rights":["read","create","update","delete"]},{"group":"Sessions","access_rights":["read","delete"]}'
   add_key dusk-password-policy '{"group":"Secrets","access_rights":["update"]}'
+  add_key dusk-mfa '{"group":"Clients","access_rights":["read","update"]}'
   add_key dusk-recovery '{"group":"Users","access_rights":["read","delete"]},{"group":"Sessions","access_rights":["delete"]}'
   (IFS=,; printf '[%s]\n' "${entries[*]}") > "$bootstrap/api_keys.json"
   add_client

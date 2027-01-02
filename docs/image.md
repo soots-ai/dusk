@@ -43,12 +43,15 @@ From the first start on:
 - nobody can register themselves;
 - no password can be saved: the password policy asks for at least 128 and at most 8 characters.
 
+An administrator can [turn MFA off](sign-in.md#turn-mfa-off-and-on), which lifts the first and the
+last of these until it is turned on again.
+
 ### API keys
 
 The first start also creates Dusk's own client at the identity provider, for [sign in](sign-in.md).
 Its secret is in `identity/keys/dusk-client`, which only its owner can read.
 
-The first start creates four API keys of the identity provider. A key file holds one line,
+The first start creates five API keys of the identity provider. A key file holds one line,
 `<name>$<value>`, and only its owner can read it. A request carries that line in the header
 `Authorization: API-Key <name>$<value>`. No key is in the log.
 
@@ -57,6 +60,7 @@ The first start creates four API keys of the identity provider. A key file holds
 | `dusk-install` | the first start only; it lives one day | users: read, create, delete | removed when the first start is done |
 | `dusk` | the day to day work of Dusk | users: read, create, update, delete; sessions: read, delete | `identity/keys/dusk` |
 | `dusk-password-policy` | updating the password policy | secrets: update, which is what the password policy takes | `identity/keys/dusk-password-policy` |
+| `dusk-mfa` | [turning MFA off and on](sign-in.md#turn-mfa-off-and-on): whether Dusk's client asks for it | clients: read, update | `identity/keys/dusk-mfa` |
 | `dusk-recovery` | [recovery](#recover-an-administrator), on the host | users: read, delete; sessions: delete | `identity/keys/dusk-recovery` |
 
 For example, in the image the recovery key is in `/var/lib/dusk/identity/keys/dusk-recovery`.

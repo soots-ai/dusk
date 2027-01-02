@@ -12,7 +12,7 @@
   "signed-out.revoked.title": "Your session was ended",
   "signed-out.revoked.description": "An administrator ended this session. Sign in again to continue.",
   "signed-out.expired.title": "Your session has ended",
-  "signed-out.expired.description": "For your security, sessions end after 12 hours. Sign in again to continue where you were.",
+  "signed-out.expired.description": "For your security, sessions end after a set time. Sign in again to continue where you were.",
   "signed-out.suspended.title": "Your access is suspended",
   "signed-out.suspended.description": "You cannot sign in to your organization right now. Ask an administrator of your organization.",
   "unreachable.title": "Can't reach the server",

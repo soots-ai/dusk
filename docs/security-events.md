@@ -19,6 +19,9 @@ before. So a change or a removal shows when the hashes are computed again.
 | `organization.changed` | a later change of the organization's name or domains | the person who made it | as above, the new values |
 | `invitation_limit.turned_off` | [invitations are no longer limited](invitations.md#limit-to-the-organizations-domains) to the organization's domains | the person who switched it | `{}` |
 | `invitation_limit.turned_on` | invitations are limited to the domains again | the person who switched it | `{}` |
+| `mfa_requirement.changed` | [MFA is turned off or on](sign-in.md#turn-mfa-off-and-on) | the person who switched it | `{"old":"on","new":"off"}`, or the other way |
+| `confirmation_strength.changed` | the [confirmation strength](sign-in.md#confirmation-strength) is changed | the person who changed it | `{"old":"standard","new":"strict"}`, or the other way |
+| `session_length.changed` | the [maximum session length](sign-in.md#maximum-session-length) is changed | the person who changed it | `{"old":12,"new":8}`, in hours |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 For `account.recovery` the outcome is `refused` when the run changed nothing. A run that goes
@@ -43,7 +46,7 @@ sees that the list is not available for their role.
 | When | `occurred_at` in UTC, as `YYYY-MM-DD HH:MM`. The filters take these days |
 | Who | the email address of the acting person, or that it was the server's console |
 | Action | the action in words. Every [refusal](refusals.md) is **Action denied** |
-| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, and an invitation's `invitation` or `account` shows as the invited email address |
+| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, an invitation's `invitation` or `account` shows as the invited email address, and a changed setting as `old → new` |
 | Hash | the first 8 hexadecimal digits of `hash` |
 
 The newest event is first. **Save for next time** keeps the search and the filters of the signed

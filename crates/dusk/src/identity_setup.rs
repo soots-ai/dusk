@@ -1,7 +1,8 @@
-//! The first start setup of the identity provider of the image: it removes the default
+//! The setup of the identity provider of the image. At its first start it removes the default
 //! administrator and sets a password policy under which no password can be saved.
 //! image/start.sh creates the keys and marks the first start as pending until this is done.
-//! No request, header or answer is logged: they can hold a key.
+//! Later it lifts that block and no longer asks for MFA, or does both again, as the security
+//! settings say. No request, header or answer is logged: they can hold a key.
 
 use std::{
     fs, io,
@@ -14,15 +15,25 @@ use axum::{
     http::{header, uri::Authority, HeaderValue, Method, Request, StatusCode},
 };
 use hyper_util::{client::legacy::Client, rt::TokioExecutor};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tokio::time::{sleep, timeout};
+
+use crate::sign_in::CLIENT_ID;
 
 /// The file in the identity provider's folder that exists until its first start is complete.
 pub const PENDING: &str = "first-start";
 /// The default administrator of an empty identity provider.
 const DEFAULT_ADMINISTRATOR: &str = "admin@localhost";
 /// No password is both this long and this short.
-const PASSWORD_POLICY: &str = r#"{"length_min":128,"length_max":8}"#;
+const PASSWORDS_BLOCKED: &str = r#"{"length_min":128,"length_max":8}"#;
+/// What a password takes while MFA is off: the identity provider's own default. It is kept here
+/// because no key of Dusk can read the policy.
+const PASSWORDS_ALLOWED: &str = concat!(
+    r#"{"length_min":14,"length_max":128,"include_lower_case":1,"include_upper_case":1,"#,
+    r#""include_digits":1,"include_special":1,"valid_days":180,"not_recently_used":3}"#,
+);
+/// The key that changes whether Dusk's client asks for MFA, below the identity provider's folder.
+const CLIENT_KEY: &str = "keys/dusk-mfa";
 /// How long the identity provider has to answer one request.
 const LIMIT: Duration = Duration::from_secs(10);
 /// How long to wait before the next attempt.
@@ -60,21 +71,88 @@ async fn set_up(identity: &Path, provider: &Provider) -> Result<(), String> {
     let install = key(&keys.join("dusk-install"))?;
     remove_default_administrator(provider, &install).await?;
 
-    let policy = key(&keys.join("dusk-password-policy"))?;
-    let path = "/auth/v1/password_policy";
-    let (status, _) = provider
-        .send(Method::PUT, path, Some(&policy), PASSWORD_POLICY)
-        .await
-        .ok_or("set the password policy: no answer")?;
-    if status != StatusCode::OK {
-        return Err(format!("set the password policy: status {status}"));
-    }
+    set_password_policy(identity, provider, PASSWORDS_BLOCKED).await?;
 
     // The install key has done its work, and the file that gave the keys to the provider too.
     remove(&keys.join("dusk-install"))?;
     remove(&identity.join("bootstrap/api_keys.json"))?;
     remove(&identity.join("bootstrap/clients.json"))?;
     remove(&identity.join(PENDING))
+}
+
+async fn set_password_policy(
+    identity: &Path,
+    provider: &Provider,
+    policy: &str,
+) -> Result<(), String> {
+    let key = key(&identity.join("keys/dusk-password-policy"))?;
+    let path = "/auth/v1/password_policy";
+    let (status, _) = provider
+        .send(Method::PUT, path, Some(&key), policy)
+        .await
+        .ok_or("set the password policy: no answer")?;
+    if status != StatusCode::OK {
+        return Err(format!("set the password policy: status {status}"));
+    }
+    Ok(())
+}
+
+/// Whether the deployment has the key that turning MFA off takes.
+pub fn can_change_mfa(identity: &Path) -> bool {
+    identity.join(CLIENT_KEY).exists()
+}
+
+/// With `required`, Dusk's client asks for MFA and no password can be saved. Without it, the
+/// client does not ask and a password that follows the policy can be saved. On an error one of
+/// the two can be done and the other not.
+pub async fn require_mfa(
+    identity: &Path,
+    provider: Authority,
+    required: bool,
+) -> Result<(), String> {
+    let provider = Provider::new(provider);
+    // Read before anything changes.
+    let client_key = key(&identity.join(CLIENT_KEY))?;
+    key(&identity.join("keys/dusk-password-policy"))?;
+    if required {
+        set_client_mfa(&provider, &client_key, required).await?;
+        set_password_policy(identity, &provider, PASSWORDS_BLOCKED).await
+    } else {
+        set_password_policy(identity, &provider, PASSWORDS_ALLOWED).await?;
+        set_client_mfa(&provider, &client_key, required).await
+    }
+}
+
+/// Changes `force_mfa` of Dusk's client, and nothing else of it.
+async fn set_client_mfa(
+    provider: &Provider,
+    key: &HeaderValue,
+    required: bool,
+) -> Result<(), String> {
+    let path = format!("/auth/v1/clients/{CLIENT_ID}");
+    let (status, client) = provider
+        .send(Method::GET, &path, Some(key), "")
+        .await
+        .ok_or("read the client of Dusk: no answer")?;
+    if status != StatusCode::OK {
+        return Err(format!("read the client of Dusk: status {status}"));
+    }
+    let mut client: Map<String, Value> =
+        serde_json::from_slice(&client).map_err(|_| "read the client of Dusk: not a client")?;
+    client.insert("force_mfa".to_string(), required.into());
+    let (status, _) = provider
+        .send(
+            Method::PUT,
+            &path,
+            Some(key),
+            Value::from(client).to_string(),
+        )
+        .await
+        .ok_or("change the client of Dusk: no answer")?;
+    if status != StatusCode::OK {
+        return Err(format!("change the client of Dusk: status {status}"));
+    }
+    Ok(())
 }
 
 async fn remove_default_administrator(

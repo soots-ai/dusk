@@ -8,7 +8,7 @@ use leptos_router::{
 
 use crate::{
     account::Account,
-    areas::{route, Invitations, SecurityEvents},
+    areas::{route, Invitations, SecurityEvents, SecuritySettings},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
     default_language::DefaultLanguage,
@@ -57,6 +57,13 @@ const PEOPLE: Section = Section {
     label: "settings.people.title",
     icon: Icon::Users,
     capability: Some(Capability::InvitePerson),
+};
+
+const SECURITY: Section = Section {
+    href: "/settings/security",
+    label: "settings.security.title",
+    icon: Icon::Shield,
+    capability: Some(Capability::ReadSecurityEvents),
 };
 
 /// The one section that also shows at its address to a person who may not open it: it says so.
@@ -109,15 +116,7 @@ const GROUPS: &[Group] = &[
     },
     Group {
         label: "settings.group.security",
-        sections: &[
-            Section {
-                href: "/settings/security",
-                label: "settings.security.title",
-                icon: Icon::Shield,
-                capability: Some(Capability::ReadSecurityEvents),
-            },
-            EVENTS,
-        ],
+        sections: &[SECURITY, EVENTS],
     },
     Group {
         label: "settings.group.reference",
@@ -223,6 +222,8 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
             view! { <Account/> }.into_any()
         } else if section.href == EVENTS.href {
             view! { <SecurityEvents/> }.into_any()
+        } else if section.href == SECURITY.href {
+            view! { <SecuritySettings/> }.into_any()
         } else if section.href == INVITES.href {
             view! { <Invitations/> }.into_any()
         } else if section.href == ORGANIZATION.href {

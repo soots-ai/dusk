@@ -25,8 +25,9 @@ A person is found by **issuer and subject together**, never by email address. Ap
 
 Dusk is the client `dusk` at the identity provider. It is confidential, asks for MFA and has the
 authorization code flow, with refresh tokens to [renew a session](#renewal). The identity provider
-gets it at its first start, and Dusk does not change it later. So start with a new data folder when
-yours was first started with an earlier version of Dusk:
+gets it at its first start. Later Dusk changes only whether it asks for MFA, as the
+[security settings](#security-settings) say. So start with a new data folder when yours was first
+started with an earlier version of Dusk:
 
 - without the client, sign in answers 503;
 - with a client that has no refresh tokens, a person can sign in, but the session ends at its
@@ -34,17 +35,88 @@ yours was first started with an earlier version of Dusk:
 
 ## MFA
 
-Every session needs MFA. At the sign in and at every [renewal](#renewal), the `amr` claim of the ID
-token must be a list of texts that holds `mfa`. Otherwise the server refuses: also when the claim
-is missing or cannot be read, and when a renewal gives no ID token. A refused sign in makes no
-session and leads to `/signed-out?reason=revoked`. A refused renewal ends the session with
-`mfa_missing`, and the next request gets 403. Nothing that the browser sends changes this, and no
-setting turns it off.
+Every session needs MFA, unless an administrator [turned it off](#turn-mfa-off-and-on). At the
+sign in and at every [renewal](#renewal), the `amr` claim of the ID token must be a list of texts
+that holds `mfa`. Otherwise the server refuses: also when the claim is missing or cannot be read,
+and when a renewal gives no ID token. A refused sign in makes no session and leads to
+`/signed-out?reason=revoked`. A refused renewal ends the session with `mfa_missing`, and the next
+request gets 403. Nothing that the browser sends changes this.
 
 The identity provider fills `amr` from the account at the moment it hands out tokens: a code that
 it gave before the account had a passkey says `mfa` when it is exchanged after one was enrolled.
-So the client `dusk` must keep asking for MFA (`force_mfa`), which keeps a session without it
-from getting any code.
+So while MFA is required, the client `dusk` asks for MFA (`force_mfa`), which keeps a session
+without it from getting any code.
+
+## Security settings
+
+In **Settings**, **Organization security**, at `/settings/security`, an administrator (the capability
+`manage_security`) changes three settings of the whole organization:
+
+| Setting | Values | Default |
+|---|---|---|
+| Require MFA | on, off | on |
+| Confirmation strength | Standard, Strict | Standard |
+| Maximum session length | 8 hours, 12 hours, 24 hours, 7 days | 12 hours |
+
+Owners see the values and cannot change them. Members and viewers do not have the section. Every
+change is a [security event](security-events.md) with the old and the new value. Turning MFA off,
+going back to Standard and choosing 7 days ask for a confirmation first.
+
+### Turn MFA off and on
+
+While MFA is **off**:
+
+- new people can set a password instead of a passkey, through an invitation or a
+  [`dusk recover`](image.md#recover-an-administrator) link, and sign in with it. A password takes
+  14 to 128 characters with a lowercase letter, a capital, a digit and another character, is not one
+  of the last 3 and expires after 180 days;
+- a sign in and a renewal give a session also without MFA, and an invited person
+  [joins](#joining) without a passkey;
+- people with a passkey are not affected;
+- the Overview of an administrator says **MFA is turned off** under **Needs attention**.
+
+Turning it **on** again needs no confirmation. No password can be saved any more, every session
+without MFA ends at once with the reason `mfa_required`, and a sign in that began while MFA was off
+gives no session. Sessions with MFA go on. A person who has only a password gets no session until
+their account has a passkey.
+
+For both, Dusk changes the password policy at the identity provider, and whether its client `dusk`
+asks for MFA (`force_mfa`). When the identity provider cannot be told, the setting stays as it was
+and the page says that it did not work. Dusk tells it again at its next start.
+
+Both changes take the keys [`dusk-password-policy` and `dusk-mfa`](image.md#api-keys). The
+identity provider gets its keys at its first start only, so a deployment that was first started
+with an earlier version of Dusk has no `dusk-mfa`: MFA stays required, and turning it off does not
+work. To turn it off, start with a new data folder. The other two settings work without that.
+
+### Confirmation strength
+
+With **Strict**, a confirmation needs a [recent sign in](#recent-sign-in): turning MFA off, going
+back to Standard and choosing 7 days. Without one the page asks the person to sign in again, and
+nothing changes. Only a sign in with a passkey counts, so a person who signed in with a password
+cannot confirm. With Standard these changes need no recent sign in.
+
+### Maximum session length
+
+It counts for sessions made after the change: a running session keeps its `expires_at`. The refresh
+tokens of the identity provider live 7 days, so that a session of any length can be
+[renewed](#renewal) until it ends.
+
+### The endpoint
+
+`GET /api/security-settings` answers a person with `read_security_events`, such as
+`{"mfa_required":true,"strength":"standard","session_hours":12}`. `POST /api/security-settings`
+changes one of them, with a body such as `{"mfa_required":false}`, `{"strength":"strict"}` or
+`{"session_hours":8}`:
+
+| Status | Meaning |
+|---|---|
+| 204 | the change is made, or the value was set already |
+| 400 | the body names no setting and value |
+| 401 | no session |
+| 403 | the person lacks `manage_security`, which is recorded, or the request is from another website |
+| 403 `{"reason": "sign_in_not_recent"}` | the confirmation is Strict and the sign in is not recent |
+| 503 | the database or the identity provider cannot be asked; the setting stays as it was |
 
 ## Passkeys
 
@@ -61,8 +133,9 @@ returns to the page. To try it with a real device, see
 ## The session
 
 The cookie is `__Host-dusk_session`: HTTP only, secure and `SameSite=Lax`. It holds a random value,
-of which the database keeps only the hash. A session ends **12 hours after the sign in**, whatever
-happens in between. A second cookie, `__Host-dusk_sign_in`, exists only while a sign in runs: it
+of which the database keeps only the hash. A session ends at the latest its
+[maximum length](#maximum-session-length) after the sign in, **12 hours** unless an administrator
+chose another, whatever happens in between. A second cookie, `__Host-dusk_sign_in`, exists only while a sign in runs: it
 binds the answer of the identity provider to the browser that began it.
 
 The server checks on **every request** that the person is active and still linked to the account,
@@ -161,7 +234,7 @@ The table `session` holds one row for each session:
 | `access_token`, `id_token`, `refresh_token` | The tokens of the identity provider, never sent to the browser or logged |
 | `issued_at` | When the person signed in |
 | `passkey_at` | When the person used the passkey in that sign in; empty when they did not. See [Recent sign in](#recent-sign-in) |
-| `expires_at` | When the session ends at the latest: 12 hours after `issued_at` |
+| `expires_at` | When the session ends at the latest: the [maximum session length](#maximum-session-length) of that moment after `issued_at` |
 | `last_seen_at` | The last request that the database allowed |
 | `renew_at` | From when the next request renews the session |
 | `auth_methods` | How the person signed in: the `amr` claim of the ID token |
@@ -180,6 +253,7 @@ A row is deleted at a sign in, once it is a day past `expires_at`.
 | `recovery` | [`dusk recover`](image.md#recover-an-administrator) was run for the person |
 | `refresh_refused` | the identity provider refused to renew it, or there was no refresh token to renew it with |
 | `mfa_missing` | a renewal did not say that [MFA](#mfa) was used |
+| `mfa_required` | [MFA was turned on](#turn-mfa-off-and-on) again, and the session was made without it |
 | `account_unavailable` | the account is disabled at the identity provider, or deleted there |
 | `person_suspended` | the person is suspended |
 | `person_removed` | the person is removed |
@@ -209,7 +283,7 @@ docker exec dusk psql -c "UPDATE session SET expires_at = now() - interval '1 mi
 |---|---|---|---|
 | 200 | `{"id": …, "email": …, "capabilities": […]}` | The person who is signed in, and [what they may do](#what-a-person-sees) | shows the workspace |
 | 401 | `{"reason": "none"}` | No session, also after a [sign out](#sign-out) | goes to `/signin` |
-| 401 | `{"reason": "expired"}` | The session is older than 12 hours | goes to `/signed-out?reason=expired` |
+| 401 | `{"reason": "expired"}` | The session is older than its maximum length | goes to `/signed-out?reason=expired` |
 | 403 | `{"reason": "revoked"}` | The session was ended, for example by a refused renewal, or the person or account may not come in | goes to `/signed-out?reason=revoked` |
 | 403 | `{"reason": "suspended"}` | The person is suspended | goes to `/signed-out?reason=suspended` |
 | 503 | | The database or the identity provider cannot be asked | stays on the page, without data, and says [that the server can't be reached](#when-the-server-cannot-check) |
@@ -271,7 +345,8 @@ sign in makes a new session for whoever signs in: somebody else gets their own, 
 the first person stays as it was.
 
 [Inviting an administrator](invitations.md#who-may), or sending such an invitation again, asks for a
-recent sign in.
+recent sign in. With [Strict confirmation](#confirmation-strength), so do the confirmations of the
+security settings.
 
 For a developer: an endpoint asks with `Window::require` from
 `crates/dusk/src/recent_sign_in.rs`. On the client, `crates/client/src/recent_sign_in.rs` reads the
@@ -303,7 +378,8 @@ An invited person opens the [invitation link](invitations.md#the-link) and picks
 passkey, that page goes on to the sign in of Dusk: the person enters the invited email address,
 uses the passkey and is signed in.
 
-The person becomes active once the identity provider shows a passkey of the account, never before:
+The person becomes active once the identity provider shows a passkey of the account, never before.
+Only while [MFA is off](#turn-mfa-off-and-on), a sign in with a password is enough:
 
 - while `dusk invite` waits, the command records it;
 - otherwise the next sign in does, also after the command ended and after the link expired.

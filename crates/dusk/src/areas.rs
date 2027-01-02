@@ -96,4 +96,5 @@ areas! {
     passkeys,
     default_language,
     organization,
+    security_settings,
 }
