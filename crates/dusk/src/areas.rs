@@ -94,4 +94,5 @@ areas! {
     checkpoints,
     passkeys,
     default_language,
+    organization,
 }

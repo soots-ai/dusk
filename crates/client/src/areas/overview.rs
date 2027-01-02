@@ -1,10 +1,11 @@
-//! The overview, the start page: what needs attention, which is a backup passkey to add and the
-//! blocked tasks.
+//! The overview, the start page: what needs attention, which is a backup passkey to add, an
+//! unfinished setup of the organization and the blocked tasks.
 
 use leptos::prelude::*;
 use leptos_router::{hooks::use_navigate, path};
 
 use super::{
+    organization::{self, OverviewSetup},
     route,
     tasks::data::{load, Failure, Status, Task},
     Area, Link,
@@ -34,6 +35,7 @@ pub const AREA: Area = Area {
         vec![route(path!("/"), || {
             view! {
                 <Page title=t("nav.overview")/>
+                {organization::confirmation()}
                 <NeedsAttention/>
             }
         })]
@@ -53,7 +55,12 @@ fn NeedsAttention() -> impl IntoView {
     });
     let passkeys = passkeys::count();
     let backup = Memo::new(move |_| passkeys.get() == Count::Known(1));
-    let entries = Memo::new(move |_| blocked.with(Vec::len) + usize::from(backup.get()));
+    let setup = organization::overview_setup();
+    let setup_due = Memo::new(move |_| setup.get() == OverviewSetup::Due);
+    let setup_unknown = Memo::new(move |_| setup.get() == OverviewSetup::Unknown);
+    // The entries that do not come from the tasks.
+    let own = Memo::new(move |_| usize::from(backup.get()) + usize::from(setup_due.get()));
+    let entries = Memo::new(move |_| blocked.with(Vec::len) + own.get());
     let failed = Memo::new(move |_| tasks.with(|tasks| matches!(tasks, Some(Err(_)))));
     // An entry shows without waiting for the other answer, and also when the tasks could not be
     // had.
@@ -62,22 +69,30 @@ fn NeedsAttention() -> impl IntoView {
         (waiting && !failed.get() && entries.get() == 0).then(|| t("overview.loading"))
     });
     let error =
-        Signal::derive(move || (failed.get() && !backup.get()).then(|| t("overview.load-failed")));
-    let none = Signal::derive(move || (entries.get() == 0).then(|| t("overview.attention.none")));
+        Signal::derive(move || (failed.get() && own.get() == 0).then(|| t("overview.load-failed")));
+    // Without the setup's answer it is not known that there is nothing.
+    let none = Signal::derive(move || {
+        (entries.get() == 0 && !setup_unknown.get()).then(|| t("overview.attention.none"))
+    });
     // No number is said while a part of it is not known. A person who may not see tasks has none
     // of those to attend to.
     let count = Signal::derive(move || {
         let known = tasks.with(|tasks| matches!(tasks, Some(Ok(_) | Err(Failure::NotAllowed))))
-            && matches!(passkeys.get(), Count::Known(_));
+            && matches!(passkeys.get(), Count::Known(_))
+            && !setup_unknown.get();
         known.then(|| match entries.get() {
             1 => t("overview.attention.one"),
             count => t_with("overview.attention.many", &[("count", &count.to_string())]),
         })
     });
     let hidden = Signal::derive(move || {
-        tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed)))) && !backup.get()
+        tasks.with(|tasks| matches!(tasks, Some(Err(Failure::NotAllowed))))
+            && !backup.get()
+            && setup.get() == OverviewSetup::Nothing
     });
     let navigate = use_navigate();
+    let to = navigate.clone();
+    let open_setup = Callback::new(move |path: &'static str| to(path, Default::default()));
     let row = move |task: Task| {
         let navigate = navigate.clone();
         let page = format!("/tasks/{}", task.id);
@@ -114,9 +129,10 @@ fn NeedsAttention() -> impl IntoView {
             >
                 <ul class="attention">
                     {backup.get().then(|| view! { <BackupEntry/> })}
+                    {setup_due.get().then(|| organization::setup_item(open_setup))}
                     {blocked.get().into_iter().map(row.clone()).collect_view()}
                 </ul>
-                {(failed.get() && backup.get())
+                {((failed.get() && own.get() > 0) || setup_unknown.get())
                     .then(|| view! { <p class="state">{t("overview.load-failed")}</p> })}
             </Card>
         </div>

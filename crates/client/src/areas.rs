@@ -97,4 +97,5 @@ areas! {
     security_events,
     records,
     passkeys,
+    organization,
 }
