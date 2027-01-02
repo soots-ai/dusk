@@ -23,7 +23,8 @@ of the safeguards, and **Remove link** beside a safeguard takes the link away. B
 One safeguard can be linked to several risks, and one risk to several safeguards. A linked
 safeguard shows as **Not checked yet**: linking it does not say that it is in place or works.
 
-An open safeguard has **Risks it helps with**. A click on a risk or a safeguard there opens it.
+An open safeguard has **Risks it helps with**. A click on a risk or a safeguard there opens it, and
+**Close** or **Back** returns to the record it was opened from.
 
 A person is told only of the risks and safeguards that they may view: the others are in no list,
 no count and no choice.

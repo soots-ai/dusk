@@ -180,17 +180,17 @@ async fn list(
     };
     let listed = within(async {
         let (_turn, mut connection) = guard.sign_in.connect().await?;
-        let visible = visible(&guard, &mut connection, person.id, &SAFEGUARD).await?;
-        let visible: HashSet<Uuid> = visible.into_iter().map(|link| link.id).collect();
+        let seen = visible(&guard, &mut connection, person.id, &SAFEGUARD).await?;
+        let seen: HashSet<Uuid> = seen.into_iter().map(|link| link.id).collect();
         let mut rows: Vec<Row> =
             sqlx::query_as("SELECT id, title, area FROM safeguard ORDER BY created_at, id")
                 .fetch_all(&mut connection)
                 .await?;
-        rows.retain(|row| visible.contains(&row.id));
+        rows.retain(|row| seen.contains(&row.id));
         let total = rows.len();
         let mut items: Vec<Row> = rows.into_iter().skip(wanted.from).take(PAGE).collect();
 
-        let risks = self::visible(&guard, &mut connection, person.id, &RISK).await?;
+        let risks = visible(&guard, &mut connection, person.id, &RISK).await?;
         let risks: Vec<Uuid> = risks.into_iter().map(|link| link.id).collect();
         let counts: Vec<(Uuid, i64)> = sqlx::query_as(
             "SELECT safeguard_id, count(*) FROM risk_safeguard WHERE risk_id = ANY($1) \

@@ -299,12 +299,13 @@ fn summary(safeguard: &Safeguard, saved: RwSignal<bool>) -> impl IntoView {
         <p>{t(area.summary())}</p>
         <p>
             <b>{t("safeguards.criteria")}</b>
+            <br/>
+            {if criteria.is_empty() {
+                view! { <span class="muted">{t("safeguards.criteria.none")}</span> }.into_any()
+            } else {
+                view! { <span class="record-description">{criteria}</span> }.into_any()
+            }}
         </p>
-        {if criteria.is_empty() {
-            view! { <p class="muted">{t("safeguards.criteria.none")}</p> }.into_any()
-        } else {
-            view! { <p class="record-description">{criteria}</p> }.into_any()
-        }}
         <ToastStack>
             <Toast
                 text=t("safeguards.saved")

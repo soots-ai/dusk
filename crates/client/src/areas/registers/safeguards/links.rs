@@ -108,14 +108,15 @@ fn heading(key: &str, count: usize) -> impl IntoView {
     }
 }
 
-/// One linked record, which opens it.
-fn link(record: Named, open: Callback<String>) -> impl IntoView {
+/// One linked record, which opens it. `kind` is the key of what it is.
+fn link(record: Named, kind: &'static str, open: Callback<String>) -> impl IntoView {
     let id = record.id;
     view! {
         <span class="record-link">
             <Button
                 label=record.title
                 kind=ButtonKind::Quiet
+                attr:data-kind-name=t(kind)
                 on_press=move |()| open.run(id.clone())
             />
         </span>
@@ -167,7 +168,7 @@ fn HelpsWith(safeguard: String) -> impl IntoView {
             let risks = links
                 .risks
                 .into_iter()
-                .map(|risk| view! { <li>{link(risk, open)}</li> })
+                .map(|risk| view! { <li>{link(risk, "risks.column.title", open)}</li> })
                 .collect_view();
             let body = if count == 0 {
                 view! { <p class="record-hint muted">{t("safeguards.risks.none")}</p> }.into_any()
@@ -281,7 +282,7 @@ fn Managed(risk: String) -> impl IntoView {
                     let id = safeguard.id.clone();
                     view! {
                         <li>
-                            {link(safeguard, open)}
+                            {link(safeguard, "safeguards.column.title", open)}
                             <Badge text=t("safeguards.not-checked") kind=BadgeKind::Outlined/>
                             <Button
                                 label=t("safeguards.unlink")

@@ -1960,6 +1960,7 @@ main:focus-visible,
 
 .record-links li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
   margin-bottom: var(--space-field);
@@ -1969,19 +1970,35 @@ main:focus-visible,
   flex: none;
 }
 
+/* On a narrow screen the name takes a row of its own, above what is said about it. */
 .record-link {
-  flex: 1;
+  flex: 1 1 calc(3 * var(--width-link-kind));
   min-width: 0;
 }
 
 .record-link .button {
   justify-content: flex-start;
+  align-items: baseline;
+  gap: var(--space-cell);
   width: 100%;
+  padding-top: var(--space-input);
+  padding-bottom: var(--space-input);
   border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
   font-size: var(--font-size-sm);
   font-weight: 400;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+/* What kind of record it opens. It is no part of the button's name. */
+.record-link .button::before {
+  content: attr(data-kind-name) / "";
+  flex: none;
+  min-width: var(--width-link-kind);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-muted);
 }
 
 .record-link-add {
