@@ -27,6 +27,8 @@ pub struct Back {
 
 impl Back {
     /// `label` is the text of the back button, which is also its accessible name.
+    // No screen leads back in a panel yet.
+    #[cfg(any(feature = "gallery", test))]
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -35,6 +37,7 @@ impl Back {
     }
 
     /// A text beside the button, such as how many steps lead back.
+    #[cfg(any(feature = "gallery", test))]
     pub fn steps(mut self, text: impl Into<String>) -> Self {
         self.steps = Some(text.into());
         self

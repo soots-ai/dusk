@@ -1682,3 +1682,76 @@ main:focus-visible,
 .muted {
   color: var(--color-muted);
 }
+
+/* Tasks: the split of the list, a second line in a cell, the drawer and the notes in it. */
+.task-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-tabs-bottom);
+}
+
+.task-bar .tabs {
+  margin-bottom: 0;
+}
+
+.task-note {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.task-section {
+  margin-top: var(--space-lg);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.notes,
+.attention {
+  padding: 0;
+  list-style: none;
+}
+
+.notes li,
+.attention li {
+  padding: var(--space-cell) 0;
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.notes li:last-child,
+.attention li:last-child {
+  border-bottom: 0;
+}
+
+.note-text {
+  margin-top: var(--space-field);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.attention li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-cell);
+}
+
+.attention-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.attention-text .task-note {
+  font-weight: 400;
+}

@@ -8,17 +8,20 @@ use crate::language_files;
 
 /// Strings of the client's Rust code that are never shown: names that the browser reads, and names
 /// of placeholders.
-const NOT_TEXT: [&str; 38] = [
+const NOT_TEXT: [&str; 47] = [
     "(prefers-color-scheme: dark)",
     "alert",
     "bad",
     "banner",
+    "blocker",
     "button",
     "choice",
     "count",
     "dark",
     "data-default-language",
     "data-theme",
+    "date",
+    "day",
     "dusk.language",
     "dusk.theme",
     "en",
@@ -26,11 +29,15 @@ const NOT_TEXT: [&str; 38] = [
     "events.action.{key}",
     "events.capability.{key}",
     "good",
+    "hour",
     "info",
     "lang",
     "label",
     "light",
     "lowercase",
+    "minute",
+    "month",
+    "name",
     "neutral",
     "nl",
     "page",
@@ -43,10 +50,12 @@ const NOT_TEXT: [&str; 38] = [
     "system",
     "tab",
     "text",
+    "title",
     "toast",
     "total",
     "value",
     "warning",
+    "year",
 ];
 /// `aria-busy` and `aria-disabled` take this one.
 const ARIA_VALUE: &str = "true";
