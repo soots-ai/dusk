@@ -1861,6 +1861,11 @@ main:focus-visible,
   gap: var(--space-sm);
 }
 
+/* While the number is on its way it takes the room of the number, not of a page. */
+.passkeys .loading {
+  padding: 0;
+}
+
 /* The inventory register: the name that opens a record, and a hint in its form. */
 .record-name .button {
   padding: 0;

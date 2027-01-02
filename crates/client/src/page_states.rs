@@ -57,6 +57,22 @@ fn shown(unreachable: bool, known: bool, state: State) -> Option<State> {
     }
 }
 
+/// Whether the server has confirmed the session: until then nothing it gave shows.
+pub fn confirmed() -> Memo<bool> {
+    let session: SessionCheck = expect_context();
+    let unreachable = session.unreachable();
+    let person = session.capabilities();
+    Memo::new(move |_| shown(unreachable.get(), person.known(), State::Ready) == Some(State::Ready))
+}
+
+/// True from the first time the session is confirmed. A window over a page opens only then. It
+/// stays open when the session cannot be checked later, so that it keeps its place below a dialog
+/// over it, and what it shows goes behind [`PageStates`].
+pub fn confirmed_once() -> Memo<bool> {
+    let confirmed = confirmed();
+    Memo::new(move |was: Option<&bool>| was == Some(&true) || confirmed.get())
+}
+
 /// The loading, error or empty state of a page in place of its content. Nothing of the content
 /// shows before the server has confirmed the session.
 #[component]
@@ -196,8 +212,6 @@ async fn get<T: DeserializeOwned>(address: &'static str) -> Result<T, ()> {
 
 /// What a page reads from the server. It is asked for each time the page is made, so that
 /// nothing old shows.
-// No page of the program needs only this yet: docs/components.md shows its use.
-#[allow(dead_code)]
 pub struct PageData<T: 'static> {
     answer: RwSignal<Option<Result<T, ()>>>,
     retry: Retry,
@@ -211,7 +225,6 @@ impl<T> Clone for PageData<T> {
 
 impl<T> Copy for PageData<T> {}
 
-#[allow(dead_code)]
 impl<T: DeserializeOwned + Send + Sync + 'static> PageData<T> {
     /// Asks for `address` with `GET`.
     pub fn get(address: &'static str) -> Self {

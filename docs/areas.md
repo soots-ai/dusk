@@ -67,27 +67,33 @@ The file is `crates/client/src/areas/<name>.rs`. The area `sample` with a page a
 ```rust
 //! The sample area.
 
+use leptos::prelude::*;
 use leptos_router::path;
 
-use super::{titled_page, Area};
+use super::{route, Area};
+use crate::{i18n::t, Page};
 
 pub const AREA: Area = Area {
     texts: [
         include_str!("../../locales/sample/en.json"),
         include_str!("../../locales/sample/nl.json"),
     ],
-    pages: || vec![titled_page(path!("/sample"), "sample.title")],
+    pages: || vec![route(path!("/sample"), page)],
     ..Area::EMPTY
 };
+
+fn page() -> impl IntoView {
+    view! { <Page title=t("sample.title")/> }
+}
 ```
 
 Its texts are in `crates/client/locales/<name>/en.json` and `nl.json`, here
 `{ "sample.title": "Sample area" }` and `{ "sample.title": "Voorbeeldgebied" }`. A key belongs to
 one area: see [languages](languages.md).
 
-`titled_page` is a page with only its heading. For a page with more, use
-`route(path!("/sample"), view)`, where `view` shows a `crate::Page` with the heading and what
-comes below it. `link` puts a `Link` into the navigation, and `screen` shows a screen without the
+`route` shows what `page` returns: a `crate::Page` with the heading, and what comes below it. A
+page that asks the server for something shows
+[its three states](components.md#the-three-states-of-a-page). `link` puts a `Link` into the navigation, and `screen` shows a screen without the
 navigation to a person who need not be signed in, as `areas/sign_in.rs` does.
 
 ## The help of a page
@@ -102,9 +108,11 @@ The area `sample` with a help for its page at `/sample`, again in
 ```rust
 //! The sample area.
 
+use leptos::prelude::*;
 use leptos_router::path;
 
-use super::{titled_page, Area, Help, HelpPart};
+use super::{route, Area, Help, HelpPart};
+use crate::{i18n::t, Page};
 
 pub const AREA: Area = Area {
     texts: [
@@ -117,9 +125,13 @@ pub const AREA: Area = Area {
         intro: "sample.help.intro",
         parts: &[HelpPart::new("sample.help.part.title", "sample.help.part.text")],
     }],
-    pages: || vec![titled_page(path!("/sample"), "sample.title")],
+    pages: || vec![route(path!("/sample"), page)],
     ..Area::EMPTY
 };
+
+fn page() -> impl IntoView {
+    view! { <Page title=t("sample.title")/> }
+}
 ```
 
 Every text is a key, in both language files of the area:
@@ -153,7 +165,7 @@ Every text is a key, in both language files of the area:
   `crates/client/src/capability.rs`.
 - A dialog or a side panel that opens closes the help, without anything to do for it.
 
-A page with more than its heading is a `route` to a view, as above. It can open the
+A page can open the
 [dialog](components.md#dialog) and the [side panel](components.md#side-panel) of
 `crate::components`.
 

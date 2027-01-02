@@ -13,7 +13,7 @@ use crate::{
     components::button::{Button, ButtonKind},
     i18n::t,
     icons::Icon,
-    page_states::Retry,
+    page_states::{PageStates, Retry, State},
     sign_in::{self, SessionCheck, LIMIT_MS},
 };
 
@@ -163,18 +163,29 @@ pub fn BackupEntry() -> impl IntoView {
 /// How many passkeys the person has, with the way to add one.
 #[component]
 pub fn Passkeys() -> impl IntoView {
-    let (count, _) = count();
+    let (count, retry) = count();
+    let state = Signal::derive(move || match count.get() {
+        Count::Asking => State::Loading,
+        Count::Failed => State::Failed,
+        Count::Unknown | Count::Known(_) => State::Ready,
+    });
     let value = move || match count.get() {
-        Count::Asking => String::new(),
-        Count::Unknown | Count::Failed => t("passkeys.unknown"),
         Count::Known(count) => count.to_string(),
+        _ => t("passkeys.unknown"),
     };
 
     view! {
         <div class="passkeys">
             <b>{t("passkeys.label")}</b>
             <div>
-                <span data-test="passkey-count">{value}</span>
+                <PageStates
+                    state=state
+                    on_retry=retry.run
+                    retrying=retry.busy
+                    children=ChildrenFn::to_children(move || {
+                        view! { <span data-test="passkey-count">{value}</span> }
+                    })
+                />
                 <AddPasskey kind=ButtonKind::Quiet/>
             </div>
         </div>

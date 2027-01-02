@@ -15,7 +15,6 @@ use crate::{
         banner::{Banner, MessageKind, Notice},
         button::{Button, ButtonKind},
         dialog::Dialog,
-        loading::Loading,
         person::Person,
         side_panel::SidePanel,
         text_area::TextArea,
@@ -23,7 +22,8 @@ use crate::{
     },
     i18n::{t, t_with},
     icons::Icon,
-    page_states::{Retry, State},
+    page_states::{confirmed, confirmed_once, PageStates, Retry, State},
+    sign_in::Unreachable,
 };
 
 /// What a request changes, which says where its failure is shown.
@@ -62,6 +62,8 @@ struct Drawer {
     blocking: RwSignal<bool>,
     blocker: RwSignal<String>,
     note: RwSignal<String>,
+    /// Whether the server has confirmed the session: until then nothing of the task shows.
+    confirmed: Memo<bool>,
 }
 
 impl Drawer {
@@ -138,8 +140,11 @@ impl Drawer {
         self.send(Action::Note, request);
     }
 
-    /// What the task on screen says, once there is one.
+    /// What the task on screen says, once there is one and the session is confirmed.
     fn with<T>(self, read: impl FnOnce(&Detail) -> T) -> Option<T> {
+        if !self.confirmed.get() {
+            return None;
+        }
         self.detail.with(|detail| match detail {
             Some(Ok(detail)) => Some(read(detail)),
             _ => None,
@@ -182,8 +187,10 @@ pub fn Panel(id: String, tasks: Tasks, on_close: Callback<()>) -> impl IntoView 
         blocking: RwSignal::new(false),
         blocker: RwSignal::new(String::new()),
         note: RwSignal::new(String::new()),
+        confirmed: confirmed(),
     };
     let retry = load(address, drawer.detail);
+    let opened = confirmed_once();
     let title = TextProp::from(move || {
         drawer
             .with(|detail| detail.task.title.clone())
@@ -192,7 +199,7 @@ pub fn Panel(id: String, tasks: Tasks, on_close: Callback<()>) -> impl IntoView 
 
     view! {
         <SidePanel
-            open=true
+            open=opened
             title=title
             close_label=t("tasks.close")
             on_close=on_close
@@ -275,29 +282,11 @@ fn footer(drawer: Drawer, on_close: Callback<()>) -> impl IntoView {
 }
 
 fn body(drawer: Drawer, retry: Retry) -> impl IntoView {
-    // A memo: another failed try leaves the button, and the focus on it, where they are.
-    let state = Memo::new(move |_| {
+    let state = Signal::derive(move || {
         drawer
             .detail
             .with(|detail| State::of(detail.as_ref(), |_| false))
     });
-    let facts = move || match state.get() {
-        State::Loading => view! { <Loading text=t("state.loading")/> }.into_any(),
-        State::Failed => view! {
-            <Banner
-                text=t("state.load-failed")
-                kind=MessageKind::Error
-                close_label=t("state.retry")
-                on_close=retry.run
-                loading=retry.busy
-            />
-        }
-        .into_any(),
-        State::Empty | State::Ready => {
-            let detail = move || drawer.detail.get().and_then(Result::ok);
-            (move || detail().map(facts)).into_any()
-        }
-    };
     let writes = capability::permitted(Some(Capability::EditRecords));
     let cannot_write = Signal::derive(move || !writes.get() || drawer.with(|_| ()).is_none());
 
@@ -329,7 +318,17 @@ fn body(drawer: Drawer, retry: Retry) -> impl IntoView {
             on_close=move |()| drawer.failure.set(None)
             hidden=no_refusal
         />
-        <div>{facts}</div>
+        <Unreachable/>
+        <div>
+            <PageStates
+                state=state
+                on_retry=retry.run
+                retrying=retry.busy
+                children=ChildrenFn::to_children(move || {
+                    move || drawer.detail.get().and_then(Result::ok).map(facts)
+                })
+            />
+        </div>
         <TextArea
             label=t("tasks.notes.field")
             value=drawer.note

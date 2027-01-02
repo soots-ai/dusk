@@ -966,7 +966,11 @@ The inputs of `PageStates`, all optional:
 
 A page that asks nothing gives a state that stays, such as `state=State::Empty`. A page that keeps
 its answer itself, because it also changes it, asks with `page_states::load` and gets the state
-with `State::of`, as the [tasks](tasks.md) page does. The four pages that are empty without a
+with `State::of`, as the [tasks](tasks.md) page does.
+
+A window over a page, such as a side panel, is not part of the page's states. One that shows what
+the server gave opens with `page_states::confirmed_once` and puts its content in a `PageStates` of
+its own, with `crate::sign_in::Unreachable` above it, as the drawer of a task does. The four pages that are empty without a
 procedure pack show `NoPack`, in `crates/client/src/no_pack.rs`.
 
 ## Progress bar

@@ -10,12 +10,11 @@ use crate::{
     components::{
         banner::{Banner, MessageKind},
         button::{Button, ButtonKind},
-        loading::Loading,
         side_panel::SidePanel,
     },
     i18n::t,
     icons::Icon,
-    page_states::{PageStates, Retry, State as PageState},
+    page_states::{confirmed, confirmed_once, PageStates, Retry, State as PageState},
     sign_in::Unreachable,
     Page,
 };
@@ -130,9 +129,13 @@ fn body(terms: Terms, detail: Detail) -> impl IntoView {
 }
 
 /// What there is of the open record. It changes less often than what the record holds, so that a
-/// retry that fails again leaves the button, and the focus on it, where they are.
-fn progress(record: Signal<Loaded>) -> Memo<Result<PageState, Problem>> {
+/// retry that fails again leaves the button, and the focus on it, where they are. Until the
+/// session is confirmed it is loading, whatever the server gave for the record.
+fn progress(record: Signal<Loaded>, confirmed: Memo<bool>) -> Memo<Result<PageState, Problem>> {
     Memo::new(move |_| {
+        if !confirmed.get() {
+            return Ok(PageState::Loading);
+        }
         record.with(|record| match record {
             None => Ok(PageState::Loading),
             Some(Err(problem)) => Err(*problem),
@@ -153,7 +156,11 @@ pub fn RecordWindow(
     /// Asks for the record again after it could not be had.
     retry: Retry,
 ) -> impl IntoView {
+    let confirmed = confirmed();
     let title = move || {
+        if !confirmed.get() {
+            return t(terms.name);
+        }
         record.with(|record| match record {
             None => t("records.loading"),
             Some(Err(Problem::Hidden)) => t("records.hidden"),
@@ -161,7 +168,8 @@ pub fn RecordWindow(
             Some(Ok(detail)) => detail.name.clone(),
         })
     };
-    let progress = progress(record);
+    let progress = progress(record, confirmed);
+    let opened = confirmed_once();
     let shown = Memo::new(move |_| progress.get() == Ok(PageState::Ready));
     let description = Signal::derive(move || shown.get().then(|| t(terms.subtitle)));
     let footer = ViewFn::from(move || {
@@ -193,7 +201,7 @@ pub fn RecordWindow(
 
     view! {
         <SidePanel
-            open=open
+            open=Signal::derive(move || open.get() && opened.get())
             title=TextProp::from(title)
             close_label=t("records.close")
             on_close=on_close
@@ -220,7 +228,13 @@ pub fn RecordWindow(
                     (move || record.get().and_then(Result::ok).map(|detail| body(terms, detail)))
                         .into_any()
                 }
-                Ok(_) => view! { <Loading text=t("state.loading")/> }.into_any(),
+                Ok(_) => {
+                    view! {
+                        <Unreachable/>
+                        <PageStates state=PageState::Loading/>
+                    }
+                        .into_any()
+                }
             }}
         </SidePanel>
     }
@@ -269,7 +283,7 @@ pub fn RecordPage(
             </div>
         }
     };
-    let progress = progress(record);
+    let progress = progress(record, confirmed());
 
     move || match progress.get() {
         Err(Problem::Hidden) => view! {

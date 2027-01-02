@@ -303,13 +303,14 @@ async fn store_limit(
     limited: bool,
 ) -> Result<bool, Unavailable> {
     let mut transaction = connection.begin().await?;
-    let switched =
-        sqlx::query("UPDATE organization SET limit_invitations = $1 WHERE limit_invitations <> $1")
-            .bind(limited)
-            .execute(&mut *transaction)
-            .await?
-            .rows_affected()
-            == 1;
+    let switched = sqlx::query(
+        "UPDATE organization SET limit_invitations = $1 WHERE limit_invitations <> $1",
+    )
+    .bind(limited)
+    .execute(&mut *transaction)
+    .await?
+    .rows_affected()
+        == 1;
     if !switched {
         return is_set_up(&mut transaction).await;
     }
