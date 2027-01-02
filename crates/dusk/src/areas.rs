@@ -102,4 +102,5 @@ areas! {
     security_settings,
     account,
     people,
+    needs_attention,
 }

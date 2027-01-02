@@ -443,6 +443,9 @@ A role ends when `ended_at` is set. The database refuses a second active role fo
 the active one before giving another. Upgrading from a version without roles gives `administrator`
 to the first administrator who joined, and no role to anybody else.
 
+While there is one administrator, the Overview asks them to
+[invite a second one](invitations.md#on-the-overview).
+
 ### Change a role
 
 **Settings**, **People** lists the people of the organization with their role and status. Everyone
