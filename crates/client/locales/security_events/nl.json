@@ -64,6 +64,8 @@
   "events.action.session_length.changed": "Maximale sessieduur gewijzigd (uren)",
   "events.action.risk.added": "Risico toegevoegd",
   "events.action.risk.changed": "Risico gewijzigd",
+  "events.action.check.applied": "Maatregel toegepast",
+  "events.action.check.assessed": "Controle vastgelegd",
   "events.action.safeguard.added": "Maatregel toegevoegd",
   "events.action.safeguard.changed": "Maatregel gewijzigd",
   "events.action.safeguard.linked": "Maatregel aan een risico gekoppeld",

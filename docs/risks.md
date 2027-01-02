@@ -12,7 +12,8 @@ Under **Registers**, the tab **Risks** lists what could happen to the organizati
 Either rating can stay unknown, and a known one can be made unknown again. No overall rating is
 typed or stored.
 
-An open risk shows the [safeguards](safeguards.md) that are linked to it, and links more.
+An open risk shows the [safeguards](safeguards.md) that are linked to it, what their [checks](checks.md)
+say, and links more.
 
 Every signed in person with a role sees the risks. Adding and changing takes the capability
 `edit_records`: without it the buttons are not there, and the server [refuses](refusals.md) the

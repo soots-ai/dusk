@@ -64,6 +64,7 @@ pub enum Icon {
     Copy,
     CircleQuestionMark,
     Link,
+    ClipboardCheck,
     Menu,
     #[cfg(feature = "gallery")]
     TriangleAlert,
@@ -219,6 +220,11 @@ impl Icon {
             Self::Link => &[
                 Path("M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"),
                 Path("M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"),
+            ],
+            Self::ClipboardCheck => &[
+                Path("M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"),
+                Path("M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"),
+                Path("m9 14 2 2 4-4"),
             ],
             Self::Copy => &[
                 Path("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"),
