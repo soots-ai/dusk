@@ -168,7 +168,7 @@ fn detail(payload: Value, addresses: &HashMap<String, String>) -> (bool, String)
         let person = addresses.get(&person).cloned().unwrap_or(person);
         // A person who joined without a role had none.
         let old = match old {
-            Value::Null => "none".to_string(),
+            Value::Null => "–".to_string(),
             old => text(old.clone()),
         };
         return (false, format!("{person}, {old} → {}", text(new.clone())));

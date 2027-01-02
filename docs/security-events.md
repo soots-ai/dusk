@@ -50,7 +50,7 @@ sees that the list is not available for their role.
 | When | `occurred_at` in UTC, as `YYYY-MM-DD HH:MM`. The filters take these days |
 | Who | the email address of the acting person, or that it was the server's console |
 | Action | the action in words. Every [refusal](refusals.md) is **Action denied** |
-| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, an invitation's `invitation` or `account` shows as the invited email address, a changed setting as `old → new`, and a changed role as the person's email address and `old → new`, with `none` for no role |
+| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, an invitation's `invitation` or `account` shows as the invited email address, a changed setting as `old → new`, and a changed role as the person's email address and `old → new`, with `–` for no role |
 | Hash | the first 8 hexadecimal digits of `hash` |
 
 The newest event is first. **Save for next time** keeps the search and the filters of the signed
