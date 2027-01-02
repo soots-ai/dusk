@@ -143,7 +143,8 @@ printed only there and is in no log.
   that off. Without the event nothing is removed.
 - When it stops half way, passkeys may be gone already: run it again.
 - When a run cannot write its security event, it says so.
-- Its messages are in the [default language](languages.md).
+- Its messages are in the language of the variable [`DUSK_DEFAULT_LANGUAGE`](configuration.md), `en`
+  or `nl`. The choice in Settings does not change them.
 
 It works with the recovery key, `identity/keys/dusk-recovery` in the data folder, which the
 identity provider gets at its [first start](#api-keys). The identity provider reads keys only
