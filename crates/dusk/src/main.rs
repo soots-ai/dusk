@@ -5,6 +5,7 @@ mod areas;
 // Parts of it only tests and the test routes use so far.
 #[allow(dead_code)]
 mod authorization;
+mod branding;
 mod catalog;
 mod checkpoint;
 mod config;
