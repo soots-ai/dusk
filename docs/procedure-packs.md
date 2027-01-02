@@ -22,12 +22,13 @@ than the default one. A refused pack gives another exit code and, on standard er
 key and the first problem found.
 
 The pack in [`crates/dusk/src/pack/tests/small`](../crates/dusk/src/pack/tests/small) uses each part
-below except phases, and is a good start for a new one.
+below except phases, `label` and `max_active_procedures`, and is a good start for a new one.
 
 ## The bundled pack
 
 The server ships one pack, **Preparedness baseline**, as a small skeleton: its 3 phases and 10 work
-packages, without their content. Its files are in
+packages, without their content, and five intake questions. It allows one active procedure. Its
+files are in
 [`crates/dusk/src/pack/bundled/preparedness-baseline`](../crates/dusk/src/pack/bundled/preparedness-baseline)
 and are built into the `dusk` program. Only a bundled pack can be installed.
 
@@ -146,6 +147,7 @@ default_language = "en"
 | `description` | The key of a text |
 | `default_language` | The code of the language that must be complete |
 | `signature` | May be left out or empty: a pack cannot be signed yet |
+| `max_active_procedures` | Optional: how many [procedures](procedures.md) from the pack can be active at once, 1 or more. Without it there is no limit |
 
 ## `intake.toml`
 
@@ -172,6 +174,7 @@ options = ["question.second_step.everywhere", "question.second_step.somewhere"]
 | `id` | The id of the question, once in all question files |
 | `text` | The key of the question |
 | `help` | Optional: the key of a text that explains it |
+| `label` | Optional: the key of a short name, shown with the answer when it is reviewed |
 | `answer` | `yes_no`, `text` or `choice` |
 | `options` | For `choice` only, and then needed: the keys of the answers |
 

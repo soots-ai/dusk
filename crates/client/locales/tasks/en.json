@@ -13,6 +13,8 @@
   "tasks.column.status": "Status",
   "tasks.empty.mine": "Nothing is assigned to you.",
   "tasks.empty.other": "No tasks here.",
+  "tasks.empty.started.title": "No tasks yet",
+  "tasks.empty.started.text": "Tasks come from the procedure and from findings.",
   "tasks.load-failed": "This could not be loaded.",
   "tasks.status.open": "Open",
   "tasks.status.blocked": "Blocked",

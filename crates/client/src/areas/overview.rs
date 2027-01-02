@@ -7,6 +7,7 @@ use leptos_router::{hooks::use_navigate, path};
 
 use super::{
     organization::{self, OverviewSetup},
+    procedure_confirmation,
     route,
     security_settings::{self, Warning as MfaWarning},
     tasks::data::{load, Failure, Status, Task},
@@ -43,6 +44,7 @@ pub const AREA: Area = Area {
             view! {
                 <Page title=t("nav.overview")/>
                 {organization::confirmation()}
+                {procedure_confirmation()}
                 <Overview/>
             }
         })]

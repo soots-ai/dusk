@@ -582,11 +582,7 @@ impl Pack {
     }
 
     /// The key of the field, or an empty one when the field is not there.
-    fn optional_text_key(
-        &mut self,
-        fields: &mut Fields,
-        field: &str,
-    ) -> Result<String, Refusal> {
+    fn optional_text_key(&mut self, fields: &mut Fields, field: &str) -> Result<String, Refusal> {
         let key = fields.optional_line(field)?;
         if let Some(key) = &key {
             self.name_text(fields, field, key.clone())?;
@@ -869,7 +865,9 @@ impl Pack {
             if !questions.contains_key(&value) {
                 return Err(intake.refuse("questions", format!("there is no question \"{value}\"")));
             }
-            self.outline.questions.extend(self.asked.get(&value).cloned());
+            self.outline
+                .questions
+                .extend(self.asked.get(&value).cloned());
             self.used.questions.insert(value);
         }
         for value in intake.names("prefill")? {

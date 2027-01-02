@@ -123,8 +123,10 @@ macro_rules! areas {
 
 pub use invitations::Invitations;
 use invitations::{role_name, role_texts};
-pub use packs::{installed as installed_packs, ProcedurePacks};
+pub use packs::ProcedurePacks;
 pub use people::People;
+pub use procedures::{confirmation as procedure_confirmation, listed as listed_procedures};
+pub use procedures::{start_button, Listed, Yours};
 pub use security_events::SecurityEvents;
 pub use security_settings::SecuritySettings;
 

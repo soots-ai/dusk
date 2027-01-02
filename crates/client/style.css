@@ -2408,3 +2408,128 @@ body > .loading {
   font-size: var(--font-size-sm);
   color: var(--color-muted);
 }
+
+/* The two steps that start a procedure. */
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-width: var(--width-setup);
+}
+
+.start-progress {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.start-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-cell);
+}
+
+.question {
+  display: flex;
+  gap: var(--space-lg);
+  padding: var(--space-question) 0;
+  border-top: var(--width-border) solid var(--color-border);
+}
+
+.question:first-child {
+  border-top: 0;
+}
+
+.question-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-question-mark);
+  height: var(--size-question-mark);
+  border: var(--width-question-mark) solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.question[data-done] .question-mark {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-card);
+}
+
+.question-tick {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.question-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.question-text {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+}
+
+.question-help {
+  margin: var(--space-title) 0 var(--space-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* One answer of a question, as a pill. The chosen one is filled. */
+.button[role="radio"] {
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-full);
+}
+
+.start-hint {
+  margin: var(--space-description) 0 var(--space-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+/* Names with their values: the review, and the facts of a procedure. */
+.start-review > div {
+  display: flex;
+  gap: var(--space-lg);
+  padding: var(--space-cell) 0;
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.start-review > div:last-child {
+  border-bottom: 0;
+}
+
+.start-review dt {
+  flex: 0 0 40%;
+  font-weight: 600;
+}
+
+.start-review dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.start-note {
+  margin-top: var(--space-md);
+  font-size: var(--font-size-sm);
+}
+
+/* The work packages of a phase. */
+.package-list {
+  padding-left: var(--space-xl);
+}
+
+.package-list li {
+  padding: var(--space-description) 0;
+}

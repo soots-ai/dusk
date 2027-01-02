@@ -5,26 +5,38 @@ use leptos::prelude::*;
 use leptos_router::hooks::use_navigate;
 
 use crate::{
-    areas::installed_packs,
+    areas::{listed_procedures, start_button, Listed, Yours},
     capability::{self, Capability},
     components::{button::Button, empty_state::EmptyState},
     i18n::t,
     icons::Icon,
-    page_states::PageStates,
+    page_states::{PageData, PageStates},
 };
 
-/// Asks the server whether a pack is installed, and says what the page waits for.
+/// Asks the server what is started, and says what the page waits for. Once a procedure is started
+/// it shows `started`, or else the procedures.
 #[component]
-pub fn NothingStarted() -> impl IntoView {
-    let packs = installed_packs();
+pub fn NothingStarted(#[prop(optional, into)] started: Option<ViewFn>) -> impl IntoView {
+    let listed = listed_procedures();
     view! {
         <PageStates
-            state=packs.state(Vec::is_empty)
-            on_retry=packs.retry().run
-            retrying=packs.retry().busy
+            state=listed.state(Listed::nothing)
+            on_retry=listed.retry().run
+            retrying=listed.retry().busy
             empty=|| view! { <NoPack/> }
         >
-            <NoBaseline/>
+            {
+                let started = started.clone();
+                move || {
+                    if listed.with(Listed::started) != Some(true) {
+                        view! { <NoBaseline listed=listed/> }.into_any()
+                    } else if let Some(started) = &started {
+                        started.run()
+                    } else {
+                        view! { <Yours listed=listed/> }.into_any()
+                    }
+                }
+            }
         </PageStates>
     }
 }
@@ -67,10 +79,11 @@ pub fn NoPack() -> impl IntoView {
 
 /// A pack is installed, and nothing is started from it.
 #[component]
-fn NoBaseline() -> impl IntoView {
+fn NoBaseline(listed: PageData<Listed>) -> impl IntoView {
     let edits = capability::permitted(Some(Capability::EditRecords));
     view! {
         <EmptyState icon=Icon::Compass title=t("no-baseline.title") text=t("no-baseline.text")>
+            {start_button(listed)}
             {move || {
                 (!edits.get())
                     .then(|| view! { <span class="empty-state-note">{t("no-baseline.ask")}</span> })

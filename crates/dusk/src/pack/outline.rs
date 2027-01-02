@@ -41,6 +41,7 @@ pub(crate) struct WorkPackage {
 pub(crate) struct Question {
     pub id: String,
     /// `yes_no`, `text` or `choice`.
+    #[serde(skip)]
     pub answer: String,
     pub text: Words,
     pub help: Words,

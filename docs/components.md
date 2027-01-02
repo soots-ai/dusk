@@ -83,6 +83,8 @@ the reason. A test fails for a file in `components/` without a row:
 
 The role is `button`, as it is a native `button` element. A caller that gives it the role `switch`
 and `aria-checked`, with `icon_only` and no icon, gets the switch of the mockup, `.sw`.
+One that gives it the role `radio` and `aria-checked` gets one answer of a choice, `.copt`, and
+puts the choices in an element with the role `radiogroup`.
 
 | Kind | Mockup | For |
 |---|---|---|

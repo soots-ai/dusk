@@ -42,9 +42,8 @@ const PROCEDURE: RecordType = RecordType {
 
 /// What it takes to start a procedure.
 const START: &str = "edit_records";
-/// The most characters a name and an answer in words can have.
+/// The most characters a name can have.
 const NAME_LIMIT: usize = 200;
-const ANSWER_LIMIT: usize = 10_000;
 
 /// What a person has chosen or typed on the way to a procedure.
 #[derive(Deserialize, Serialize)]
@@ -103,6 +102,18 @@ struct Listed {
     procedures: Vec<Row>,
     packs: Vec<Offer>,
 }
+
+/// A saved draft as the database has it: step, answers, name and sponsor.
+type Stored = (
+    i16,
+    types::Json<BTreeMap<String, String>>,
+    String,
+    Option<Uuid>,
+);
+
+/// An installed pack as `list` reads it: pack, name, description, active procedures and the step
+/// at which the person saved.
+type Found = (String, String, types::Json<Words>, i64, Option<i16>);
 
 /// What the start of a procedure shows.
 #[derive(Serialize)]
@@ -170,18 +181,17 @@ async fn list(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Re
         .await?;
 
         let seen = visible(&guard, &mut connection, person.id, &PACK).await?;
-        let installed: Vec<(String, String, types::Json<Words>, i64, Option<i16>)> =
-            sqlx::query_as(
-                "SELECT i.pack, i.title, i.description, \
+        let installed: Vec<Found> = sqlx::query_as(
+            "SELECT i.pack, i.title, i.description, \
                  (SELECT count(*) FROM procedure k WHERE k.pack = i.pack), d.step \
                  FROM installed_pack i \
                  LEFT JOIN procedure_draft d ON d.pack = i.pack AND d.person_id = $2 \
                  WHERE i.id = ANY($1) ORDER BY i.installed_at, i.id",
-            )
-            .bind(seen)
-            .bind(person.id)
-            .fetch_all(&mut connection)
-            .await?;
+        )
+        .bind(seen)
+        .bind(person.id)
+        .fetch_all(&mut connection)
+        .await?;
         let _ = connection.close().await;
         let packs = installed
             .into_iter()
@@ -225,15 +235,14 @@ async fn start(
             .fetch_optional(&mut connection)
             .await?;
         let people = assignable(&mut connection).await?;
-        let draft: Option<(i16, types::Json<BTreeMap<String, String>>, String, Option<Uuid>)> =
-            sqlx::query_as(
-                "SELECT step, answers, name, sponsor_id FROM procedure_draft \
+        let draft: Option<Stored> = sqlx::query_as(
+            "SELECT step, answers, name, sponsor_id FROM procedure_draft \
                  WHERE person_id = $1 AND pack = $2",
-            )
-            .bind(person.id)
-            .bind(&pack)
-            .fetch_optional(&mut connection)
-            .await?;
+        )
+        .bind(person.id)
+        .bind(&pack)
+        .fetch_optional(&mut connection)
+        .await?;
         let _ = connection.close().await;
         Ok(Ok((organization, people, draft)))
     })
@@ -346,12 +355,11 @@ async fn create(
         let (_turn, mut connection) = guard.sign_in.connect().await?;
         let mut transaction = connection.begin().await?;
         // Of creations at the same moment, the others wait here and then find this one.
-        let installed: Option<(String, String)> = sqlx::query_as(
-            "SELECT title, version FROM installed_pack WHERE pack = $1 FOR UPDATE",
-        )
-        .bind(&pack)
-        .fetch_optional(&mut *transaction)
-        .await?;
+        let installed: Option<(String, String)> =
+            sqlx::query_as("SELECT title, version FROM installed_pack WHERE pack = $1 FOR UPDATE")
+                .bind(&pack)
+                .fetch_optional(&mut *transaction)
+                .await?;
         let Some((pack_name, version)) = installed else {
             return Ok(Err(refusal::not_found()));
         };
@@ -443,17 +451,20 @@ async fn open(
     Ok(sign_in::private(Json(procedure)))
 }
 
-/// What the installed pack asks and holds. None when this server does not have the pack.
+/// What the installed pack asks and holds. None when this server cannot start a procedure from
+/// it: it does not have the pack, or a question of the start is not a choice.
 fn outline(id: &str) -> Option<Outline> {
     let bundled = BUNDLED.iter().find(|bundled| bundled.id == id)?;
-    match bundled.check() {
-        Ok(checked) => Some(checked.summary.outline),
+    let outline = match bundled.check() {
+        Ok(checked) => checked.summary.outline,
         Err(refusal) => {
             let line = pack::printable(&refusal.to_string());
             tracing::error!("the bundled pack {id} is refused: {line}");
-            None
+            return None;
         }
-    }
+    };
+    let choices = outline.questions.iter().all(|q| q.answer == "choice");
+    choices.then_some(outline)
 }
 
 /// Whether no other procedure can be active beside the `active` ones.
@@ -486,15 +497,7 @@ async fn may_sponsor(
 /// Whether `answer` answers the question `id` of the pack.
 fn accepts(outline: &Outline, id: &str, answer: &str) -> bool {
     let question = outline.questions.iter().find(|question| question.id == id);
-    question.is_some_and(|question| match question.answer.as_str() {
-        "choice" => question.options.iter().any(|option| option.id == answer),
-        "yes_no" => matches!(answer, "yes" | "no"),
-        _ => {
-            !answer.trim().is_empty()
-                && answer.chars().count() <= ANSWER_LIMIT
-                && !answer.contains('\0')
-        }
-    })
+    question.is_some_and(|question| question.options.iter().any(|option| option.id == answer))
 }
 
 /// 422 with the reason when what was filled in cannot be kept. `all` asks for an answer to every
@@ -506,7 +509,12 @@ fn check(outline: &Outline, filled: &Filled, all: bool) -> Result<(), Response> 
         .any(|(id, answer)| !accepts(outline, id, answer))
     {
         "unknown_answer"
-    } else if all && outline.questions.iter().any(|q| !answers.contains_key(&q.id)) {
+    } else if all
+        && outline
+            .questions
+            .iter()
+            .any(|q| !answers.contains_key(&q.id))
+    {
         "unanswered"
     } else if filled.name.trim().chars().count() > NAME_LIMIT {
         "name_too_long"

@@ -164,6 +164,10 @@
   --space-switch: 3px;
   --shadow-switch: 0 1px 2px var(--color-shadow);
   --size-tick: 12px;
+  /* The questions that start a procedure: the mark with their number, and the room around one. */
+  --size-question-mark: 30px;
+  --space-question: 20px;
+  --width-question-mark: 2px;
   /* The least height of a text area. */
   --height-text-area: 72px;
   /* A side panel: its width, the spacing of its title and its shadow. */

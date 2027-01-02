@@ -74,6 +74,7 @@
   "events.action.person.suspended": "Persoon geschorst",
   "events.action.person.restored": "Persoon hersteld",
   "events.action.pack.installed": "Procedurepakket geïnstalleerd",
+  "events.action.procedure.created": "Procedure aangemaakt",
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",

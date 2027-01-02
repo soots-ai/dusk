@@ -1,6 +1,5 @@
-//! Procedure packs: the section of the settings that installs a bundled one, and what other pages
-//! ask about the installed ones. The server decides and stores: this asks and shows. See
-//! `docs/procedure-packs.md`.
+//! Procedure packs: the section of the settings that installs a bundled one. The server decides and
+//! stores: this asks and shows. See `docs/procedure-packs.md`.
 
 use std::{collections::BTreeMap, pin::pin};
 
@@ -24,7 +23,6 @@ use crate::{
     },
     i18n::{self, t, t_with},
     icons::Icon,
-    page_states::PageData,
     recent_sign_in::SignInPrompt,
     sign_in,
 };
@@ -57,13 +55,13 @@ const NUMBERS: [&str; 9] = [
     "packs.number.10",
 ];
 
-fn number(number: usize) -> String {
+pub(super) fn number(number: usize) -> String {
     let key = number.checked_sub(2).and_then(|at| NUMBERS.get(at));
     key.map_or_else(|| number.to_string(), |key| t(key))
 }
 
 /// A description in the language of the page, else in English.
-fn described(description: &BTreeMap<String, String>) -> String {
+pub(super) fn described(description: &BTreeMap<String, String>) -> String {
     let text = description.get(i18n::current().code());
     text.or_else(|| description.get("en"))
         .cloned()
@@ -72,28 +70,16 @@ fn described(description: &BTreeMap<String, String>) -> String {
 
 /// A pack that is installed, as the server gives it.
 #[derive(Clone, Deserialize)]
-pub struct Installed {
+struct Installed {
     /// Which of the bundled packs it is.
     pack: String,
-    pub name: String,
+    name: String,
     version: String,
     author: String,
-    description: BTreeMap<String, String>,
     /// The day in UTC, as `YYYY-MM-DD`.
     installed_on: String,
     /// The email address.
     installed_by: String,
-}
-
-impl Installed {
-    pub fn description(&self) -> String {
-        described(&self.description)
-    }
-}
-
-/// The installed packs, asked for each time a page is made.
-pub fn installed() -> PageData<Vec<Installed>> {
-    PageData::get("/api/packs")
 }
 
 /// A pack that the server ships.

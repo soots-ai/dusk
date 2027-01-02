@@ -13,6 +13,8 @@
   "tasks.column.status": "Status",
   "tasks.empty.mine": "Er is niets aan je toegewezen.",
   "tasks.empty.other": "Hier zijn geen taken.",
+  "tasks.empty.started.title": "Nog geen taken",
+  "tasks.empty.started.text": "Taken komen uit de procedure en uit bevindingen.",
   "tasks.load-failed": "Dit kon niet worden geladen.",
   "tasks.status.open": "Open",
   "tasks.status.blocked": "Geblokkeerd",

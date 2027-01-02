@@ -14,6 +14,7 @@ use crate::{
     components::{
         badge::{Badge, BadgeKind},
         button::{Button, ButtonKind},
+        empty_state::EmptyState,
         table::Table,
         tabs::{Tab, Tabs},
     },
@@ -72,6 +73,17 @@ pub fn owner(owner: Option<String>) -> impl IntoView {
 
 pub fn due(due: Option<&str>) -> String {
     due.map_or_else(|| t("tasks.no-date"), day)
+}
+
+/// Once a procedure is started and there is no task.
+fn no_tasks() -> impl IntoView {
+    view! {
+        <EmptyState
+            icon=Icon::CircleCheck
+            title=t("tasks.empty.started.title")
+            text=t("tasks.empty.started.text")
+        />
+    }
 }
 
 fn cells(task: Task, open: RwSignal<Option<String>>) -> Vec<ViewFn> {
@@ -215,7 +227,7 @@ pub fn Tasks() -> impl IntoView {
             state=state
             on_retry=retry.run
             retrying=retry.busy
-            empty=|| view! { <NothingStarted/> }
+            empty=|| view! { <NothingStarted started=ViewFn::from(no_tasks)/> }
         >
             <div class="task-bar">
                 <Tabs

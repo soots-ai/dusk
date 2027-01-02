@@ -427,7 +427,7 @@ pub(super) fn Panel(
                         if others.get().is_some_and(|others| others > 0) {
                             table().into_any()
                         } else {
-                            view! { <NothingStarted/> }.into_any()
+                            view! { <NothingStarted started=ViewFn::from(table)/> }.into_any()
                         }
                     }}
                 }
