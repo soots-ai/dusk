@@ -31,6 +31,8 @@ pub const INVITATION_LIMIT_OFF: &str = "invitation_limit.turned_off";
 pub const MFA_REQUIREMENT_CHANGED: &str = "mfa_requirement.changed";
 pub const CONFIRMATION_STRENGTH_CHANGED: &str = "confirmation_strength.changed";
 pub const SESSION_LENGTH_CHANGED: &str = "session_length.changed";
+pub const RISK_ADDED: &str = "risk.added";
+pub const RISK_CHANGED: &str = "risk.changed";
 
 /// The database lock that lets one transaction at a time add to the chain.
 const LOCK: i64 = 0x6475_736b_6576_6e74;

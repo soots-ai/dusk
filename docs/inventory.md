@@ -1,6 +1,7 @@
 # The inventory
 
-Under **Registers**, the inventory lists what the organization needs to protect. Every record has a
+Under **Registers**, the tab **Inventory** lists what the organization needs to protect. The row of a
+third party has **Add a risk**, which adds a [risk](risks.md) from it. Every record has a
 kind (system, third party, data or operation), which stays, and:
 
 | Field | Values |

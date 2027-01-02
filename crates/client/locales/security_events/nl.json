@@ -61,6 +61,8 @@
   "events.action.mfa_requirement.changed": "MFA-verplichting gewijzigd",
   "events.action.confirmation_strength.changed": "Sterkte van bevestiging gewijzigd",
   "events.action.session_length.changed": "Maximale sessieduur gewijzigd (uren)",
+  "events.action.risk.added": "Risico toegevoegd",
+  "events.action.risk.changed": "Risico gewijzigd",
   "events.action.denied": "Actie geweigerd",
   "events.capability.view": "Bekijken",
   "events.capability.edit_records": "Gegevens bewerken",

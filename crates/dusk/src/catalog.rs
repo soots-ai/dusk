@@ -228,24 +228,27 @@ const RECORD_TYPES: &[RecordType] = &[
         ],
         &[to("supplier", "supplier"), to("system", "system")],
     ),
-    planned(
-        "risk",
-        &[
-            value("title", Type::Text),
-            value("responsible_person", Type::Person),
-            value("likelihood", Type::Choice),
-            value("impact", Type::Choice),
-            value("reason", Type::LongText),
-            value("treatment", Type::Choice),
-        ],
-        &[
-            to("suppliers", "supplier"),
-            to("systems", "system"),
-            to("operations", "operation"),
-            to("data_items", "data_item"),
-            to("safeguards", "safeguard"),
-        ],
-    ),
+    RecordType {
+        table: true,
+        ..planned(
+            "risk",
+            &[
+                value("title", Type::Text),
+                value("responsible_person", Type::Person),
+                value("likelihood", Type::Choice),
+                value("impact", Type::Choice),
+                value("reason", Type::LongText),
+                value("treatment", Type::Choice),
+            ],
+            &[
+                to("suppliers", "supplier"),
+                to("systems", "system"),
+                to("operations", "operation"),
+                to("data_items", "data_item"),
+                to("safeguards", "safeguard"),
+            ],
+        )
+    },
     planned(
         "safeguard",
         &[
