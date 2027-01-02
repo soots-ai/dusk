@@ -39,7 +39,7 @@ use leptos_router::{
 };
 use page_area::{PageArea, Scrolling};
 use side_menu::{ignore_held_enter, MenuButton, MenuScrim, SideMenu};
-use sign_in::{SessionCheck, Unreachable};
+use sign_in::{SessionCheck, Unreachable, WhenAnswered};
 
 /// Whether a page was already on screen: every page after the first one is a page change.
 #[derive(Clone, Copy)]
@@ -71,7 +71,12 @@ fn App() -> impl IntoView {
             let session = sign_in::require_session();
             provide_context(session.capabilities());
             provide_context(session);
-            view! { <Workspace/> }.into_any()
+            view! {
+                <WhenAnswered>
+                    <Workspace/>
+                </WhenAnswered>
+            }
+            .into_any()
         }
     }
 }
