@@ -31,6 +31,7 @@ pub struct OpenRecord {
     /// `/registers/inventory`.
     pub register: &'static str,
     pub id: String,
+    pub name: String,
 }
 
 impl Area {

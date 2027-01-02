@@ -3,6 +3,8 @@
   "records.open-page": "Open full page",
   "records.close": "Close",
   "records.back": "Back",
+  "records.back-to": "Back to {label} · {name}",
+  "records.steps-back": "{count} steps back",
   "records.loading": "Loading",
   "records.load-failed": "This could not be loaded.",
   "records.hidden": "This record cannot be shown",

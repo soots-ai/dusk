@@ -2,7 +2,8 @@
 //! gives what it holds, and areas add their sections to it. See docs/areas.md.
 
 use leptos::{prelude::*, text_prop::TextProp, wasm_bindgen::JsValue};
-use leptos_router::{location::State, NavigateOptions};
+use leptos_router::{hooks::use_location, location::State, NavigateOptions};
+use serde::{Deserialize, Serialize};
 
 use super::{Area, OpenRecord};
 use crate::{
@@ -10,10 +11,11 @@ use crate::{
     components::{
         banner::{Banner, MessageKind},
         button::{Button, ButtonKind},
-        side_panel::SidePanel,
+        side_panel::{Back, SidePanel},
     },
     i18n::{t, t_with},
     icons::Icon,
+    page_area,
     page_states::{confirmed, confirmed_once, PageStates, Retry, State as PageState},
     sign_in::Unreachable,
     Page,
@@ -75,37 +77,124 @@ pub fn section(heading: impl IntoView + 'static, body: impl IntoView + 'static) 
 /// numbers the others below it.
 const OPENED: f64 = 1.0;
 
-/// Goes to `to`, in a history entry that [`leave`] can go back from.
-pub fn enter(navigate: &impl Fn(&str, NavigateOptions), to: &str) {
-    let number = OPENED + js_sys::Math::random();
+/// The state, as JSON, of the history entry of a window that was opened from the window of
+/// another record.
+#[derive(Deserialize, Serialize)]
+struct Trail {
+    /// The number of the entry, which the page area reads too.
+    number: f64,
+    /// The key of what the record before this one is.
+    kind: String,
+    /// The name it had.
+    name: String,
+    /// How many records lead back.
+    steps: i32,
+    /// Whether the first of them has behind it what it was opened from.
+    listed: bool,
+}
+
+impl Trail {
+    fn back(self) -> Back {
+        // A long name is cut, so that the button stays small.
+        let mut name = self.name;
+        if name.chars().count() > BACK_NAME {
+            name = name.chars().take(BACK_NAME - 1).chain(['…']).collect();
+        }
+        let back = Back::new(t_with(
+            "records.back-to",
+            &[("label", &t(&self.kind)), ("name", &name)],
+        ));
+        if self.steps > 1 {
+            let count = self.steps.to_string();
+            back.steps(t_with("records.steps-back", &[("count", &count)]))
+        } else {
+            back
+        }
+    }
+}
+
+/// The longest name the back button shows.
+const BACK_NAME: usize = 46;
+
+fn history_state() -> Option<JsValue> {
+    window().history().ok()?.state().ok()
+}
+
+fn trail() -> Option<Trail> {
+    serde_json::from_str(&history_state()?.as_string()?).ok()
+}
+
+/// Whether this history entry has behind it what it was opened from.
+fn opened() -> bool {
+    history_state()
+        .and_then(|state| page_area::number_of(&state))
+        .is_some_and(|number| number >= OPENED)
+}
+
+fn push(navigate: &impl Fn(&str, NavigateOptions), to: &str, state: JsValue) {
     let options = NavigateOptions {
         scroll: false,
-        state: State::new(Some(JsValue::from_f64(number))),
+        state: State::new(Some(state)),
         ..Default::default()
     };
     navigate(to, options);
+}
+
+fn go(navigate: &impl Fn(&str, NavigateOptions), to: &str, replace: bool) {
+    let options = NavigateOptions {
+        scroll: false,
+        replace,
+        ..Default::default()
+    };
+    navigate(to, options);
+}
+
+/// Goes to `to`, in a history entry that [`leave`] can go back from.
+pub fn enter(navigate: &impl Fn(&str, NavigateOptions), to: &str) {
+    let number = OPENED + js_sys::Math::random();
+    push(navigate, to, JsValue::from_f64(number));
+}
+
+/// Goes to `to`, the window of another record, from the window of the record named `name`.
+/// `kind` is the key of what that record is. The new window leads back to it.
+pub fn follow(navigate: &impl Fn(&str, NavigateOptions), to: &str, kind: &str, name: &str) {
+    let before = trail();
+    let trail = Trail {
+        number: OPENED + js_sys::Math::random(),
+        kind: kind.into(),
+        name: name.into(),
+        steps: before.as_ref().map_or(0, |before| before.steps) + 1,
+        listed: before.map_or_else(opened, |before| before.listed),
+    };
+    match serde_json::to_string(&trail) {
+        Ok(state) => push(navigate, to, JsValue::from_str(&state)),
+        Err(_) => enter(navigate, to),
+    }
+}
+
+/// Closes a window, and with it those it was opened from: the list shows then. `list` is the
+/// address of the list, for an address that was opened by itself.
+pub fn close(navigate: &impl Fn(&str, NavigateOptions), list: &str) {
+    let Some(trail) = trail() else {
+        return leave(navigate, list, true);
+    };
+    // Back past every record, to what the first of them was opened from.
+    let back = trail.listed
+        && window()
+            .history()
+            .is_ok_and(|history| history.go_with_delta(-(trail.steps + 1)).is_ok());
+    if !back {
+        go(navigate, list, true);
+    }
 }
 
 /// Goes back to what this history entry was opened from. An address that was opened by itself,
 /// as a shared link is, has nothing behind it: this goes to `otherwise` then, with `replace` in
 /// the place of the entry.
 pub fn leave(navigate: &impl Fn(&str, NavigateOptions), otherwise: &str, replace: bool) {
-    let history = window().history();
-    let opened = history
-        .as_ref()
-        .ok()
-        .and_then(|history| history.state().ok()?.as_f64())
-        .is_some_and(|number| number >= OPENED);
-    match history {
-        Ok(history) if opened && history.back().is_ok() => {}
-        _ => {
-            let options = NavigateOptions {
-                scroll: false,
-                replace,
-                ..Default::default()
-            };
-            navigate(otherwise, options);
-        }
+    match window().history() {
+        Ok(history) if opened() && history.back().is_ok() => {}
+        _ => go(navigate, otherwise, replace),
     }
 }
 
@@ -114,6 +203,7 @@ fn body(terms: Terms, detail: Detail) -> impl IntoView {
     let open = OpenRecord {
         register: terms.register,
         id: detail.id,
+        name: detail.name,
     };
     let sections = super::ALL
         .iter()
@@ -170,6 +260,19 @@ pub fn RecordWindow(
     let opened = confirmed_once();
     let shown = Memo::new(move |_| progress.get() == Ok(PageState::Ready));
     let description = Signal::derive(move || shown.get().then(|| t(terms.subtitle)));
+    let address = use_location().search;
+    let back = Signal::derive(move || {
+        // Another address is another history entry.
+        address.track();
+        // No record's name shows while the session cannot be checked.
+        confirmed.get().then(trail).flatten().map(Trail::back)
+    });
+    let on_back = Callback::new(|()| {
+        if let Ok(history) = window().history() {
+            // It fails only for a document that is not shown.
+            let _ = history.back();
+        }
+    });
     let footer = ViewFn::from(move || {
         view! {
             {move || {
@@ -204,6 +307,8 @@ pub fn RecordWindow(
             close_label=t("records.close")
             on_close=on_close
             description=description
+            back=back
+            on_back=on_back
             footer=Some(footer)
         >
             {move || match progress.get() {

@@ -75,28 +75,35 @@ impl Said {
 /// What the safeguards add to an open record.
 pub(in super::super) fn section(record: &OpenRecord) -> Option<AnyView> {
     let id = record.id.clone();
+    let name = record.name.clone();
     match record.register {
-        "/registers/risks" => Some(view! { <Managed risk=id/> }.into_any()),
-        "/registers/safeguards" => Some(view! { <HelpsWith safeguard=id/> }.into_any()),
+        "/registers/risks" => Some(view! { <Managed risk=id name=name/> }.into_any()),
+        "/registers/safeguards" => {
+            Some(view! { <HelpsWith safeguard=id name=name/> }.into_any())
+        }
         _ => None,
     }
 }
 
 /// Opens a record of `register`: in the window, at the address that `window` starts, when a
-/// window is open now, and on its page from a page.
-fn open_other(register: &'static str, window: &'static str) -> Callback<String> {
+/// window is open now, and on its page from a page. The window leads back to the record that is
+/// open now, which `from` names: the key of what it is, and its name.
+fn open_other(
+    register: &'static str,
+    window: &'static str,
+    from: (&'static str, String),
+) -> Callback<String> {
     let navigate = use_navigate();
     let scrolling: Scrolling = expect_context();
     let path = use_location().pathname;
     Callback::new(move |id: String| {
         let path = path.get_untracked();
-        let to = if path == "/registers" {
+        if path == "/registers" {
             scrolling.remember(&path);
-            format!("{window}{id}")
+            records::follow(&navigate, &format!("{window}{id}"), from.0, &from.1);
         } else {
-            format!("{register}/{id}")
-        };
-        records::enter(&navigate, &to);
+            records::enter(&navigate, &format!("{register}/{id}"));
+        }
     })
 }
 
@@ -155,8 +162,12 @@ where
 
 /// The risks that a safeguard helps with.
 #[component]
-fn HelpsWith(safeguard: String) -> impl IntoView {
-    let open = open_other("/registers/risks", "/registers?tab=risks&record=");
+fn HelpsWith(safeguard: String, name: String) -> impl IntoView {
+    let open = open_other(
+        "/registers/risks",
+        "/registers?tab=risks&record=",
+        ("safeguards.column.title", name),
+    );
     let address = format!("/api/safeguards/{}/risks", plain(&safeguard));
     let into = RwSignal::new(None::<Result<OfSafeguard, Failure>>);
     section_of(
@@ -199,10 +210,11 @@ fn options(safeguards: &[Named]) -> Vec<String> {
 
 /// The safeguards of a risk, and for a person who may edit the way to link and to unlink.
 #[component]
-fn Managed(risk: String) -> impl IntoView {
+fn Managed(risk: String, name: String) -> impl IntoView {
     let open = open_other(
         "/registers/safeguards",
         "/registers?tab=safeguards&record=",
+        ("risks.column.title", name),
     );
     let address = format!("/api/risks/{}/safeguards", plain(&risk));
     let into = RwSignal::new(None::<Result<OfRisk, Failure>>);

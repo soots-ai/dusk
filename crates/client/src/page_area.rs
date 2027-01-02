@@ -12,6 +12,7 @@ use leptos::{
     web_sys::{Element, KeyboardEvent},
 };
 use leptos_router::hooks::use_location;
+use serde::Deserialize;
 
 /// How far an arrow key scrolls, and how much of what shows a page key does.
 const LINE: i32 = 40;
@@ -125,7 +126,22 @@ impl Scrolling {
 /// The number of the history entry in the address, when it has one.
 fn entry() -> Option<u64> {
     let state = window().history().ok()?.state().ok()?;
-    state.as_f64().map(f64::to_bits)
+    number_of(&state).map(f64::to_bits)
+}
+
+/// The number a history state carries: the state itself, or the `number` of a state that holds
+/// more, as JSON.
+pub fn number_of(state: &JsValue) -> Option<f64> {
+    state.as_f64().or_else(|| {
+        serde_json::from_str::<Numbered>(&state.as_string()?)
+            .ok()
+            .map(|state| state.number)
+    })
+}
+
+#[derive(Deserialize)]
+struct Numbered {
+    number: f64,
 }
 
 /// Gives the entry a number. The router leaves the state of its entries empty.

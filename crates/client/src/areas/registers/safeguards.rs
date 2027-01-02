@@ -112,7 +112,7 @@ pub(super) fn Window(
         move |()| {
             if !closing.get_value() {
                 closing.set_value(true);
-                records::leave(&navigate, LIST_PAGE, true);
+                records::close(&navigate, LIST_PAGE);
             }
         }
     });
