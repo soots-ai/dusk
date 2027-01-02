@@ -281,7 +281,7 @@ docker exec dusk psql -c "UPDATE session SET expires_at = now() - interval '1 mi
 
 | Status | Body | Meaning | The web client |
 |---|---|---|---|
-| 200 | `{"id": …, "email": …, "capabilities": […]}` | The person who is signed in, and [what they may do](#what-a-person-sees) | shows the workspace |
+| 200 | `{"id": …, "email": …, "language": …, "capabilities": […]}` | The person who is signed in, their [own language](languages.md#a-persons-own-language) or `null`, and [what they may do](#what-a-person-sees) | shows the workspace |
 | 401 | `{"reason": "none"}` | No session, also after a [sign out](#sign-out) | goes to `/signin` |
 | 401 | `{"reason": "expired"}` | The session is older than its maximum length | goes to `/signed-out?reason=expired` |
 | 403 | `{"reason": "revoked"}` | The session was ended, for example by a refused renewal, or the person or account may not come in | goes to `/signed-out?reason=revoked` |
@@ -296,6 +296,11 @@ The pages `/signin` and `/signed-out` need neither the database nor the identity
 of a role. It is empty for a person without an active role. The web client uses it only to decide
 what to draw: a control for an action that the person may not do is not there. The server checks
 each action itself.
+
+**Settings**, **Account** shows the person's name, email address, role and number of passkeys, and
+has **Sign out**. It asks `GET /api/account`, which answers a signed in person who has the
+capability `view` with their own `{"name": …, "email": …, "role": …}`. The name is the given and
+family name of the account at the identity provider, or else the email address.
 
 The menu of **Settings** holds these sections. Opening one that takes a capability is
 `GET /api/settings/<name>`: 200 for a person who may, else a [refusal](refusals.md).
@@ -396,7 +401,7 @@ at the next sign in.
 
 | Table | Columns | Holds |
 |---|---|---|
-| `person` | `id`, `email`, `status`, `passkey_count` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access. `passkey_count` is how many passkeys the account had when the person joined |
+| `person` | `id`, `email`, `status`, `passkey_count`, `language` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access. `passkey_count` is how many passkeys the account had when the person joined. `language` is the person's [own choice](languages.md#a-persons-own-language), `en`, `nl` or empty |
 | `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in. [`dusk recover`](image.md#recover-an-administrator) replaces it |
 | `role_assignment` | see [Roles](#roles) | The roles of persons |
 

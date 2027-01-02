@@ -270,6 +270,13 @@ pre {
   gap: var(--space-sm);
 }
 
+/* What a card says below what can be done with it. */
+.card-note {
+  margin-top: var(--space-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
 /* The list of security events, in the settings. */
 .events-head {
   display: flex;
@@ -1831,29 +1838,33 @@ main:focus-visible,
   border-color: var(--color-notice-border);
 }
 
-/* The passkeys in the account, as a table row under a line: their name, then their number and the
-   way to add one. The name takes its share of the width in the mockup, and in a narrow window the
-   rest goes below it. */
-.passkeys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+/* Who the person is, in the account, as table rows under a line: each a name, then its value and
+   what can be done with it. The name takes its share of the width in the mockup, and in a narrow
+   window the rest goes below it. */
+.account {
   margin: var(--space-header) 0 var(--space-card-top);
   border-top: var(--width-border) solid var(--color-border);
   font-size: var(--font-size-sm);
 }
 
-.passkeys > * {
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-bottom: var(--width-border) solid var(--color-border);
+}
+
+.account-row > * {
   padding: var(--space-cell) var(--space-md);
 }
 
-.passkeys > b {
+.account-row > b {
   flex: 0 0 29.2%;
   /* A card breaks words anywhere, which the name does not need. */
   min-width: max-content;
 }
 
-.passkeys > div {
+.account-row > div {
   display: flex;
   flex: 1 1 var(--width-message-text);
   flex-wrap: wrap;
@@ -1862,7 +1873,7 @@ main:focus-visible,
 }
 
 /* While the number is on its way it takes the room of the number, not of a page. */
-.passkeys .loading {
+.account-row .loading {
   padding: 0;
 }
 

@@ -97,4 +97,5 @@ areas! {
     default_language,
     organization,
     security_settings,
+    account,
 }
