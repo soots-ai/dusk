@@ -60,6 +60,26 @@ fn program(name: &str) -> Command {
     })
 }
 
+/// Runs `postgres` on a free port. Another program can take the port before it has it.
+fn serve(data: &Path, log: &Path) -> (Child, Database) {
+    let port = TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port();
+    let server = program("postgres")
+        .arg("-D")
+        .arg(data)
+        .args(["-p", &port.to_string()])
+        .args(["-c", "listen_addresses=127.0.0.1"])
+        .args(["-c", "unix_socket_directories=", "-c", "fsync=off"])
+        .stdout(Stdio::null())
+        .stderr(fs::File::create(log).expect("a log file"))
+        .spawn()
+        .expect("postgres runs");
+    let url = format!("postgres://postgres@127.0.0.1:{port}/postgres");
+    (server, Database::from_url(&url).expect("an address"))
+}
+
 impl Postgres17 {
     /// Starts one with the migrations of the program and the tables of the two record types.
     pub(crate) async fn start() -> Self {
@@ -77,29 +97,19 @@ impl Postgres17 {
             "initdb failed: {}",
             String::from_utf8_lossy(&initdb.stderr)
         );
-        let port = TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .expect("a free port")
-            .port();
         let log = folder.path().join("log");
-        let server = program("postgres")
-            .arg("-D")
-            .arg(&data)
-            .args(["-p", &port.to_string()])
-            .args(["-c", "listen_addresses=127.0.0.1"])
-            .args(["-c", "unix_socket_directories=", "-c", "fsync=off"])
-            .stdout(Stdio::null())
-            .stderr(fs::File::create(&log).expect("a log file"))
-            .spawn()
-            .expect("postgres runs");
-        let url = format!("postgres://postgres@127.0.0.1:{port}/postgres");
-        let database = Database::from_url(&url).expect("an address");
+        let (server, database) = serve(&data, &log);
         let mut postgres = Self {
             folder,
             server,
             database,
         };
-        postgres.wait(&log).await;
+        let mut attempts = 1;
+        while !postgres.wait(&log).await {
+            assert!(attempts < 5, "each of {attempts} free ports was taken");
+            attempts += 1;
+            (postgres.server, postgres.database) = serve(&data, &log);
+        }
         tokio::time::timeout(
             Duration::from_secs(60),
             migrations::run(postgres.database.clone()),
@@ -119,14 +129,25 @@ impl Postgres17 {
         postgres
     }
 
-    async fn wait(&mut self, log: &Path) {
+    /// Waits until it answers. False when it ended because another program had its port.
+    async fn wait(&mut self, log: &Path) -> bool {
         let started = Instant::now();
-        while self.database.connect().await.is_err() {
+        let read = || fs::read_to_string(log).unwrap_or_default();
+        loop {
+            // Its own log first: another PostgreSQL that took the port would answer too.
+            if read().contains("ready to accept connections")
+                && self.database.connect().await.is_ok()
+            {
+                return true;
+            }
             let ended = self.server.try_wait().expect("a child");
+            if ended.is_some() && read().contains("could not create any TCP/IP sockets") {
+                return false;
+            }
             assert!(
                 ended.is_none() && started.elapsed() < Duration::from_secs(60),
                 "postgres does not answer: {}",
-                fs::read_to_string(log).unwrap_or_default()
+                read()
             );
             tokio::time::sleep(Duration::from_millis(100)).await;
         }

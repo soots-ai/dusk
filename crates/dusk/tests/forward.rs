@@ -1,24 +1,17 @@
 //! What the server passes on to the identity provider.
 
+mod common;
+
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
-    process::{Child, Command, Stdio},
-    sync::{mpsc, Mutex, MutexGuard, PoisonError},
+    process::Command,
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
 
 const WAIT: Duration = Duration::from_secs(10);
-
-struct Server(Child);
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 /// Answers one request and gives back its first line and its body.
 fn stub_provider() -> (SocketAddr, mpsc::Receiver<(String, String)>) {
@@ -53,23 +46,6 @@ fn stub_provider() -> (SocketAddr, mpsc::Receiver<(String, String)>) {
     (address, receiver)
 }
 
-/// The turn of one test, to hold from its first line: tests that run at the same time can get
-/// the same free port, and a program that one is starting holds a copy of another's listener for
-/// a moment.
-fn turn() -> MutexGuard<'static, ()> {
-    static TURN: Mutex<()> = Mutex::new(());
-    TURN.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Starts the server on a free port. Only for the test that has its [`turn`].
-fn start(command: &mut Command) -> (SocketAddr, Server) {
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
-    let listen = free.local_addr().unwrap();
-    drop(free);
-    let server = command.args(["--listen", &listen.to_string()]).spawn();
-    (listen, Server(server.unwrap()))
-}
-
 fn connect(address: SocketAddr) -> TcpStream {
     let start = Instant::now();
     loop {
@@ -83,12 +59,13 @@ fn connect(address: SocketAddr) -> TcpStream {
 
 #[test]
 fn query_and_body_reach_the_identity_provider_unchanged() {
-    let _turn = turn();
     let (provider, received) = stub_provider();
-    let (listen, _server) = start(
-        Command::new(env!("CARGO_BIN_EXE_dusk"))
-            .args(["--identity-provider", &provider.to_string()]),
-    );
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
+        command.args(["--identity-provider", &provider.to_string()]);
+        command
+    });
 
     let mut client = connect(listen);
     client.set_read_timeout(Some(WAIT)).unwrap();
@@ -110,15 +87,15 @@ fn query_and_body_reach_the_identity_provider_unchanged() {
 
 #[test]
 fn log_never_shows_the_token_of_a_set_up_link() {
-    let _turn = turn();
     let (provider, received) = stub_provider();
-    let (listen, mut server) = start(
-        Command::new(env!("CARGO_BIN_EXE_dusk"))
+    let (listen, mut server) = common::start("127.0.0.1", WAIT, None, |listen| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
+        command
             .args(["--identity-provider", &provider.to_string()])
-            .env("DUSK_LOG_LEVEL", "trace")
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped()),
-    );
+            .env("DUSK_LOG_LEVEL", "trace");
+        command
+    });
 
     let mut client = connect(listen);
     client.set_read_timeout(Some(WAIT)).unwrap();
@@ -139,10 +116,8 @@ fn log_never_shows_the_token_of_a_set_up_link() {
 
     // The line is written before the answer is sent, so it is there once the server ended.
     server.0.kill().unwrap();
-    let mut log = String::new();
-    let (mut out, mut err) = (server.0.stdout.take(), server.0.stderr.take());
-    out.as_mut().unwrap().read_to_string(&mut log).unwrap();
-    err.as_mut().unwrap().read_to_string(&mut log).unwrap();
+    server.0.wait().unwrap();
+    let log = server.log();
     assert!(
         log.contains("GET /auth/v1/users/person1/reset/***"),
         "{log}"

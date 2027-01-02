@@ -1,12 +1,14 @@
 //! `dusk invite`, with stand-ins for PostgreSQL and the identity provider, so that it needs
 //! neither of them on the machine.
 
+mod common;
+
 use std::{
     collections::HashMap,
     fs,
     io::{self, BufRead, BufReader, Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
-    process::{Child, Command},
+    process::Command,
     thread,
     time::{Duration, Instant, SystemTime},
 };
@@ -14,15 +16,6 @@ use std::{
 const WAIT: Duration = Duration::from_secs(30);
 const MAIL_DROP: &str = "127.0.0.1:8025";
 const KEY: &str = "dusk$key-of-the-invite-test";
-
-struct Server(Child);
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 /// Serves each connection in a thread of its own. A broken connection is the other side's.
 fn stand_in(serve: fn(TcpStream) -> io::Result<()>) -> SocketAddr {
@@ -210,28 +203,26 @@ fn an_account_without_a_passkey_does_not_end_the_wait() {
     let identity = folder.path().join("identity");
     fs::create_dir_all(identity.join("keys")).unwrap();
     fs::write(identity.join("keys/dusk"), KEY).unwrap();
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
-    let listen = free.local_addr().unwrap().to_string();
-    drop(free);
     let identity_provider = stand_in(identity_provider).to_string();
     let database = format!("postgres://dusk:dusk@{}/dusk", stand_in(database));
     let dusk = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
         command
-            .args(["--listen", &listen, "--database", &database])
+            .args(["--database", &database])
             .args(["--identity-provider", &identity_provider])
             .env("DUSK_DATA_DIR", folder.path())
             .env("DUSK_DEFAULT_LANGUAGE", "en")
             .env("DUSK_INVITE_WAIT_SECONDS", "4");
         command
     };
-    let _server = Server(
-        dusk()
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
+        let mut command = dusk();
+        command
+            .args(["--listen", &listen.to_string()])
             .arg("--bundled-identity")
-            .arg(&identity)
-            .spawn()
-            .unwrap(),
-    );
+            .arg(&identity);
+        command
+    });
     let start = Instant::now();
     while !own_mail_drop().unwrap_or(false) {
         assert!(start.elapsed() < WAIT, "waited too long for the mail drop");
@@ -240,6 +231,7 @@ fn an_account_without_a_passkey_does_not_end_the_wait() {
 
     let start = Instant::now();
     let invite = dusk()
+        .args(["--listen", &listen.to_string()])
         .args(["invite", "first@example.test"])
         .output()
         .unwrap();
