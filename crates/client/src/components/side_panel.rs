@@ -13,6 +13,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlDialogElement, HtmlElement, Node};
 
 use super::{
+    announce_modal,
     button::{Button, ButtonKind},
     controls, focused, held_enter, tab_key, Left,
 };
@@ -128,6 +129,7 @@ fn OpenPanel(
             let opener = focused().and_then(|element| element.dyn_into().ok());
             // Modal: the page behind is inert. Fails only for a dialog that is not in the page.
             if panel.show_modal().is_ok() {
+                announce_modal();
                 focus_first(&panel);
             }
             shown.set_value(Some((panel, opener)));

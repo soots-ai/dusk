@@ -14,6 +14,7 @@ mod i18n;
 mod icons;
 mod invitation_domains;
 mod page_area;
+mod page_help;
 mod passkeys;
 mod recent_sign_in;
 mod settings;
@@ -75,6 +76,7 @@ fn Workspace() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
     let scrolling = Scrolling::new();
     provide_context(scrolling);
+    provide_context(page_help::NoPage::new());
     let pages: StaticVec<_> = areas::ALL
         .iter()
         .flat_map(|area| (area.pages)())
@@ -99,6 +101,7 @@ fn Workspace() -> impl IntoView {
                     <Routes fallback=not_found children=ToChildren::to_children(move || pages)/>
                 </PageArea>
             </div>
+            <page_help::WorkspaceHelp/>
         </Router>
     }
 }
@@ -141,6 +144,7 @@ fn is_current(href: &str, path: &str) -> bool {
 }
 
 fn not_found() -> impl IntoView {
+    expect_context::<page_help::NoPage>().shown();
     view! { <Page title=t("not-found.title")/> }
 }
 

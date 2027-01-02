@@ -4,7 +4,7 @@
 use leptos::prelude::view;
 use leptos_router::path;
 
-use super::{route, Area, Link};
+use super::{route, Area, Help, Link};
 use crate::icons::Icon;
 
 mod add;
@@ -22,6 +22,12 @@ pub const AREA: Area = Area {
         label: "nav.tasks",
         icon: Icon::CircleCheck,
     }),
+    help: &[Help {
+        page: "/tasks",
+        title: "nav.tasks",
+        intro: "tasks.help.intro",
+        parts: &[],
+    }],
     pages: || {
         vec![
             route(path!("/tasks"), || view! { <page::Tasks/> }),

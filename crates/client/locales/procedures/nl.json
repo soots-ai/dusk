@@ -1,3 +1,19 @@
 {
-  "nav.procedures": "Procedures"
+  "nav.procedures": "Procedures",
+  "procedures.help.intro": "Een procedure is een begeleid stuk werk uit een procedurepakket.",
+  "procedures.help.checklist.title": "Checklist",
+  "procedures.help.checklist.text": "De werkpakketten in fasen, elk met stappen en een eigenaar. Door stappen af te vinken boek je voortgang.",
+  "procedures.help.overview.title": "Overzicht",
+  "procedures.help.overview.text": "Het doel, de einddoelen, de fasen en wat nodig is van het management. De einddoelen worden ja op basis van de checklist.",
+  "procedures.help.templates.title": "Sjablonen",
+  "procedures.help.templates.text": "Kant-en-klare documenten die je bij de werkpakketten invult of verstuurt.",
+  "procedures.help.brief.title": "De toelichting",
+  "procedures.help.brief.text": "Waarom de procedure bestaat, de reikwijdte, wie meedoet en de grenzen.",
+  "procedures.help.history.title": "Geschiedenis",
+  "procedures.help.history.text": "Wie wat heeft gewijzigd in deze procedure, en wanneer.",
+  "procedures.help.settings.title": "Instellingen",
+  "procedures.help.settings.text": "De naam en eigenaar van de procedure, en archiveren.",
+  "procedures.help.fit.title": "Hoe het samenhangt",
+  "procedures.help.fit.text": "De toelichting zegt waarom. De checklist is het werk, met de sjablonen. Het overzicht laat zien waar dat werk toe leidt.",
+  "procedures.help.fit.with-history": "De toelichting zegt waarom. De checklist is het werk, met de sjablonen. Het overzicht laat zien waar dat werk toe leidt. De geschiedenis legt het vast."
 }

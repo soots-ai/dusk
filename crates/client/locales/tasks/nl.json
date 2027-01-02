@@ -66,5 +66,6 @@
   "tasks.error.note-too-long": "De notitie is te lang",
   "tasks.error.already-owned": "Dit is niet gedaan: iemand heeft deze taak al genomen.",
   "tasks.error.not-allowed": "Dit is niet gedaan: je mag het niet doen.",
-  "tasks.error.not-saved": "Dit kon niet worden opgeslagen. Probeer het opnieuw."
+  "tasks.error.not-saved": "Dit kon niet worden opgeslagen. Probeer het opnieuw.",
+  "tasks.help.intro": "Een taak is één stuk werk met een eigenaar, een einddatum en een status. Taken komen uit procedures en bevindingen, of je voegt ze zelf toe. Je ziet je eigen taken, die van het team en taken zonder eigenaar."
 }

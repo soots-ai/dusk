@@ -66,5 +66,20 @@
   "inventory.error.name-too-long": "Give it a shorter name",
   "inventory.error.description-too-long": "The description is too long",
   "inventory.error.not-allowed": "You are not allowed to change the inventory.",
-  "inventory.error.not-saved": "This could not be saved. Try again."
+  "inventory.error.not-saved": "This could not be saved. Try again.",
+  "registers.help.intro": "The shared records. They stay when a procedure ends.",
+  "registers.help.inventory.title": "Inventory",
+  "registers.help.inventory.text": "What you need to protect: systems, data, suppliers and teams.",
+  "registers.help.risks.title": "Risks",
+  "registers.help.risks.text": "What could go wrong with items in the inventory.",
+  "registers.help.safeguards.title": "Safeguards",
+  "registers.help.safeguards.text": "What you do, or want to do, to manage a risk. Applied to a specific system, supplier or team it is a safeguard in place.",
+  "registers.help.checks.title": "Checks",
+  "registers.help.checks.text": "A look at whether a safeguard is in place and works.",
+  "registers.help.evidence.title": "Evidence",
+  "registers.help.evidence.text": "What a check is based on, such as a report or a screenshot.",
+  "registers.help.findings.title": "Findings",
+  "registers.help.findings.text": "A gap or weak point that came out of a check.",
+  "registers.help.fit.title": "How they fit",
+  "registers.help.fit.text": "An inventory item has risks. Safeguards reduce a risk. A check tests a safeguard using evidence. What falls short becomes a finding, which is followed up with tasks."
 }

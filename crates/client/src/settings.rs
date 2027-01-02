@@ -15,6 +15,7 @@ use crate::{
     i18n::t,
     icons::Icon,
     invitation_domains::InvitationDomains,
+    sign_in::SessionCheck,
     Page,
 };
 
@@ -167,6 +168,7 @@ fn opened(requested: Option<&Section>, person: Capabilities) -> Option<&'static 
 #[component]
 fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoView {
     let person: Capabilities = expect_context();
+    let unreachable = expect_context::<SessionCheck>().unreachable();
     let open = Memo::new(move |_| opened(requested, person));
 
     // The address of a section that is not the person's becomes that of what shows instead.
@@ -215,11 +217,10 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
             })
         }
     };
-    let body = move || {
-        let open = open.get()?;
+    let section_view = move |open: &str| {
         let mut sections = GROUPS.iter().flat_map(|group| group.sections);
         let section = sections.find(|section| section.href == open)?;
-        let shown = if section.href == ACCOUNT.href {
+        Some(if section.href == ACCOUNT.href {
             view! { <Account/> }.into_any()
         } else if section.href == EVENTS.href {
             view! { <SecurityEvents/> }.into_any()
@@ -236,10 +237,16 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
         } else {
             // Nothing is in the other sections yet.
             view! { <Card title=t(section.label)>""</Card> }.into_any()
-        };
-        // `/settings` itself keeps the account, and with it the way to sign out.
-        let account = (requested.is_none() && open != ACCOUNT.href).then(|| view! { <Account/> });
-        Some(view! { {shown} {account} })
+        })
+    };
+    let body = move || {
+        let open = open.get();
+        let shown = open.and_then(section_view);
+        // `/settings` itself keeps the account, and with it the way to sign out, also when the
+        // server cannot say what else the person may open: the account takes nothing.
+        let below = open.map_or_else(|| unreachable.get(), |open| open != ACCOUNT.href);
+        let account = (requested.is_none() && below).then(|| view! { <Account/> });
+        (shown, account)
     };
 
     view! {

@@ -56,7 +56,6 @@ pub enum Icon {
     Send,
     Terminal,
     Copy,
-    #[cfg(any(feature = "gallery", test))]
     CircleQuestionMark,
     #[cfg(feature = "gallery")]
     TriangleAlert,
@@ -218,7 +217,6 @@ impl Icon {
                 Path("M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"),
                 Path("M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"),
             ],
-            #[cfg(any(feature = "gallery", test))]
             Self::CircleQuestionMark => &[
                 Circle("10"),
                 Path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"),

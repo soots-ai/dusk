@@ -16,7 +16,6 @@ pub mod file_field;
 pub mod menu;
 pub mod nav_link;
 pub mod page_header;
-#[cfg(any(feature = "gallery", test))]
 pub mod page_help;
 pub mod person;
 #[cfg(any(feature = "gallery", test))]
@@ -30,6 +29,20 @@ pub mod tabs;
 pub mod text_area;
 pub mod text_field;
 pub mod toast;
+
+thread_local! {
+    /// How often a dialog or a side panel has opened.
+    static MODALS_OPENED: ArcRwSignal<u32> = ArcRwSignal::new(0);
+}
+
+/// Changes whenever a dialog or a side panel opens.
+fn modals_opened() -> ArcRwSignal<u32> {
+    MODALS_OPENED.with(Clone::clone)
+}
+
+fn announce_modal() {
+    modals_opened().update(|count| *count += 1);
+}
 
 /// An id of its own for a form control, which its label and message point to.
 fn field_id() -> String {

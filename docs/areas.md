@@ -90,6 +90,73 @@ one area: see [languages](languages.md).
 comes below it. `link` puts a `Link` into the navigation, and `screen` shows a screen without the
 navigation to a person who need not be signed in, as `areas/sign_in.rs` does.
 
+## The help of a page
+
+Every page of an area has a help button at the lower right, which opens a
+[page help](components.md#page-help) with what is on the page. An area gives the text with `help`,
+one `Help` for each page that has one. A page without one has no button.
+
+The area `sample` with a help for its page at `/sample`, again in
+`crates/client/src/areas/sample.rs`:
+
+```rust
+//! The sample area.
+
+use leptos_router::path;
+
+use super::{titled_page, Area, Help, HelpPart};
+
+pub const AREA: Area = Area {
+    texts: [
+        include_str!("../../locales/sample/en.json"),
+        include_str!("../../locales/sample/nl.json"),
+    ],
+    help: &[Help {
+        page: "/sample",
+        title: "sample.help.title",
+        intro: "sample.help.intro",
+        parts: &[HelpPart::new("sample.help.part.title", "sample.help.part.text")],
+    }],
+    pages: || vec![titled_page(path!("/sample"), "sample.title")],
+    ..Area::EMPTY
+};
+```
+
+Every text is a key, in both language files of the area:
+
+```json
+{
+  "sample.title": "Sample area",
+  "sample.help.title": "Sample help",
+  "sample.help.intro": "What a sample is.",
+  "sample.help.part.title": "Samples",
+  "sample.help.part.text": "What each sample is for."
+}
+```
+
+```json
+{
+  "sample.title": "Voorbeeldgebied",
+  "sample.help.title": "Uitleg voorbeeld",
+  "sample.help.intro": "Wat een voorbeeld is.",
+  "sample.help.part.title": "Voorbeelden",
+  "sample.help.part.text": "Waar elk voorbeeld voor is."
+}
+```
+
+- `page` also stands for the addresses below it, such as `/sample/1` or a tab. Nothing is below
+  `/`.
+- `parts` can be empty: `parts: &[]`.
+- The help names only what the person may see. `.needs(capability)` leaves a part out for a
+  person without the capability. `.fuller(capability, key)` gives a person who has it the text of
+  `key` instead: a whole text of its own, not an addition. The capabilities are those of
+  `crates/client/src/capability.rs`.
+- A dialog or a side panel that opens closes the help, without anything to do for it.
+
+A page with more than its heading is a `route` to a view, as above. It can open the
+[dialog](components.md#dialog) and the [side panel](components.md#side-panel) of
+`crate::components`.
+
 ## A section on an open record
 
 A record opens in a side window over its list and on a page of its own, both with its summary

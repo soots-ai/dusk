@@ -1,3 +1,4 @@
 {
-  "nav.reports": "Reports"
+  "nav.reports": "Reports",
+  "reports.help.intro": "A report sums up a procedure for management. A live report follows the current records. A saved copy keeps the report as it was on that day."
 }

@@ -50,5 +50,11 @@
   "invitation-domains.loading": "Loading",
   "invitation-domains.load-failed": "The email domains could not be loaded. Reload the page to try again.",
   "invitation-domains.failed": "That did not work. Try again.",
-  "invitation-domains.close": "Close"
+  "invitation-domains.close": "Close",
+  "settings.help.intro": "The settings available to you.",
+  "settings.help.personal": "Your account, appearance and language.",
+  "settings.help.workspace": "The organization, people and invitations.",
+  "settings.help.workspace.with-packs": "The organization, people, invitations and procedure packs.",
+  "settings.help.security": "Sign-in rules for the organization, and the log of security events.",
+  "settings.help.reference": "A glossary of terms and information about Dusk."
 }

@@ -4,5 +4,7 @@
   "nav.label": "Hoofdnavigatie",
   "not-found.title": "Pagina niet gevonden",
   "start.loading": "Dusk wordt geladen. Blijft dit bericht staan, dan kon Dusk niet laden. Laad de pagina opnieuw of gebruik een actuele browser met WebAssembly.",
-  "start.no-script": "Dusk heeft JavaScript en WebAssembly nodig."
+  "start.no-script": "Dusk heeft JavaScript en WebAssembly nodig.",
+  "page-help.name": "Uitleg over deze pagina",
+  "page-help.close": "Sluiten"
 }

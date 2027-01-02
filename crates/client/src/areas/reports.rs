@@ -2,7 +2,7 @@
 
 use leptos_router::path;
 
-use super::{titled_page, Area, Link};
+use super::{titled_page, Area, Help, Link};
 use crate::icons::Icon;
 
 pub const AREA: Area = Area {
@@ -15,6 +15,12 @@ pub const AREA: Area = Area {
         label: "nav.reports",
         icon: Icon::FileText,
     }),
+    help: &[Help {
+        page: "/reports",
+        title: "nav.reports",
+        intro: "reports.help.intro",
+        parts: &[],
+    }],
     pages: || vec![titled_page(path!("/reports"), "nav.reports")],
     ..Area::EMPTY
 };
