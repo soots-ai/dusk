@@ -21,7 +21,7 @@ use crate::{
     icons::Icon,
     invitation_domains::{self, Warning},
     needs_attention::{self, Answer},
-    no_pack::NoPack,
+    no_pack::NothingStarted,
     page_states::{PageStates, State},
     passkeys::{self, BackupEntry, Count},
     Page,
@@ -257,7 +257,7 @@ fn Overview() -> impl IntoView {
                 state=rest
                 on_retry=retry
                 retrying=retrying
-                empty=|| view! { <NoPack/> }
+                empty=|| view! { <NothingStarted/> }
             />
         </PageStates>
     }

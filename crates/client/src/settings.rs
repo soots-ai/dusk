@@ -9,7 +9,7 @@ use leptos_router::{
 use crate::{
     account::Account,
     appearance::Appearance,
-    areas::{route, Invitations, People, SecurityEvents, SecuritySettings},
+    areas::{route, Invitations, People, ProcedurePacks, SecurityEvents, SecuritySettings},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
     default_language::DefaultLanguage,
@@ -82,6 +82,13 @@ const SECURITY: Section = Section {
     capability: Some(Capability::ReadSecurityEvents),
 };
 
+const PROCEDURES: Section = Section {
+    href: "/settings/procedures",
+    label: "settings.procedures.title",
+    icon: Icon::Package,
+    capability: Some(Capability::ManagePacks),
+};
+
 /// The one section that also shows at its address to a person who may not open it: it says so.
 const EVENTS: Section = Section {
     href: "/settings/events",
@@ -104,17 +111,7 @@ const GROUPS: &[Group] = &[
     },
     Group {
         label: "settings.group.workspace",
-        sections: &[
-            ORGANIZATION,
-            PEOPLE,
-            INVITES,
-            Section {
-                href: "/settings/procedures",
-                label: "settings.procedures.title",
-                icon: Icon::Package,
-                capability: Some(Capability::ManagePacks),
-            },
-        ],
+        sections: &[ORGANIZATION, PEOPLE, INVITES, PROCEDURES],
     },
     Group {
         label: "settings.group.security",
@@ -234,6 +231,8 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
             view! { <People/> }.into_any()
         } else if section.href == INVITES.href {
             view! { <Invitations/> }.into_any()
+        } else if section.href == PROCEDURES.href {
+            view! { <ProcedurePacks/> }.into_any()
         } else if section.href == ORGANIZATION.href {
             view! {
                 <Card title=t(section.label)>

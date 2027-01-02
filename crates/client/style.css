@@ -1566,6 +1566,14 @@ main:focus-visible,
   font-size: var(--font-size-sm);
 }
 
+.empty-state-action:empty {
+  display: none;
+}
+
+.empty-state-note {
+  font-size: var(--font-size-sm);
+}
+
 .empty-state-action {
   display: flex;
   justify-content: center;
@@ -1590,7 +1598,8 @@ body > .loading {
 
 /* The states of a page, below its heading or a card. */
 .page-title ~ :is(.loading, .empty-state, .banner),
-.needs-attention ~ :is(.loading, .empty-state, .banner) {
+.needs-attention ~ :is(.loading, .empty-state, .banner),
+.page-title ~ .procedures {
   margin-top: var(--space-header);
 }
 
@@ -2325,4 +2334,77 @@ body > .loading {
   .side[data-open] {
     transition: transform 0.2s;
   }
+}
+
+/* The procedure packs: their lists in the settings and on Procedures, and the dialog that installs
+   one. */
+.procedures > .card + .card {
+  margin-top: var(--space-section-group);
+}
+
+.pack-list {
+  list-style: none;
+}
+
+.pack {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-cell) 0;
+}
+
+.pack + .pack {
+  border-top: var(--width-border) solid var(--color-border);
+}
+
+.pack > .badge,
+.pack > .button {
+  flex: none;
+}
+
+.pack-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pack-text .pack-name {
+  display: block;
+  font-weight: 500;
+}
+
+.pack-sub,
+.pack-about,
+.pack-by {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.pack-about {
+  margin-top: var(--space-description);
+}
+
+.pack-none {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.pack-confirm p,
+.pack-confirm ul {
+  margin-bottom: var(--space-lg);
+}
+
+.pack-confirm .pack-lead {
+  margin-bottom: var(--space-sm);
+  font-weight: 600;
+}
+
+.pack-confirm ul {
+  padding-left: var(--space-dialog);
+}
+
+.pack-confirm .pack-note {
+  margin-bottom: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
 }

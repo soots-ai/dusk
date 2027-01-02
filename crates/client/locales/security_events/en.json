@@ -73,6 +73,7 @@
   "events.action.role.changed": "Role changed",
   "events.action.person.suspended": "Person suspended",
   "events.action.person.restored": "Person restored",
+  "events.action.pack.installed": "Procedure pack installed",
   "events.action.denied": "Action denied",
   "events.capability.view": "View",
   "events.capability.edit_records": "Edit records",
