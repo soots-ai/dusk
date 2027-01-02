@@ -37,6 +37,8 @@ pub const RISK_CHANGED: &str = "risk.changed";
 pub const ROLE_CHANGED: &str = "role.changed";
 pub const PERSON_SUSPENDED: &str = "person.suspended";
 pub const PERSON_RESTORED: &str = "person.restored";
+pub const PERSON_REMOVED: &str = "person.removed";
+pub const ITEMS_REASSIGNED: &str = "items.reassigned";
 
 /// The database lock that lets one transaction at a time add to the chain.
 const LOCK: i64 = 0x6475_736b_6576_6e74;

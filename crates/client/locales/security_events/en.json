@@ -66,6 +66,8 @@
   "events.action.risk.changed": "Risk changed",
   "events.action.role.changed": "Role changed",
   "events.action.person.suspended": "Person suspended",
+  "events.action.person.removed": "Person removed",
+  "events.action.items.reassigned": "Items reassigned",
   "events.action.person.restored": "Person restored",
   "events.action.denied": "Action denied",
   "events.capability.view": "View",

@@ -49,7 +49,8 @@ The server checks at every request. Seeing, inviting, sending again and removing
 `invite_administrator` and a [recent sign in](sign-in.md#recent-sign-in). Changing the domains or
 the switch of the limit takes `manage_security`.
 
-An address that has an open invitation or that belongs to a person is refused.
+An address that has an open invitation or that belongs to a person is refused. A person who was
+[removed](sign-in.md#remove-a-person) no longer holds their address, so it can be invited again.
 
 ## The requests
 

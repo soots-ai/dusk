@@ -173,7 +173,15 @@ fn detail(payload: Value, addresses: &HashMap<String, String>) -> (bool, String)
         };
         return (false, format!("{person}, {old} → {}", text(new.clone())));
     }
-    // Someone who was suspended or restored.
+    // What one person owned went to another.
+    if let (2, Some(person), Some(to)) = (fields.len(), fields.get("person"), fields.get("to")) {
+        let address = |value: &Value| {
+            let value = text(value.clone());
+            addresses.get(&value).cloned().unwrap_or(value)
+        };
+        return (false, format!("{} → {}", address(person), address(to)));
+    }
+    // Someone who was suspended, restored or removed.
     if let (1, Some(person)) = (fields.len(), fields.get("person")) {
         let person = text(person.clone());
         return (false, addresses.get(&person).cloned().unwrap_or(person));

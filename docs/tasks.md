@@ -23,8 +23,9 @@ characters and shows who wrote it and when.
 | Change the status of a task | being its owner with `edit_records`, or an administrator |
 
 An unassigned task has no owner, so only an administrator changes its status until someone takes
-it. Whose status it is to change is a policy beside [the table of roles](sign-in.md), under the
-action `change_task_status`. The server [refuses](refusals.md) what a person may not do.
+it. A task gets another owner only when its owner is [removed](sign-in.md#remove-a-person). Whose
+status it is to change is a policy beside [the table of roles](sign-in.md), under the action
+`change_task_status`. The server [refuses](refusals.md) what a person may not do.
 
 ## In the database
 

@@ -28,7 +28,7 @@ use tokio::{sync::oneshot, time::timeout};
 use uuid::Uuid;
 
 use crate::{
-    areas::Server,
+    areas::{people, Server},
     config,
     invitation_domains,
     invite::{self, Accounts},
@@ -309,7 +309,12 @@ async fn make(state: &Invitations, new: New, committing: &AtomicBool) -> Result<
     .bind(&new.email)
     .fetch_one(&mut *transaction)
     .await?;
-    if taken || has_set_up(&accounts, &new.email).await? {
+    if taken {
+        return Err(address_taken());
+    }
+    // The account of a person who was removed does not keep the address taken.
+    people::delete_left_account(&accounts, &mut transaction, &new.email).await?;
+    if has_set_up(&accounts, &new.email).await? {
         return Err(address_taken());
     }
     // An invitation of the first administrator that nobody used must not count any more.

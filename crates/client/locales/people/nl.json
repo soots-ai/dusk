@@ -9,7 +9,6 @@
   "people.column.status": "Status",
   "people.status.active": "actief",
   "people.status.suspended": "geschorst",
-  "people.status.removed": "verwijderd",
   "people.role.none": "Geen rol",
   "people.change": "Rol wijzigen",
   "people.change.title": "Rol wijzigen: {name}",
@@ -29,5 +28,15 @@
   "people.error.own-role": "Een andere beheerder moet je rol wijzigen",
   "people.error.not-allowed": "Alleen beheerders wijzigen rollen",
   "people.error.not-allowed-person": "Dat kun je niet doen voor deze persoon",
-  "people.error.failed": "Dat is niet gelukt. Probeer het opnieuw."
+  "people.error.failed": "Dat is niet gelukt. Probeer het opnieuw.",
+  "people.error.taker": "Kies iemand anders om de onderdelen over te nemen",
+  "people.remove": "Verwijderen",
+  "people.remove.title": "{name} verwijderen",
+  "people.remove.text": "De toegang vervalt. De geschiedenis blijft.",
+  "people.remove.loading": "Nagaan van wat deze persoon in eigendom heeft.",
+  "people.remove.owns-nothing": "{name} heeft niets in eigendom, dus er hoeft niets te worden overgedragen.",
+  "people.remove.owns-one": "{name} is eigenaar van {count} onderdeel: gegevens, taken, werkpakketten. Kies wie het overneemt.",
+  "people.remove.owns-many": "{name} is eigenaar van {count} onderdelen: gegevens, taken, werkpakketten. Kies wie ze overneemt.",
+  "people.remove.to": "Onderdelen overdragen aan",
+  "people.removed": "{name} verwijderd"
 }

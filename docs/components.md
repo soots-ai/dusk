@@ -554,8 +554,10 @@ of `.alert` and `.btn.sm` are taken.
 ### Notice
 
 `components::banner::Notice` is a short message about what just happened, such as on the sign in
-page after a sign out. It takes only `text`, has the role `status`, has no button and stays for as
-long as the page does. It is styled by `.notice`, from `#auth .warn` of the mockup.
+page after a sign out. It takes `text`, has the role `status`, has no button and stays for as
+long as the page does. It is styled by `.notice`, from `#auth .warn` of the mockup. With `info` it
+is marked as information, with a picture before the text, as `.alert.in` of the mockup: the dialog
+that [removes a person](sign-in.md#remove-a-person) says so what they own.
 
 ## Toast
 

@@ -9,7 +9,6 @@
   "people.column.status": "Status",
   "people.status.active": "active",
   "people.status.suspended": "suspended",
-  "people.status.removed": "removed",
   "people.role.none": "No role",
   "people.change": "Change role",
   "people.change.title": "Change role: {name}",
@@ -29,5 +28,15 @@
   "people.error.own-role": "Another administrator must change your role",
   "people.error.not-allowed": "Only administrators change roles",
   "people.error.not-allowed-person": "You cannot do that for this person",
-  "people.error.failed": "That did not work. Try again."
+  "people.error.failed": "That did not work. Try again.",
+  "people.error.taker": "Choose someone else to take the items over",
+  "people.remove": "Remove",
+  "people.remove.title": "Remove {name}",
+  "people.remove.text": "They lose access. Their history stays.",
+  "people.remove.loading": "Looking up what they own.",
+  "people.remove.owns-nothing": "{name} owns nothing, so nothing needs reassigning.",
+  "people.remove.owns-one": "{name} owns {count} item: records, tasks, work packages. Choose who takes them over.",
+  "people.remove.owns-many": "{name} owns {count} items: records, tasks, work packages. Choose who takes them over.",
+  "people.remove.to": "Reassign their items to",
+  "people.removed": "{name} removed"
 }

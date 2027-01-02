@@ -449,7 +449,7 @@ to the first administrator who joined, and no role to anybody else.
 who may open the list sees the name given at a person's invitation, with the email address below
 it, and the email address alone when no name was given. An administrator has **Change role** beside
 every active person but themselves, also beside one who has no role yet, and
-[**Suspend** or **Restore**](#suspend-a-person).
+[**Suspend** or **Restore**](#suspend-a-person), and [**Remove**](#remove-a-person).
 
 The new role applies from that person's next request, without signing in again. Making someone an
 administrator asks for a [recent sign in](#recent-sign-in). At least one administrator always
@@ -457,7 +457,8 @@ remains: an active one who has an account to sign in with, also when a suspensio
 a role arrive at the same time. Each change is the
 [security event](security-events.md) `role.changed`.
 
-The page uses these requests. A change is taken only from a page of Dusk:
+The page uses these requests, and those of [**Remove**](#remove-a-person). A change is taken only
+from a page of Dusk:
 
 | Request | Does | Takes |
 |---|---|---|
@@ -507,3 +508,39 @@ Neither has a body. Both answer:
 | 409 `{"reason": "own_account"}` | nobody suspends themselves |
 | 409 `{"reason": "last_administrator"}` | no administrator would remain |
 | 409 `{"reason": "person_not_active"}` | the person is removed |
+### Remove a person
+
+**Remove**, in the list of [people](#change-a-role), asks to confirm and takes a person out of the
+organization, also one who is suspended. When they own items, somebody takes over: the dialog asks
+who, and offers the active people whose role lets them change records. Every record and every task
+of the removed person goes to that one person, also a task that is done or cancelled.
+
+The removed person's next request gets 403 with the reason `revoked`, and their account at the
+identity provider is deleted, so their passkey no longer signs them in. What they did stays in the
+history under their email address. The same address can be invited again: whoever joins with it
+is a new person, who owns nothing of the old one.
+
+Nobody removes themselves, and at least one administrator who is not suspended always remains. A
+removal cannot be undone. It is the [security event](security-events.md) `person.removed`, and a
+hand over of items is `items.reassigned`. When an event cannot be written, nobody is removed.
+
+| Request | Does | Takes |
+|---|---|---|
+| `GET /api/people/<id>/owned` | says `{"items": 3, "takers": [{"id": …, "email": …, "name": …}]}`: how many items the person owns, and who can take them over | `manage_people` |
+| `POST /api/people/<id>/remove` with `{"to": "<id>"}`, or `{}` for a person who owns nothing | removes the person and gives what they own to `to` | `manage_people` |
+
+Of the roles only `administrator` has `manage_people`. A removal is taken only from a page of Dusk
+and answers:
+
+| Status | Meaning |
+|---|---|
+| 204 | the person is removed. Nothing is recorded when that was so already |
+| 401, 503 | as for [the protected endpoint](#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person who asks lacks `manage_people`. The [refusal](refusals.md) is recorded |
+| 404 | there is no such person |
+| 409 `{"reason": "own_account"}` | nobody removes themselves |
+| 409 `{"reason": "last_administrator"}` | no administrator would remain |
+| 409 `{"reason": "owns_items", "items": 3}` | the person owns items and `to` is not given |
+| 422 `{"reason": "taker_unknown"}` | `to` is not somebody who can take the items over |
+

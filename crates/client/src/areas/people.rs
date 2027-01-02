@@ -1,6 +1,6 @@
 //! The people of the organization, in the settings: who has which role, the dialog to change one,
-//! and who is suspended. The server decides and stores: this asks and shows. See
-//! `docs/sign-in.md`.
+//! who is suspended, and the dialog that removes a person. The server decides and stores: this
+//! asks and shows. See `docs/sign-in.md`.
 
 use std::pin::pin;
 
@@ -15,7 +15,7 @@ use crate::{
     capability::Capability,
     components::{
         badge::{Badge, BadgeKind},
-        banner::{Banner, MessageKind},
+        banner::{Banner, MessageKind, Notice},
         button::{Button, ButtonKind},
         card::Card,
         dialog::Dialog,
@@ -57,7 +57,6 @@ struct Listed {
 enum Status {
     Active,
     Suspended,
-    Removed,
 }
 
 #[derive(Clone, Deserialize)]
@@ -68,7 +67,7 @@ struct Member {
     role: Option<String>,
     status: Status,
     may_change: bool,
-    /// Whether the person may be suspended or restored.
+    /// Whether the person may be suspended, restored or removed.
     may_suspend: bool,
 }
 
@@ -124,6 +123,53 @@ struct Typed {
     role: String,
 }
 
+/// The person of the dialog that removes.
+#[derive(Clone)]
+struct Leaving {
+    id: String,
+    name: String,
+}
+
+/// What the person of that dialog owns, and who can take it over.
+#[derive(Clone, Deserialize)]
+struct Owned {
+    items: u64,
+    takers: Vec<Taker>,
+}
+
+#[derive(Clone, Deserialize)]
+struct Taker {
+    id: String,
+    email: String,
+    name: Option<String>,
+}
+
+impl Owned {
+    /// Each who can take the items over, as their id and what the choice calls them: the name,
+    /// with the address when another has the same one.
+    fn choices(&self) -> Vec<(String, String)> {
+        let called = |taker: &Taker| taker.name.clone().unwrap_or_else(|| taker.email.clone());
+        self.takers
+            .iter()
+            .map(|taker| {
+                let name = called(taker);
+                let shared = self.takers.iter().filter(|other| called(other) == name);
+                let label = match shared.count() {
+                    1 => name,
+                    _ => format!("{name} ({})", taker.email),
+                };
+                (taker.id.clone(), label)
+            })
+            .collect()
+    }
+}
+
+#[derive(Serialize)]
+struct Handover {
+    /// Who takes the items over. `None` for a person who owns none.
+    to: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct Refusal {
     reason: String,
@@ -139,6 +185,10 @@ enum Trouble {
     SignInAgain,
     /// The list is not as it is any more.
     Changed,
+    /// The person owns items, and nobody was named to take them over.
+    OwnsItems,
+    /// Who was chosen cannot take the items over any more.
+    TakerUnknown,
     Failed,
 }
 
@@ -149,11 +199,12 @@ impl Trouble {
             Self::LastAdministrator => "people.error.last-administrator",
             Self::OwnRole => "people.error.own-role",
             Self::NotAllowed => "people.error.not-allowed",
+            Self::TakerUnknown => "people.error.taker",
             _ => "people.error.failed",
         }
     }
 
-    /// The key of the text that says why nobody was suspended or restored.
+    /// The key of the text that says why nobody was suspended, restored or removed.
     fn access_text(self) -> &'static str {
         match self {
             Self::NotAllowed => "people.error.not-allowed-person",
@@ -182,6 +233,8 @@ async fn send(request: Result<Request, gloo_net::Error>) -> Result<Response, Tro
             "not_allowed" => Trouble::NotAllowed,
             "sign_in_not_recent" => Trouble::SignInAgain,
             "person_not_active" => Trouble::Changed,
+            "owns_items" => Trouble::OwnsItems,
+            "taker_unknown" => Trouble::TakerUnknown,
             _ if response.status() == 404 => Trouble::Changed,
             _ => Trouble::Failed,
         })
@@ -212,6 +265,12 @@ struct Page {
     suspending: RwSignal<Option<Suspending>>,
     /// The id of the person being restored.
     restoring: RwSignal<Option<String>>,
+    /// The person whom the third dialog removes.
+    leaving: RwSignal<Option<Leaving>>,
+    /// What that person owns. `None`: on its way. `Some(None)`: the server did not say.
+    owned: RwSignal<Option<Option<Owned>>>,
+    /// The id of who is chosen to take it over.
+    taker: RwSignal<String>,
     /// What went wrong with the last change: the key of its text.
     wrong: RwSignal<Option<&'static str>>,
     /// A request is under way.
@@ -232,6 +291,9 @@ impl Page {
             role: RwSignal::new(String::new()),
             suspending: RwSignal::new(None),
             restoring: RwSignal::new(None),
+            leaving: RwSignal::new(None),
+            owned: RwSignal::new(None),
+            taker: RwSignal::new(String::new()),
             wrong: RwSignal::new(None),
             busy: RwSignal::new(false),
             sign_in_again: RwSignal::new(false),
@@ -416,6 +478,117 @@ impl Page {
         self.reload();
     }
 
+    fn start_removing(self, member: &Member) {
+        self.wrong.set(None);
+        self.owned.set(None);
+        self.taker.set(String::new());
+        self.leaving.set(Some(Leaving {
+            id: member.id.clone(),
+            name: member.called(),
+        }));
+        self.load_owned(member.id.clone());
+    }
+
+    /// Whether the dialog that removes the person `id` is still open.
+    fn is_leaving(self, id: &str) -> bool {
+        self.leaving
+            .with_untracked(|chosen| chosen.as_ref().is_some_and(|chosen| chosen.id == id))
+    }
+
+    /// Asks what the person `id` of the dialog owns.
+    fn load_owned(self, id: String) {
+        spawn_local(async move {
+            let answer = async {
+                let address = format!("/api/people/{id}/owned");
+                let response = send(Request::get(&address).build()).await?;
+                response.json::<Owned>().await.map_err(|_| Trouble::Failed)
+            }
+            .await;
+            // The page may be gone by now, or the dialog closed.
+            if self.busy.try_get_untracked().is_none() || !self.is_leaving(&id) {
+                return;
+            }
+            match answer {
+                Ok(owned) => {
+                    // The choice stays while it can, else it is the first.
+                    let chosen = self.taker.get_untracked();
+                    if !owned.takers.iter().any(|taker| taker.id == chosen) {
+                        let first = owned.takers.first().map(|taker| taker.id.clone());
+                        self.taker.set(first.unwrap_or_default());
+                    }
+                    self.owned.set(Some(Some(owned)));
+                }
+                Err(trouble) => {
+                    self.owned.set(Some(None));
+                    self.refused(true, trouble.access_text(), trouble);
+                }
+            }
+        });
+    }
+
+    fn remove(self) {
+        let Some(Leaving { id, name }) = self.leaving.get_untracked() else {
+            return;
+        };
+        if self.busy.get_untracked() {
+            return;
+        }
+        let owned = match self.owned.get_untracked() {
+            // Still on its way.
+            None => return,
+            // It could not be asked: this asks again.
+            Some(None) => {
+                self.wrong.set(None);
+                self.owned.set(None);
+                self.load_owned(id);
+                return;
+            }
+            Some(Some(owned)) => owned,
+        };
+        self.busy.set(true);
+        self.wrong.set(None);
+        self.said.set(None);
+        let to = (owned.items > 0).then(|| self.taker.get_untracked());
+        spawn_local(async move {
+            let request = Request::post(&format!("/api/people/{id}/remove")).json(&Handover { to });
+            let answer = send(request).await;
+            // The page may be gone by now.
+            if self.busy.try_get_untracked().is_none() {
+                return;
+            }
+            self.busy.set(false);
+            match answer {
+                Ok(_) => self.removed(&id, &name),
+                Err(trouble) => {
+                    let open = self.is_leaving(&id);
+                    // What they own, or who can take it, is not as the dialog says.
+                    let stale = matches!(trouble, Trouble::OwnsItems | Trouble::TakerUnknown);
+                    if open && stale {
+                        self.owned.set(None);
+                        self.load_owned(id);
+                    }
+                    // The dialog then says what is owned and asks who takes it: enough said.
+                    if !(open && matches!(trouble, Trouble::OwnsItems)) {
+                        self.refused(open, trouble.access_text(), trouble);
+                    }
+                }
+            }
+        });
+    }
+
+    fn removed(self, id: &str, name: &str) {
+        if self.is_leaving(id) {
+            self.leaving.set(None);
+        }
+        self.listed.update(|listed| {
+            if let Some(Some(listed)) = listed {
+                listed.people.retain(|member| member.id != id);
+            }
+        });
+        self.say(MessageKind::Info, t_with("people.removed", &[("name", name)]));
+        self.reload();
+    }
+
     /// Says the text `text` for a change that was refused or failed.
     fn refused(self, in_dialog: bool, text: &'static str, trouble: Trouble) {
         if matches!(trouble, Trouble::SignInAgain) {
@@ -506,6 +679,7 @@ pub fn People() -> impl IntoView {
         </Card>
         {change_dialog(page)}
         {suspend_dialog(page)}
+        {remove_dialog(page)}
         <SignInPrompt open=page.sign_in_again/>
         {toast(page)}
     }
@@ -536,7 +710,6 @@ fn row(page: Page, member: Member) -> Vec<ViewFn> {
             let (text, kind) = match status {
                 Status::Active => (t("people.status.active"), BadgeKind::Good),
                 Status::Suspended => (t("people.status.suspended"), BadgeKind::Warning),
-                Status::Removed => (t("people.status.removed"), BadgeKind::Outlined),
             };
             view! { <Badge text=text kind=kind/> }
         })
@@ -557,7 +730,11 @@ fn row(page: Page, member: Member) -> Vec<ViewFn> {
                     />
                 }
             });
-            view! { <div class="people-actions">{change} {access_button(page, &member)}</div> }
+            view! {
+                <div class="people-actions">
+                    {change} {access_button(page, &member)} {remove_button(page, &member)}
+                </div>
+            }
         })
     });
     vec![person, role, status, actions]
@@ -597,7 +774,98 @@ fn access_button(page: Page, member: &Member) -> AnyView {
             }
             .into_any()
         }
-        Status::Removed => ().into_any(),
+    }
+}
+
+fn remove_button(page: Page, member: &Member) -> impl IntoView {
+    let member = member.clone();
+    view! {
+        <Button
+            label=t("people.remove")
+            icon=Icon::UserX
+            kind=ButtonKind::Quiet
+            small=true
+            capability=Capability::ManagePeople
+            on_press=move |()| page.start_removing(&member)
+        />
+    }
+}
+
+/// The dialog that asks to confirm a removal, and who takes over what the person owns.
+fn remove_dialog(page: Page) -> impl IntoView {
+    let name = move || {
+        page.leaving
+            .with(|chosen| chosen.as_ref().map(|chosen| chosen.name.clone()))
+            .unwrap_or_default()
+    };
+    let title = move || t_with("people.remove.title", &[("name", &name())]);
+    let choices = move || {
+        page.owned.with(|owned| {
+            let owned = owned.as_ref().and_then(Option::as_ref);
+            owned.map(Owned::choices).unwrap_or_default()
+        })
+    };
+    // A memo: the choice stays, and the focus on it, while only what it holds changes.
+    let asks = Memo::new(move |_| {
+        page.owned
+            .with(|owned| matches!(owned, Some(Some(owned)) if owned.items > 0))
+    });
+    let note = move || {
+        page.owned.with(|owned| match owned {
+            None => Some(t("people.remove.loading")),
+            Some(None) => None,
+            Some(Some(owned)) => {
+                let key = match owned.items {
+                    0 => "people.remove.owns-nothing",
+                    1 => "people.remove.owns-one",
+                    _ => "people.remove.owns-many",
+                };
+                let items = owned.items.to_string();
+                Some(t_with(key, &[("name", &name()), ("count", &items)]))
+            }
+        })
+    };
+
+    view! {
+        <Dialog
+            open=Signal::derive(move || page.leaving.with(Option::is_some))
+            title=title
+            text=t("people.remove.text")
+            confirm_label=t("people.remove")
+            cancel_label=t("people.cancel")
+            on_confirm=move |()| page.remove()
+            on_cancel=move |()| page.leaving.set(None)
+            loading=Signal::derive(move || page.busy.get() || page.owned.with(Option::is_none))
+            error=Signal::derive(move || page.wrong.get().map(t))
+        >
+            {move || note().map(|note| view! { <Notice text=note info=true/> })}
+            {move || {
+                asks.get()
+                    .then(|| {
+                        view! {
+                            <Select
+                                label=t("people.remove.to")
+                                options=Signal::derive(move || {
+                                    choices().into_iter().map(|(_, label)| label).collect()
+                                })
+                                value=Signal::derive(move || {
+                                    let chosen = page.taker.get();
+                                    let mut choices = choices().into_iter();
+                                    choices.find(|(id, _)| *id == chosen).map(|(_, label)| label)
+                                })
+                                on_change=move |picked: String| {
+                                    let mut choices = choices().into_iter();
+                                    if let Some((id, _)) = choices
+                                        .find(|(_, label)| *label == picked)
+                                    {
+                                        page.taker.set(id);
+                                    }
+                                }
+                            />
+                        }
+                    })
+            }}
+        </Dialog>
     }
 }
 

@@ -74,9 +74,13 @@ pub fn Notice(
     /// The visible message.
     #[prop(into)]
     text: TextProp,
+    /// Marked as information, with a picture before the text, hidden from assistive software.
+    #[prop(optional)]
+    info: bool,
 ) -> impl IntoView {
     view! {
-        <p class="notice" role="status">
+        <p class="notice" data-info=info.then_some("true") role="status">
+            {info.then(|| Icon::Info.draw("banner-icon"))}
             {move || text.get()}
         </p>
     }

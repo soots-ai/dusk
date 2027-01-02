@@ -154,8 +154,8 @@ struct Detail {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-struct Owner {
-    id: Uuid,
+pub(super) struct Owner {
+    pub(super) id: Uuid,
     email: String,
 }
 
@@ -221,7 +221,7 @@ async fn owners(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, 
 }
 
 /// The active people who can work a task: those whose role lets them change records.
-async fn assignable(connection: &mut PgConnection) -> Result<Vec<Owner>, Unavailable> {
+pub(super) async fn assignable(connection: &mut PgConnection) -> Result<Vec<Owner>, Unavailable> {
     Ok(sqlx::query_as(
         "SELECT person.id, person.email FROM person \
          JOIN role_assignment ON role_assignment.person_id = person.id AND ended_at IS NULL \
@@ -247,14 +247,18 @@ async fn add(
     let id = Uuid::now_v7();
     let added = within(async {
         let (_turn, mut connection) = guard.sign_in.connect().await?;
+        let mut transaction = connection.begin().await?;
         if let Some(owner) = new.owner {
-            let people = assignable(&mut connection).await?;
+            // Held until the task is written: a removal of the owner waits, or is waited for.
+            sqlx::query("SELECT FROM person WHERE id = $1 FOR SHARE")
+                .bind(owner)
+                .execute(&mut *transaction)
+                .await?;
+            let people = assignable(&mut transaction).await?;
             if !people.iter().any(|person| person.id == owner) {
-                let _ = connection.close().await;
                 return Ok(false);
             }
         }
-        let mut transaction = connection.begin().await?;
         sqlx::query(
             "INSERT INTO task (id, title, kind, owner_id, due, created_by) \
              VALUES ($1, $2, $3, $4, $5, $6)",
@@ -332,6 +336,21 @@ async fn take(
     Ok(sign_in::private(Json(detail)))
 }
 
+/// Gives every task of `from` to `to`, also one that is done or cancelled. The registry is handed
+/// over beside this.
+pub(super) async fn hand_over(
+    connection: &mut PgConnection,
+    from: Uuid,
+    to: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE task SET owner_id = $2 WHERE owner_id = $1")
+        .bind(from)
+        .bind(to)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 async fn reregister(
     transaction: &mut Transaction<'_, Postgres>,
     id: Uuid,
@@ -360,7 +379,8 @@ async fn change_status(
     body: Result<Json<Change>, JsonRejection>,
 ) -> Result<Response, Response> {
     let person = guard.sign_in.signed_in(&jar).await?;
-    // An owner is never replaced, so who may do this stays so until it is written.
+    // An owner is only replaced when that person is removed, whose requests are refused from then
+    // on: so who may do this stays so until it is written.
     let id = require(&guard, &person, &id, roles::CHANGE_TASK_STATUS).await?;
     let Change { status, blocker } = read(body)?;
     let blocker = match status {

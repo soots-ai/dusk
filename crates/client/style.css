@@ -1837,6 +1837,18 @@ body > .loading {
   background: var(--color-notice);
 }
 
+.notice[data-info] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-cell);
+  border-color: var(--color-banner-info-border);
+  background: var(--color-banner-info);
+}
+
+.notice[data-info] .banner-icon {
+  color: var(--color-info);
+}
+
 /* The one action is as wide as the card, and larger than a button in the workspace. */
 .auth-card .button {
   display: block;

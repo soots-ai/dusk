@@ -121,6 +121,8 @@ pub(crate) enum Error {
     AlreadyRegistered,
     #[error("the record is not registered")]
     NotRegistered,
+    #[error("the owner is removed")]
+    RemovedOwner,
     #[error("an attribute cannot be named \"{0}\"")]
     ReservedAttribute(String),
     #[error(transparent)]
@@ -169,6 +171,15 @@ async fn write(
     if let Some(name) = registration.attributes.keys().find(reserved) {
         return Err(Error::ReservedAttribute(name.clone()));
     }
+    // Held until the record is written: a removal of the owner waits, or is waited for.
+    let status: Option<String> =
+        sqlx::query_scalar("SELECT status FROM person WHERE id = $1 FOR SHARE")
+            .bind(registration.owner)
+            .fetch_optional(&mut **transaction)
+            .await?;
+    if status.as_deref() == Some("removed") {
+        return Err(Error::RemovedOwner);
+    }
     let parent = registration.parent.as_ref();
     let done = sqlx::query(statement)
         .bind(&registration.record.record_type)
@@ -181,6 +192,20 @@ async fn write(
         .execute(&mut **transaction)
         .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// Gives every record of `from`, of whatever type, to `to`.
+pub(crate) async fn hand_over(
+    transaction: &mut Transaction<'_, Postgres>,
+    from: Uuid,
+    to: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE resource_registry SET owner_id = $2 WHERE owner_id = $1")
+        .bind(from)
+        .bind(to)
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
 }
 
 /// Removes a record from the registry, in the transaction that removes it.

@@ -14,6 +14,8 @@ before. So a change or a removal shows when the hashes are computed again.
 | `role.changed` | an administrator [changes a person's role](sign-in.md#change-a-role) | the person who asked | `{"person":"<id>","old":"member","new":"viewer"}`; `old` is `null` for a person who had no role |
 | `person.suspended` | an administrator [suspends a person](sign-in.md#suspend-a-person) | the person who asked | `{"person":"<id>"}` |
 | `person.restored` | an administrator restores a suspended person | the person who asked | `{"person":"<id>"}` |
+| `person.removed` | an administrator [removes a person](sign-in.md#remove-a-person) | the person who asked | `{"person":"<id>"}` |
+| `items.reassigned` | with that removal, when the person owned items | the person who asked | `{"person":"<the removed person>","to":"<who takes over>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
 | `account.recovery` | [`dusk recover`](image.md#recover-an-administrator) is run | none: nobody is signed in on the host's console | `{"outcome":"<outcome>","person":"<id>"}`, see below |
 | `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |
@@ -52,7 +54,7 @@ sees that the list is not available for their role.
 | When | `occurred_at` in UTC, as `YYYY-MM-DD HH:MM`. The filters take these days |
 | Who | the email address of the acting person, or that it was the server's console |
 | Action | the action in words. Every [refusal](refusals.md) is **Action denied** |
-| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, an invitation's `invitation` or `account` shows as the invited email address, a changed setting as `old → new`, a suspended or restored person as their email address, and a changed role as the person's email address and `old → new`, with `–` for no role |
+| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, an invitation's `invitation` or `account` shows as the invited email address, a changed setting as `old → new`, a suspended, restored or removed person as their email address, a hand over of items as the email address of the removed person `→` that of who takes over, and a changed role as the person's email address and `old → new`, with `–` for no role |
 | Hash | the first 8 hexadecimal digits of `hash` |
 
 The newest event is first. **Save for next time** keeps the search and the filters of the signed
