@@ -1,17 +1,18 @@
-//! The list of security events, for a person with `read_security_events`:
-//! `GET /api/security-events` searches, filters and sorts it. Nothing here changes an event.
-//! See docs/security-events.md.
+//! The security events, for a person with `read_security_events`: `GET /api/security-events`
+//! searches, filters and sorts the list, and `POST /api/security-events/verify` checks the whole
+//! chain. Nothing here changes an event; a check adds one. See docs/security-events.md.
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     sync::{Arc, LazyLock},
+    time::Duration,
 };
 
 use axum::{
     extract::{RawQuery, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::Response,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use axum_extra::extract::cookie::CookieJar;
@@ -21,12 +22,15 @@ use sqlx::{Connection, PgConnection};
 use time::{macros::format_description, Date, OffsetDateTime, UtcOffset};
 use tokio::time::timeout;
 use url::form_urlencoded;
+use uuid::Uuid;
 
 use super::{Area, Server};
 use crate::{
     refusal::Guard,
+    security_events::{self, Event, Verdict},
     session,
     sign_in::{self, SignIn, Unavailable},
+    sign_out,
 };
 
 pub const AREA: Area = Area {
@@ -38,6 +42,9 @@ pub const AREA: Area = Area {
 const DENIED: &str = "denied";
 /// How many characters of a hash the list shows.
 const HASH_SHOWN: usize = 8;
+
+/// How long one check of the whole chain may take.
+const VERIFY_LIMIT: Duration = Duration::from_secs(5 * 60);
 
 /// The words of the web client's list, which the search and the sort go by.
 struct Words(BTreeMap<String, String>);
@@ -370,6 +377,7 @@ fn list_of(all: Vec<Entry>, wanted: &Wanted) -> Listed {
 fn router(guard: Guard) -> Router {
     Router::new()
         .route("/api/security-events", get(list))
+        .route("/api/security-events/verify", post(verify))
         .with_state(guard)
 }
 
@@ -398,6 +406,51 @@ async fn events(sign_in: &SignIn) -> Result<Vec<Entry>, Unavailable> {
     let events = read(&mut connection).await?;
     let _ = connection.close().await;
     Ok(events)
+}
+
+/// 200 with what the check found, which is recorded as an event, and 403 when another website
+/// asks or for a person without the capability.
+async fn verify(
+    State(guard): State<Guard>,
+    headers: HeaderMap,
+    jar: CookieJar,
+) -> Result<Response, Response> {
+    let person = guard.sign_in.signed_in(&jar).await?;
+    if !sign_out::from_own_page(&headers, guard.sign_in.public_url().ok()) {
+        tracing::warn!("chain check: refused, the request is not from a page of Dusk");
+        return Err(sign_in::private(StatusCode::FORBIDDEN));
+    }
+    guard.require(person.id, "read_security_events").await?;
+    // A task of its own: the check is finished and recorded also when the client no longer waits.
+    let sign_in = Arc::clone(&guard.sign_in);
+    let checking = tokio::spawn(async move {
+        let checked = timeout(VERIFY_LIMIT, check(&sign_in, person.id)).await;
+        checked.unwrap_or(Err(Unavailable("it took too long")))
+    });
+    let checked = checking.await;
+    let checked = checked.unwrap_or(Err(Unavailable("it did not finish")));
+    let verdict = checked.map_err(|why| {
+        tracing::warn!("the chain of security events could not be checked: {why}");
+        sign_in::private(StatusCode::SERVICE_UNAVAILABLE)
+    })?;
+    Ok(sign_in::private(Json(verdict)))
+}
+
+/// Checks the chain, then adds the check of `person` to it, with what it found.
+async fn check(sign_in: &SignIn, person: Uuid) -> Result<Verdict, Unavailable> {
+    let (_turn, mut connection) = sign_in.connect().await?;
+    let verdict = security_events::verify(&mut connection).await?;
+    let mut transaction = connection.begin().await?;
+    let checked = Event {
+        action: security_events::CHAIN_CHECKED,
+        actor: Some(person),
+        initiator: None,
+        payload: verdict.payload(),
+    };
+    security_events::write(&mut transaction, checked).await?;
+    transaction.commit().await?;
+    let _ = connection.close().await;
+    Ok(verdict)
 }
 
 #[cfg(test)]

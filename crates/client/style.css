@@ -178,8 +178,17 @@ pre {
 }
 
 /* The list of security events, in the settings. */
-.events-title {
-  margin: 0 0 var(--space-sm);
+.events-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.events-head h2 {
+  margin: 0;
 }
 
 .events-description,
