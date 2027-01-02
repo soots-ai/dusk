@@ -439,7 +439,7 @@ fn day_and_time(milliseconds: f64) -> String {
 }
 
 /// The language keys of the role with `key`: its name, and what it can do.
-fn role_texts(key: &str) -> (&'static str, &'static str) {
+pub(super) fn role_texts(key: &str) -> (&'static str, &'static str) {
     match key {
         "administrator" => (
             "invitations.role.administrator",
@@ -452,7 +452,7 @@ fn role_texts(key: &str) -> (&'static str, &'static str) {
 }
 
 /// The name of the role with `key`.
-fn role_name(key: &str) -> String {
+pub(super) fn role_name(key: &str) -> String {
     t(role_texts(key).0)
 }
 

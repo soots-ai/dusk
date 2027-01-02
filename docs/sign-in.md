@@ -316,8 +316,8 @@ The menu of **Settings** holds these sections. Opening one that takes a capabili
 
 The address of a section that the person may not open shows **Account**, except that
 `/settings/events` says that the [list](security-events.md#the-list) is not available. `/settings` shows
-**People** to a person who may open it, with the account below it, else **Account**. A changed
-role shows at the next load of the page.
+**People** to a person who may open it, with the account below it, else **Account**. A [changed
+role](#change-a-role) shows at the next load of the page.
 
 ### When the server cannot check
 
@@ -351,8 +351,8 @@ The web client then asks the person to confirm that it is them. **Sign in again*
 sign in makes a new session for whoever signs in: somebody else gets their own, and the session of
 the first person stays as it was.
 
-[Inviting an administrator](invitations.md#who-may), or sending such an invitation again, asks for a
-recent sign in. With [Strict confirmation](#confirmation-strength), so do the confirmations of the
+[Inviting an administrator](invitations.md#who-may), sending such an invitation again, or
+[making someone an administrator](#change-a-role), asks for a recent sign in. With [Strict confirmation](#confirmation-strength), so do the confirmations of the
 security settings.
 
 For a developer: an endpoint asks with `Window::require` from
@@ -442,6 +442,40 @@ The table `role_assignment` holds the roles of persons:
 A role ends when `ended_at` is set. The database refuses a second active role for a person, so end
 the active one before giving another. Upgrading from a version without roles gives `administrator`
 to the first administrator who joined, and no role to anybody else.
+
+### Change a role
+
+**Settings**, **People** lists the people of the organization with their role and status. Everyone
+who may open the list sees the name given at a person's invitation, with the email address below
+it, and the email address alone when no name was given. An administrator has **Change role** beside
+every active person but themselves, also beside one who has no role yet.
+
+The new role applies from that person's next request, without signing in again. Making someone an
+administrator asks for a [recent sign in](#recent-sign-in). At least one administrator always
+remains: an active one who has an account to sign in with. Each change is the
+[security event](security-events.md) `role.changed`.
+
+The page uses these requests. A change is taken only from a page of Dusk:
+
+| Request | Does | Takes |
+|---|---|---|
+| `GET /api/people` | lists `{"roles": […], "default_role": "member", "people": […]}` | `invite_person` |
+| `POST /api/people/<id>/role` with `{"role": "viewer"}` | gives the person that role | `manage_people` |
+
+A change answers:
+
+| Status | Meaning |
+|---|---|
+| 204 | the person has the role. Nothing is recorded when that was so already |
+| 401, 503 | as for [the protected endpoint](#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person who asks lacks `manage_people`. The [refusal](refusals.md) is recorded |
+| 403 `{"reason": "sign_in_not_recent"}` | making an administrator takes a recent sign in |
+| 404 | there is no such person |
+| 409 `{"reason": "last_administrator"}` | no administrator would remain |
+| 409 `{"reason": "own_role"}` | nobody changes their own role |
+| 409 `{"reason": "person_not_active"}` | the person is suspended or removed |
+| 422 `{"reason": "role_unknown"}` | there is no such role |
 
 ### Suspend a person
 

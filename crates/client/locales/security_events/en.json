@@ -64,6 +64,7 @@
   "events.action.session_length.changed": "Maximum session length changed (hours)",
   "events.action.risk.added": "Risk added",
   "events.action.risk.changed": "Risk changed",
+  "events.action.role.changed": "Role changed",
   "events.action.denied": "Action denied",
   "events.capability.view": "View",
   "events.capability.edit_records": "Edit records",

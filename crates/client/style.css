@@ -255,6 +255,27 @@ pre {
   overflow-wrap: anywhere;
 }
 
+/* The people and their roles, in the settings, and the dialog that changes one. */
+.table .person {
+  font-size: inherit;
+}
+
+.people-sub {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.people-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.people-role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-field);
+}
+
 /* Empty, it takes no room and is still there to be told of a change. */
 .dialog-body > .notice:empty {
   padding: 0;
