@@ -508,13 +508,14 @@ pub(in super::super) fn Panel(list: List, adding: RwSignal<bool>) -> impl IntoVi
                     }
                 })
         }}
+        <Messages list=list/>
     }
 }
 
 /// The message about the list, such as that a risk was added. It stands also while the list is on
 /// its way.
 #[component]
-pub(in super::super) fn Messages(list: List) -> impl IntoView {
+fn Messages(list: List) -> impl IntoView {
     let quiet = Memo::new(move |_| list.said.get().is_none());
     view! {
         <ToastStack>

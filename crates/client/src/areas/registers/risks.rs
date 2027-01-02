@@ -8,7 +8,7 @@ use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
 use leptos_router::hooks::{use_location, use_navigate};
 use serde::{Deserialize, Serialize};
 
-pub(super) use self::list::{List, Messages, Panel};
+pub(super) use self::list::{List, Panel};
 use super::inventory::{ask, choice, history, load, Choice, Failure};
 use crate::{
     areas::records::{self, Detail, Loaded, Problem, RecordPage, RecordWindow, Terms},

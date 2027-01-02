@@ -174,7 +174,6 @@ fn Register() -> impl IntoView {
                     }
                 })
         }}
-        <risks::Messages list=risks/>
     }
 }
 
