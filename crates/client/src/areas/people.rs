@@ -67,15 +67,19 @@ impl Member {
         self.name.clone().unwrap_or_else(|| self.email.clone())
     }
 
-    /// The first letters of the first two words of a name, else the first two of the address.
+    /// The first letters of the first two words of a name, else the first two of the name or of
+    /// the address before its `@`.
     fn initials(&self) -> String {
-        let letters: String = match &self.name {
-            Some(name) if name.split_whitespace().nth(1).is_some() => name
-                .split_whitespace()
-                .take(2)
-                .filter_map(|word| word.chars().next())
+        let called = self.called();
+        let called = called.split('@').next().unwrap_or_default();
+        let words: Vec<&str> = called.split_whitespace().collect();
+        let letters: String = match words.as_slice() {
+            [first, second, ..] => first
+                .chars()
+                .take(1)
+                .chain(second.chars().take(1))
                 .collect(),
-            _ => self.called().chars().take(2).collect(),
+            _ => called.chars().take(2).collect(),
         };
         letters.to_uppercase()
     }
@@ -86,6 +90,8 @@ impl Member {
 struct Chosen {
     id: String,
     name: String,
+    /// The roles to choose from: the dialog keeps them when the list behind it changes.
+    roles: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -237,17 +243,17 @@ impl Page {
     }
 
     fn start_changing(self, member: &Member) {
-        let role = member.role.clone().or_else(|| {
-            self.listed.with_untracked(|listed| {
-                let listed = listed.as_ref().and_then(Option::as_ref);
-                listed.map(|listed| listed.default_role.clone())
-            })
-        });
-        self.role.set(role.unwrap_or_default());
+        let listed = self.listed.get_untracked().flatten();
+        let Some(listed) = listed else {
+            return;
+        };
+        self.role
+            .set(member.role.clone().unwrap_or(listed.default_role));
         self.wrong.set(None);
         self.changing.set(Some(Chosen {
             id: member.id.clone(),
             name: member.called(),
+            roles: listed.roles,
         }));
     }
 
@@ -454,10 +460,10 @@ fn change_dialog(page: Page) -> impl IntoView {
         )
     };
     let roles = move || {
-        page.listed.with(|listed| {
-            let listed = listed.as_ref().and_then(Option::as_ref);
-            listed
-                .map(|listed| listed.roles.clone())
+        page.changing.with(|chosen| {
+            chosen
+                .as_ref()
+                .map(|chosen| chosen.roles.clone())
                 .unwrap_or_default()
         })
     };
