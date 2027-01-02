@@ -173,6 +173,11 @@ fn detail(payload: Value, addresses: &HashMap<String, String>) -> (bool, String)
         };
         return (false, format!("{person}, {old} → {}", text(new.clone())));
     }
+    // Someone who was suspended or restored.
+    if let (1, Some(person)) = (fields.len(), fields.get("person")) {
+        let person = text(person.clone());
+        return (false, addresses.get(&person).cloned().unwrap_or(person));
+    }
     let denied = fields.get("outcome").and_then(Value::as_str) == Some("denied");
     if denied {
         fields.remove("outcome");
