@@ -16,6 +16,20 @@ Every signed in person with a role sees the inventory. Adding and changing takes
 `edit_records`: without it the buttons are not there, and the server [refuses](refusals.md) the
 request.
 
+## Open a record
+
+A click on a row, or on the name in it, opens the record in a side window over the list. The
+window shows what the record is first, with its owner, and has **Open full page**. The open record
+is part of the address, so a reload, the browser's Back and a shared link work:
+
+| Address | Shows |
+| --- | --- |
+| `/registers?record=<id>` | The list, with the record in the window |
+| `/registers/inventory/<id>` | The record on a page of its own |
+
+A record that does not exist and one that the person may not view give the same message, which
+says that it cannot be shown.
+
 ## In the database
 
 All kinds are in the table `inventory_record`. Every record has one row in the

@@ -43,6 +43,7 @@ pub enum Icon {
     Plus,
     Pencil,
     ArrowLeft,
+    ExternalLink,
     ArrowRight,
     RotateCcw,
     OctagonAlert,
@@ -169,6 +170,11 @@ impl Icon {
             Self::Check => &[Path("M20 6 9 17l-5-5")],
             Self::X => &[Path("M18 6 6 18"), Path("m6 6 12 12")],
             Self::ArrowLeft => &[Path("m12 19-7-7 7-7"), Path("M19 12H5")],
+            Self::ExternalLink => &[
+                Path("M15 3h6v6"),
+                Path("M10 14 21 3"),
+                Path("M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"),
+            ],
             Self::ArrowRight => &[Path("M5 12h14"), Path("m12 5 7 7-7 7")],
             Self::RotateCcw => &[
                 Path("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"),

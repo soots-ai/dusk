@@ -105,6 +105,7 @@ it. Change a value in both files: a test fails when the theme differs from the t
 | `--size-tick` | `.ck2 svg.lucide` width and height | `12px` | `12px` |
 | `--height-text-area` | `textarea.in` min-height | `72px` | `72px` |
 | `--width-panel` | `.drawer` width | `500px` | `500px` |
+| `--width-record` | `.cb` of the page of a record, `max-width` | `760px` | `760px` |
 | `--letter-spacing-title` | `h2` letter-spacing, in `.dh` | `-0.03em` | `-0.03em` |
 | `--shadow-panel` | `.drawer` box-shadow | `-8px 0 30px var(--color-panel-shadow)` | `-8px 0 30px var(--color-panel-shadow)` |
 | `--height-button` | `.btn` height | `34px` | `34px` |

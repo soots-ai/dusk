@@ -44,7 +44,7 @@ impl Scrolling {
 
     /// Keeps the position for the history entry on screen. `path` is the router's: until the
     /// address has followed it, the next page can already be drawn under the last entry.
-    fn remember(self, path: &str) {
+    pub fn remember(self, path: &str) {
         if window().location().pathname().ok().as_deref() != Some(path) {
             return;
         }
