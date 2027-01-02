@@ -20,7 +20,7 @@
   "people.close": "Sluiten",
   "people.changed": "Rol gewijzigd",
   "people.error.last-administrator": "Houd minstens één beheerder",
-  "people.error.own-role": "Een andere beheerder moet jouw rol wijzigen",
+  "people.error.own-role": "Een andere beheerder moet je rol wijzigen",
   "people.error.not-allowed": "Alleen beheerders wijzigen rollen",
   "people.error.failed": "Dat is niet gelukt. Probeer het opnieuw."
 }
