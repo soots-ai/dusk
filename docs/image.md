@@ -1,5 +1,7 @@
 # The Dusk image
 
+To set Dusk up from nothing, follow [Self hosting](self-hosting.md).
+
 One image runs the Dusk server, PostgreSQL 17 and the Rauthy identity provider. Only the Dusk
 server is reachable from outside, over plain HTTP; it forwards `/auth/v1/` to Rauthy.
 Put a proxy in front of it for HTTPS. The container runs as an ordinary user and needs no network
