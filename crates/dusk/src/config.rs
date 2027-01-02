@@ -2,7 +2,8 @@
 
 use std::{
     ffi::{OsStr, OsString},
-    path::PathBuf,
+    fs,
+    path::{Path, PathBuf},
     time::Duration,
 };
 
@@ -11,6 +12,18 @@ use url::{Host, Url};
 
 /// The ports of the identity provider and of its mail drop, as set in image/rauthy.toml.
 const IDENTITY_PROVIDER_PORTS: [u16; 4] = [8025, 8081, 8100, 8200];
+
+/// The variables of the database.
+pub const DATABASE_SETTINGS: [&str; 8] = [
+    "DUSK_DATABASE",
+    "DUSK_DATABASE_HOST",
+    "DUSK_DATABASE_PORT",
+    "DUSK_DATABASE_NAME",
+    "DUSK_DATABASE_USER",
+    "DUSK_DATABASE_PASSWORD",
+    "DUSK_DATABASE_PASSWORD_FILE",
+    "DUSK_DATABASE_TLS",
+];
 
 /// The settings that a start uses. The others are only checked so far.
 pub struct Settings {
@@ -21,6 +34,19 @@ pub struct Settings {
     pub default_language: &'static str,
     /// In minutes: how old a sign in may be to count as recent.
     pub recent_sign_in_minutes: u16,
+    /// The database when it is not the bundled one.
+    pub external_database: Option<ExternalDatabase>,
+}
+
+/// A PostgreSQL of the administrator. No `Debug`, so that the password cannot be printed.
+pub struct ExternalDatabase {
+    pub host: String,
+    pub port: u16,
+    pub name: String,
+    pub user: String,
+    pub password: String,
+    /// Never connect without encryption.
+    pub require_tls: bool,
 }
 
 /// The mail server of the settings, to which the mail of the identity provider goes on.
@@ -85,16 +111,10 @@ impl Settings {
 
         let data_dir = raw("DUSK_DATA_DIR").ok_or_else(|| missing("DUSK_DATA_DIR"))?;
 
-        match required("DUSK_DATABASE")?.as_str() {
-            "bundled" => {}
-            "external" => {
-                return Err(
-                    "DUSK_DATABASE: an external database is not supported yet, use bundled".into(),
-                )
-            }
-            _ => return Err("DUSK_DATABASE must be bundled or external".into()),
+        if !["bundled", "external"].contains(&required("DUSK_DATABASE")?.as_str()) {
+            return Err("DUSK_DATABASE must be bundled or external".into());
         }
-        optional("DUSK_DATABASE_PASSWORD")?;
+        let external_database = external_database(&variable)?;
 
         smtp(&variable, &public_url.host)?;
 
@@ -111,8 +131,86 @@ impl Settings {
             log_level,
             default_language,
             recent_sign_in_minutes,
+            external_database,
         })
     }
+}
+
+/// The external database, which a server with arguments and the commands read too.
+pub fn external_database_from_environment() -> Result<Option<ExternalDatabase>, String> {
+    external_database(&environment)
+}
+
+/// Every variable of the database is read in both cases, and those of an external database are
+/// checked only for one. No message repeats a value.
+fn external_database(
+    variable: &impl Fn(&str) -> Option<OsString>,
+) -> Result<Option<ExternalDatabase>, String> {
+    let [kind, host, port_number, name, user, password, password_file, tls] = DATABASE_SETTINGS
+        .map(|setting| (setting, variable(setting).filter(|value| !value.is_empty())));
+    let optional = |(setting, value): (&str, Option<OsString>)| {
+        value
+            .map(|value| value.into_string())
+            .transpose()
+            .map_err(|_| format!("{setting} is not valid UTF-8 text"))
+    };
+    let required = |(setting, value): (&str, Option<OsString>)| {
+        optional((setting, value))?
+            .ok_or_else(|| format!("{setting} is required, but it is not set or empty"))
+    };
+    if kind.1.is_none_or(|kind| kind != "external") {
+        optional(password)?;
+        return Ok(None);
+    }
+
+    let host = required(host)?;
+    let port = match optional(port_number)? {
+        Some(value) => port("DUSK_DATABASE_PORT", &value)?,
+        None => 5432,
+    };
+    let name = required(name)?;
+    let user = required(user)?;
+    let password =
+        match (optional(password)?, password_file.1) {
+            (Some(_), Some(_)) => {
+                return Err(
+                    "set DUSK_DATABASE_PASSWORD or DUSK_DATABASE_PASSWORD_FILE, not both".into(),
+                )
+            }
+            (Some(password), None) => password,
+            (None, Some(file)) => password_in(Path::new(&file))?,
+            (None, None) => return Err(
+                "DUSK_DATABASE_PASSWORD or DUSK_DATABASE_PASSWORD_FILE is required, but neither \
+                 is set"
+                    .into(),
+            ),
+        };
+    let require_tls = match optional(tls)?.as_deref() {
+        None | Some("prefer") => false,
+        Some("require") => true,
+        Some(_) => return Err("DUSK_DATABASE_TLS must be prefer or require".into()),
+    };
+    Ok(Some(ExternalDatabase {
+        host,
+        port,
+        name,
+        user,
+        password,
+        require_tls,
+    }))
+}
+
+/// The password in `file`, without the one line end it may end with.
+fn password_in(file: &Path) -> Result<String, String> {
+    let text = fs::read_to_string(file)
+        .map_err(|error| format!("DUSK_DATABASE_PASSWORD_FILE cannot be read: {error}"))?;
+    let password = text.strip_suffix('\n').map_or(text.as_str(), |line| {
+        line.strip_suffix('\r').unwrap_or(line)
+    });
+    if password.is_empty() {
+        return Err("DUSK_DATABASE_PASSWORD_FILE holds no password".into());
+    }
+    Ok(password.to_string())
 }
 
 /// The public web address, for sign in. A server with arguments may leave it out.

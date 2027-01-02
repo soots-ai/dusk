@@ -9,6 +9,7 @@ mod branding;
 mod catalog;
 mod checkpoint;
 mod config;
+mod external_database;
 mod identity_setup;
 mod invitation_domains;
 mod invite;
@@ -123,8 +124,17 @@ async fn main() {
     let matches = line.get_matches_mut();
     let args =
         Args::from_arg_matches(&matches).unwrap_or_else(|error| error.format(&mut line).exit());
+    // The external database of the settings, when the arguments name no other.
+    let mut external = None;
     let database = match args.database.as_deref() {
-        None => Database::bundled(config::data_dir_from_environment()),
+        None => {
+            external = config::external_database_from_environment()
+                .unwrap_or_else(|message| refuse(&message));
+            match &external {
+                Some(settings) => external_database::database(settings),
+                None => Database::bundled(config::data_dir_from_environment()),
+            }
+        }
         // The message does not repeat the value: it can hold a password.
         Some(url) => Database::from_url(url).unwrap_or_else(|| {
             refuse("--database must be an address such as postgres://user:password@host:5432/name")
@@ -140,7 +150,7 @@ async fn main() {
     }
     let Some((listen, identity_provider)) = served else {
         // It returns only when the start did not happen.
-        refuse(&start());
+        refuse(&start().await);
     };
     match config::log_level_from_environment() {
         Ok(level) => logging::init(level),
@@ -159,6 +169,14 @@ async fn main() {
         Ok(smtp) => smtp,
         Err(message) => refuse(&message),
     };
+    // In the image the start has looked already, before it started anything.
+    if args.bundled_identity.is_none() {
+        if let Some(settings) = &external {
+            if let Err(message) = external_database::reach(settings).await {
+                refuse(&message);
+            }
+        }
+    }
     let served = serve(
         listen.as_str(),
         identity_provider,
@@ -216,13 +234,26 @@ async fn serve(
     Ok(())
 }
 
-/// Checks every setting before anything is created or started, then becomes the start script.
-/// Returns why that did not happen.
-fn start() -> String {
+/// Checks every setting, and that an external database can be used, before anything is created
+/// or started, then becomes the start script. Returns why that did not happen.
+async fn start() -> String {
     let settings = match Settings::from_environment() {
         Ok(settings) => settings,
         Err(message) => return message,
     };
+    let mut database = "bundled";
+    if let Some(external) = &settings.external_database {
+        // Becoming the start script undoes what listens for the signals here.
+        tokio::select! {
+            reached = external_database::reach(external) => {
+                if let Err(message) = reached {
+                    return message;
+                }
+            }
+            () = external_database::stopped() => process::exit(0),
+        }
+        database = "external";
+    }
     let data = match prepare(&settings) {
         Ok(data) => data,
         Err(error) => return format!("DUSK_DATA_DIR cannot be used: {error}"),
@@ -240,10 +271,14 @@ fn start() -> String {
         .arg(settings.default_language)
         .arg(format!("https://{}", settings.public_url.authority()))
         .arg(settings.recent_sign_in_minutes.to_string())
+        .arg(database)
         .env_clear()
         .envs(std::env::vars_os().filter(|(name, _)| {
-            name.to_str()
-                .is_some_and(|name| PASSED_ON.contains(&name) || MAIL_SETTINGS.contains(&name))
+            name.to_str().is_some_and(|name| {
+                PASSED_ON.contains(&name)
+                    || MAIL_SETTINGS.contains(&name)
+                    || config::DATABASE_SETTINGS.contains(&name)
+            })
         }))
         .exec();
     format!("cannot run bash: {error}")
