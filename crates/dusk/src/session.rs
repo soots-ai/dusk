@@ -150,25 +150,26 @@ pub async fn create(
     subject: &str,
     signed_in: &SignedIn,
 ) -> Result<Result<String, Refusal>, sqlx::Error> {
+    let mut transaction = connection.begin().await?;
+    // First, and held until the session is made: a change of the settings waits, and then also
+    // ends this session when it is to.
+    let settings = security_settings::hold(&mut transaction).await?;
+    // The person's row is held too: a suspension waits, and then ends this session.
     let person = sqlx::query_as::<_, (Uuid, String)>(
         "SELECT person.id, person.status FROM person_identity \
          JOIN person ON person.id = person_identity.person_id \
-         WHERE person_identity.issuer = $1 AND person_identity.subject = $2",
+         WHERE person_identity.issuer = $1 AND person_identity.subject = $2 \
+         FOR SHARE OF person",
     )
     .bind(issuer)
     .bind(subject)
-    .fetch_optional(&mut *connection)
+    .fetch_optional(&mut *transaction)
     .await?;
     let person = match person {
         Some((id, status)) if status == "active" => id,
         Some((_, status)) if status == "suspended" => return Ok(Err(Refusal::Suspended)),
         _ => return Ok(Err(Refusal::Revoked)),
     };
-
-    let mut transaction = connection.begin().await?;
-    // First, and held until the session is made: a change of the settings waits, and then also
-    // ends this session when it is to.
-    let settings = security_settings::hold(&mut transaction).await?;
     if settings.mfa_required && !signed_in.methods.iter().any(|method| method == "mfa") {
         return Ok(Err(Refusal::Revoked));
     }
