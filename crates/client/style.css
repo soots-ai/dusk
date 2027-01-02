@@ -1650,6 +1650,50 @@ main:focus-visible,
   line-height: inherit;
 }
 
+/* What needs attention, on the overview. With an entry the card stands apart. */
+.needs-attention {
+  margin-top: var(--space-header);
+}
+
+.needs-attention[data-entries] > .card {
+  border-color: var(--color-notice-border);
+  background: var(--color-notice);
+}
+
+.needs-attention[data-entries] .attention li {
+  border-color: var(--color-notice-border);
+}
+
+/* The passkeys in the account, as a table row under a line: their name, then their number and the
+   way to add one. The name takes its share of the width in the mockup, and in a narrow window the
+   rest goes below it. */
+.passkeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--space-header) 0 var(--space-card-top);
+  border-top: var(--width-border) solid var(--color-border);
+  font-size: var(--font-size-sm);
+}
+
+.passkeys > * {
+  padding: var(--space-cell) var(--space-md);
+}
+
+.passkeys > b {
+  flex: 0 0 29.2%;
+  /* A card breaks words anywhere, which the name does not need. */
+  min-width: max-content;
+}
+
+.passkeys > div {
+  display: flex;
+  flex: 1 1 var(--width-message-text);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
 /* The inventory register: the name that opens a record, and a hint in its form. */
 .record-name .button {
   padding: 0;
@@ -1781,14 +1825,20 @@ main:focus-visible,
   overflow-wrap: anywhere;
 }
 
+/* In a narrow window the button of an entry goes below its text. */
 .attention li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-cell);
 }
 
+.attention li .button {
+  max-width: 100%;
+}
+
 .attention-text {
-  flex: 1;
+  flex: 1 1 var(--width-message-text);
   min-width: 0;
   font-weight: 500;
 }

@@ -40,6 +40,7 @@ pub enum Icon {
     Bookmark,
     Funnel,
     FilterX,
+    KeyRound,
     Plus,
     Pencil,
     ArrowLeft,
@@ -217,6 +218,10 @@ impl Icon {
                 Path("m21.5 3.5-5 5"),
             ],
             Self::Info => &[Circle("10"), Path("M12 16v-4"), Path("M12 8h.01")],
+            Self::KeyRound => &[
+                Path("M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"),
+                Path("M17 7.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z"),
+            ],
             Self::Plus => &[Path("M5 12h14"), Path("M12 5v14")],
             Self::Pencil => &[
                 Path("M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"),
