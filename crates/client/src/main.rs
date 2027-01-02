@@ -82,6 +82,9 @@ fn Workspace() -> impl IntoView {
     provide_context(PageShown(StoredValue::new(false)));
     provide_context(Scrolling::new());
     provide_context(page_help::NoPage::new());
+    let menu = SideMenu::new();
+    menu.close_on_history();
+    provide_context(menu);
     let language = expect_context::<SessionCheck>().language();
 
     view! {
@@ -97,8 +100,7 @@ fn Workspace() -> impl IntoView {
 #[component]
 fn Frame() -> impl IntoView {
     let scrolling: Scrolling = expect_context();
-    let menu = SideMenu::new();
-    provide_context(menu);
+    let menu: SideMenu = expect_context();
     let pages: StaticVec<_> = areas::ALL
         .iter()
         .flat_map(|area| (area.pages)())

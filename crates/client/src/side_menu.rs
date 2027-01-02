@@ -37,6 +37,14 @@ impl SideMenu {
         self.open.get()
     }
 
+    /// Back and Forward close the menu. Call this before the router is built: listeners run in
+    /// the order they were added, and the page that the router then draws must be in reach to
+    /// take the focus from the button.
+    pub fn close_on_history(self) {
+        let history = window_event_listener(ev::popstate, move |_| self.dismiss());
+        on_cleanup(move || history.remove());
+    }
+
     /// Closes an open menu and gives the focus back to the button. A new page then takes it to
     /// its heading.
     pub fn dismiss(self) {
@@ -106,11 +114,9 @@ pub fn MenuButton() -> impl IntoView {
             menu.dismiss();
         }
     });
-    let history = window_event_listener(ev::popstate, move |_| menu.dismiss());
     let size = window_event_listener(ev::resize, move |_| menu.widened());
     on_cleanup(move || {
         keys.remove();
-        history.remove();
         size.remove();
     });
 
