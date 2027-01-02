@@ -9,6 +9,8 @@ before. So a change or a removal shows when the hashes are computed again.
 |---|---|---|---|
 | `invitation.sent` | `dusk invite` makes an invitation or renews it with a new link | none: nobody is signed in on the host's console | `{"account":"<the account at the identity provider>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
+| `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |
+| `checkpoint.exported` | a person [exports a checkpoint](#checkpoints) | the person who asked | `{}` |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 The event is written in the same transaction as what it records. When it cannot be written, the
@@ -16,6 +18,170 @@ invitation or the session is not made either. A refusal is different: when its e
 written, the action stays refused and the log gets an error line.
 
 A payload holds no secret, link, token, key or email address. Rows cannot be erased.
+
+## The list
+
+A person with `read_security_events` reads the events in **Settings**, **Security events**, at
+`/settings/events`. The list only reads: nothing in it changes or removes an event. Anyone else
+sees that the list is not available for their role.
+
+| Column | Shows |
+|---|---|
+| When | `occurred_at` in UTC, as `YYYY-MM-DD HH:MM`. The filters take these days |
+| Who | the email address of the acting person, or that it was the server's console |
+| Action | the action in words. Every [refusal](refusals.md) is **Action denied** |
+| Detail | the values of the payload, without `outcome` of a refusal. A refusal starts with what was refused, and an invitation's `account` shows as the invited email address |
+| Hash | the first 8 hexadecimal digits of `hash` |
+
+The newest event is first. **Save for next time** keeps the search and the filters of the signed
+in person in that browser, and **Clear** forgets them. A short message confirms each, or says that
+the browser did not do it.
+
+### The list endpoint
+
+`GET /api/security-events` is what the page asks. Every parameter may be left out:
+
+| Parameter | Takes |
+|---|---|
+| `search` | a text that the row holds, in any letter case. Every character counts as itself |
+| `person` | the email address of the acting person |
+| `action` | an action key, or `denied` for the refusals |
+| `from`, `to` | the first and the last day, as `YYYY-MM-DD`, both included |
+| `sort` | `when`, `who`, `action`, `detail` or `hash` |
+| `order` | `asc` or `desc`. Without `sort` and `order` the newest is first |
+| `lang` | `en` (the default) or `nl`: the words that `search` and `sort` go by |
+
+| Status | Meaning |
+|---|---|
+| 200 | `{"events": […], "total": …, "people": […], "actions": […]}`: the events asked for, how many there are in all, and what they can be filtered by |
+| 400 | a parameter cannot be used |
+| 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
+| 403 `{"reason": "not_allowed", …}` | the person lacks the capability. The refusal is recorded |
+
+## Checking the chain
+
+On the same page, **Verify the chain** recomputes every hash of the chain and checks that no number
+is missing. It shows either how many events the chain has, or the first number that fails and how:
+
+| Kind | Means |
+|---|---|
+| changed | the event or its payload is not what was written, or its link to the event before does not fit |
+| gap | there is no event with that number |
+
+The check only reads, apart from recording itself as one event afterwards, which the next check
+counts. Events written while it runs are not part of it. It cannot see a chain whose later hashes
+were all made to fit again, or whose newest events were removed: a [checkpoint](#checkpoints)
+shows those.
+
+The page asks `POST /api/security-events/verify`, with no body. The server takes it only from a page
+of Dusk:
+
+| Status | Meaning |
+|---|---|
+| 200 | `{"verified":<count>}`, or `{"changed":<number>}` or `{"gap":<number>}` |
+| 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person lacks `read_security_events`. The refusal is recorded |
+
+## Checkpoints
+
+A checkpoint is the number and the hash of the newest event at one moment. Keep the file outside
+the database, where who can change the database cannot change it. It shows later that the events
+up to that number were removed or written again.
+
+On the same page, **Export a checkpoint** downloads it as `dusk-checkpoint-<sequence>.json`:
+
+```json
+{
+  "sequence": 41,
+  "hash": "<64 hexadecimal digits>",
+  "time": "2027-01-31T12:00:00.123456Z",
+  "exported_by": "<the id of the person>"
+}
+```
+
+| Field | Holds |
+|---|---|
+| `sequence` | the number of the newest event before the export, or 0 when there was none |
+| `hash` | the `hash` of that event, in lower case hexadecimal digits, or 64 zeros for number 0 |
+| `time` | when it was exported, in UTC, to the microsecond |
+| `exported_by` | `person.id` of who exported it |
+
+Each export is kept in the table `checkpoint` and adds one event, `checkpoint.exported`, after the
+event that the file names: all of it or nothing.
+
+### Check a checkpoint with Dusk
+
+`dusk verify <file>` recomputes the chain up to the number of the file and compares the hash. Give
+it the settings of the server (`--listen`, `--identity-provider` and `--database`, when the server
+has them). In the image, copy the file into the container first:
+
+```sh
+docker cp dusk-checkpoint-41.json dusk:/tmp/checkpoint.json
+docker exec dusk dusk verify /tmp/checkpoint.json
+```
+
+| Exit code | Means |
+|---|---|
+| 0 | the chain reaches the checkpoint: every event up to its number is whole, and the last of them has its hash |
+| 1 | the chain does not match the checkpoint, and the line says what differs |
+| 2 | it could not be checked: the file or the database cannot be used |
+
+### Check a checkpoint without Dusk
+
+This takes the checkpoint file, `psql` and `python3`. First get the events, one JSON list on each
+line (with another database, run `psql` against it instead):
+
+```sh
+docker exec dusk psql -At -c "SELECT json_build_array(sequence::text, trunc(extract(epoch FROM occurred_at) * 1000000)::text, actor_id, initiator_id, action, policy_version, encode(payload_hash, 'hex'), encode(previous_hash, 'hex'), encode(hash, 'hex'), content) FROM security_event FULL JOIN security_event_payload USING (sequence) ORDER BY sequence" > events.jsonl
+```
+
+Save this as `check.py` and run `python3 check.py dusk-checkpoint-41.json events.jsonl`. It does
+what [The hashes](#the-hashes) says:
+
+```python
+import hashlib, json, sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    checkpoint = json.load(file)
+number, previous = 0, bytes(32)
+with open(sys.argv[2], encoding="utf-8") as file:
+    for line in file:
+        if number == checkpoint["sequence"]:
+            break
+        *columns, content = json.loads(line)
+        fields = [None if c is None else c.encode() for c in columns[:6]]
+        fields += [None if c is None else bytes.fromhex(c) for c in columns[6:8]]
+        data = b"".join(
+            b"\xff" * 4 if f is None else len(f).to_bytes(4, "big") + f for f in fields
+        )
+        digest = hashlib.sha256(data).digest()
+        if (
+            columns[0] != str(number + 1)
+            or content is None
+            or hashlib.sha256(content.encode()).hexdigest() != columns[6]
+            or columns[7] != previous.hex()
+            or columns[8] != digest.hex()
+        ):
+            break
+        number, previous = number + 1, digest
+if number == checkpoint["sequence"] and previous.hex() == checkpoint["hash"]:
+    print(f"The chain reaches the checkpoint at event {number}.")
+else:
+    sys.exit(f"The chain does not match the checkpoint at event {checkpoint['sequence']}.")
+```
+
+### The export endpoint
+
+The page asks `POST /api/security-events/checkpoint`, with no body. The server takes it only from
+a page of Dusk:
+
+| Status | Meaning |
+|---|---|
+| 200 | the checkpoint, with the fields of the file |
+| 401, 403, 503 | as for [the protected endpoint](sign-in.md#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person lacks `read_security_events`. The refusal is recorded |
 
 ## Tables
 
@@ -39,6 +205,16 @@ A payload holds no secret, link, token, key or email address. Rows cannot be era
 |---|---|---|
 | `sequence` | `bigint` | the number of its event |
 | `content` | `text` | the payload, as JSON |
+
+`checkpoint` has one row for each exported checkpoint:
+
+| Column | Type | Holds |
+|---|---|---|
+| `id` | `uuid` | the row's own key |
+| `sequence` | `bigint` | the `sequence` of the file |
+| `hash` | `bytea` | the `hash` of the file, as 32 bytes |
+| `exported_at` | `timestamptz` | the `time` of the file |
+| `exported_by` | `uuid` | the `exported_by` of the file |
 
 ## The hashes
 
@@ -64,7 +240,7 @@ after them.
 The chain is whole when the numbers are 1, 2, 3 and so on, each `hash` and `payload_hash` is what
 the row gives, and each `previous_hash` is the `hash` of the event before. Removing the newest
 events leaves a shorter chain that is still whole: to notice that, compare with a number and hash
-that were kept elsewhere.
+that were kept elsewhere, as in a [checkpoint](#checkpoints).
 
 This query gives each event as the fields above, in hexadecimal where they are bytes:
 
@@ -74,7 +250,7 @@ docker exec dusk psql -c "SELECT sequence, (extract(epoch FROM occurred_at) * 10
 
 ## The application database role
 
-The role is `dusk_app`. On these two tables it may only `SELECT` and `INSERT`: the database refuses
+The role is `dusk_app`. On these three tables it may only `SELECT` and `INSERT`: the database refuses
 an `UPDATE`, `DELETE` or `TRUNCATE` from it. It reads and changes all other tables, except that it
 only reads which [migrations](migrations.md) are applied. It owns no table.
 
@@ -83,7 +259,7 @@ The server and `dusk invite` sign in as the owner of the database, which in the 
 `role=dusk_app`). Only the migrations and the look at which of them are applied run as the owner.
 So `dusk_app` keeps the program from changing an event by mistake. It does not stop someone who can
 run statements of their choice on such a connection (`SET ROLE`), or who is the owner: the chain is
-what shows their changes.
+what shows their changes, and a [checkpoint](#checkpoints) shows a chain that they wrote again.
 
 The migration creates the role. With `--database`, its user must therefore own the database and be
 allowed to create roles.

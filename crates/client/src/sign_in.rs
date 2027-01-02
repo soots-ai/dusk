@@ -65,6 +65,7 @@ pub fn screen(path: &str, search: &str) -> Option<Screen> {
 /// The server's answer: who is signed in, or why the server gives no access.
 #[derive(Deserialize)]
 struct Reply {
+    id: Option<String>,
     email: Option<String>,
     reason: Option<String>,
     /// What the signed in person may do.
@@ -91,8 +92,8 @@ pub const LIMIT_MS: u32 = 15_000;
 
 /// What the question about the session led to.
 enum Answer {
-    /// A person is signed in, who has these capabilities.
-    SignedIn(Vec<String>),
+    /// The person with this id is signed in, and has these capabilities.
+    SignedIn(Option<String>, Vec<String>),
     /// Nobody is: the browser belongs at this address.
     Leave(&'static str),
     /// Nothing that says either.
@@ -107,7 +108,7 @@ async fn ask_server() -> Answer {
         return Answer::Unusable;
     };
     if response.status() == 200 && body.email.is_some() {
-        return Answer::SignedIn(body.capabilities);
+        return Answer::SignedIn(body.id, body.capabilities);
     }
     body.reason
         .and_then(|reason| destination(response.status(), &reason))
@@ -122,12 +123,18 @@ pub struct SessionCheck {
     asking: RwSignal<bool>,
     /// Without an answer until the server has said what the person may do.
     capabilities: Capabilities,
+    /// The id of the signed in person, once the server has said it.
+    person: RwSignal<Option<String>>,
 }
 
 impl SessionCheck {
     /// What the server says the person may do.
     pub fn capabilities(self) -> Capabilities {
         self.capabilities
+    }
+
+    pub fn person(self) -> Signal<Option<String>> {
+        self.person.into()
     }
 
     /// Asks the server about the session and leaves the workspace when there is none. When the
@@ -141,7 +148,8 @@ impl SessionCheck {
             };
             self.asking.set(false);
             match answer {
-                Answer::SignedIn(held) => {
+                Answer::SignedIn(person, held) => {
+                    self.person.set(person);
                     self.capabilities.answered(Some(&held));
                     self.unreachable.set(false);
                 }
@@ -166,6 +174,7 @@ pub fn require_session() -> SessionCheck {
         unreachable: RwSignal::new(false),
         asking: RwSignal::new(false),
         capabilities: Capabilities::new(),
+        person: RwSignal::new(None),
     };
     check.ask();
     // A page that the browser kept for Back shows what it showed then: ask again.

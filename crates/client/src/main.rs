@@ -1,5 +1,7 @@
 //! The Dusk web client: the side navigation and the pages beside it. What they hold comes from
 //! the areas.
+// The native tests render views, whose nested types need more than the default of 128.
+#![recursion_limit = "256"]
 
 mod account;
 mod areas;
@@ -141,9 +143,13 @@ fn not_found() -> impl IntoView {
 }
 
 /// A page with its heading, which takes the focus when the page changes. With `actions` it has a
-/// page header, with them at the right.
+/// page header, with them at the right and `description` below the title.
 #[component]
-fn Page(title: String, #[prop(into, optional)] actions: Option<ViewFn>) -> impl IntoView {
+fn Page(
+    title: String,
+    #[prop(into, optional)] actions: Option<ViewFn>,
+    #[prop(into, optional)] description: Option<String>,
+) -> impl IntoView {
     let heading = NodeRef::<H1>::new();
     let PageShown(shown) = expect_context();
     let scrolling: Scrolling = expect_context();
@@ -164,7 +170,7 @@ fn Page(title: String, #[prop(into, optional)] actions: Option<ViewFn>) -> impl 
 
     let head = match actions {
         Some(actions) => view! {
-            <PageHeader title=title heading=heading>
+            <PageHeader title=title description=description heading=heading>
                 {actions.run()}
             </PageHeader>
         }

@@ -28,7 +28,7 @@ const PAUSE: Duration = Duration::from_secs(2);
 
 /// Whether the browser says that a page of Dusk sent the request. A browser sets these headers
 /// itself. `SameSite=Lax` alone lets a sibling host through.
-fn from_own_page(headers: &HeaderMap, public_url: Option<&str>) -> bool {
+pub(crate) fn from_own_page(headers: &HeaderMap, public_url: Option<&str>) -> bool {
     if let Some(site) = headers.get("sec-fetch-site") {
         return site == "same-origin";
     }

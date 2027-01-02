@@ -1,5 +1,5 @@
-//! The inventory register: the list, one record, and the form that adds or changes a record. The
-//! server decides what a person may do; see docs/inventory.md.
+//! The inventory register: the list, one record in its window and on its page, and the form that
+//! adds or changes a record. The server decides what a person may do; see docs/inventory.md.
 
 use std::pin::pin;
 
@@ -7,10 +7,11 @@ use futures::future::{select, Either};
 use gloo_net::http::Request;
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
-use leptos_router::hooks::{use_location, use_navigate};
+use leptos_router::hooks::{use_location, use_navigate, use_query_map};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::{
+    areas::records::{self, Detail, Loaded, Problem, RecordPage, RecordWindow, Terms},
     capability::{Capabilities, Capability},
     components::{
         button::{Button, ButtonKind},
@@ -23,7 +24,14 @@ use crate::{
     },
     i18n::t,
     icons::Icon,
+    page_area::Scrolling,
     sign_in, Page,
+};
+
+const TERMS: Terms = Terms {
+    register: "/registers/inventory",
+    name: "inventory.title",
+    subtitle: "inventory.record-subtitle",
 };
 
 /// A fixed set of values of which a record holds one.
@@ -108,6 +116,7 @@ struct Item {
     description: String,
     criticality: Criticality,
     lifecycle: Lifecycle,
+    owner: String,
     created_by: String,
     created_on: String,
     changed_by: String,
@@ -180,11 +189,13 @@ where
     T: DeserializeOwned + Send + Sync + 'static,
 {
     let person: Capabilities = expect_context();
-    let fetch = move |address: String| {
+    let fetch = move |asked: String| {
         spawn_local(async move {
-            let answer = ask(Request::get(&address).build()).await;
-            // The page may be gone by now.
-            let _ = into.try_set(Some(answer));
+            let answer = ask(Request::get(&asked).build()).await;
+            // The page may be gone by now, or be about something else.
+            if address.try_get_untracked().flatten() == Some(asked) {
+                let _ = into.try_set(Some(answer));
+            }
         });
     };
     Effect::new(move |_| {
@@ -230,24 +241,86 @@ pub fn Register() -> impl IntoView {
     let address = Memo::new(|_| Some("/api/inventory".to_string()));
     load(address, items);
     let adding = RwSignal::new(false);
+
+    // The record in the window is the one that the address names.
+    let query = use_query_map();
+    let open = Memo::new(move |_| {
+        query
+            .get()
+            .into_iter()
+            .find(|(name, id)| name == "record" && !id.is_empty())
+            .map(|(_, id)| id)
+    });
+    let (record, editing) = one(open);
     let navigate = use_navigate();
+    let scrolling: Scrolling = expect_context();
+    let path = use_location().pathname;
+    let show = Callback::new({
+        let navigate = navigate.clone();
+        move |id: String| {
+            // The window is a history entry of its own: the list keeps where it was.
+            scrolling.remember(&path.get_untracked());
+            records::enter(&navigate, &format!("/registers?record={id}"));
+        }
+    });
+    // Closing twice before the address has followed must not go back twice.
+    let closing = StoredValue::new(false);
+    Effect::new(move |_| {
+        open.track();
+        closing.set_value(false);
+    });
+    let close = Callback::new({
+        let navigate = navigate.clone();
+        move |()| {
+            if !closing.get_value() {
+                closing.set_value(true);
+                records::leave(&navigate, "/registers", true);
+            }
+        }
+    });
+    let open_page = Callback::new(move |()| {
+        if let Some(id) = open.get_untracked() {
+            records::enter(&navigate, &format!("{}/{id}", TERMS.register));
+        }
+    });
+    let changed = Callback::new(move |item: Item| {
+        editing.set(false);
+        items.update(|items| {
+            if let Some(Ok(items)) = items {
+                if let Some(old) = items.iter_mut().find(|old| old.id == item.id) {
+                    *old = item.clone();
+                }
+            }
+        });
+        if open.get_untracked().as_ref() == Some(&item.id) {
+            record.set(Some(Ok(item)));
+        }
+    });
+    let show_row = Callback::new(move |at: usize| {
+        let id = items.with_untracked(|items| match items {
+            Some(Ok(items)) => items.get(at).map(|item| item.id.clone()),
+            _ => None,
+        });
+        if let Some(id) = id {
+            show.run(id);
+        }
+    });
 
     let rows = Signal::derive(move || {
         let records = items.get().and_then(Result::ok).unwrap_or_default();
         records
             .into_iter()
             .map(|item| {
-                let navigate = navigate.clone();
-                let page = format!("/registers/inventory/{}", item.id);
+                let id = item.id;
                 let name = item.name;
                 let name = ViewFn::from(move || {
-                    let (navigate, page) = (navigate.clone(), page.clone());
+                    let id = id.clone();
                     view! {
                         <span class="record-name">
                             <Button
                                 label=name.clone()
                                 kind=ButtonKind::Quiet
-                                on_press=move |()| navigate(&page, Default::default())
+                                on_press=move |()| show.run(id.clone())
                             />
                         </span>
                     }
@@ -322,7 +395,17 @@ pub fn Register() -> impl IntoView {
             empty_text=t("inventory.empty")
             loading=loading
             error=failed
+            on_row_press=show_row
         />
+        <RecordWindow
+            terms=TERMS
+            open=Signal::derive(move || open.with(Option::is_some))
+            record=Signal::derive(move || loaded(record.get()))
+            on_close=close
+            on_open_page=open_page
+            on_edit=Callback::new(move |()| editing.set(true))
+        />
+        {edit_form(record, editing, changed)}
         {move || {
             adding
                 .get()
@@ -344,111 +427,134 @@ pub fn Register() -> impl IntoView {
 pub fn Record() -> impl IntoView {
     let path = use_location().pathname;
     // None once the address is that of another page.
-    let address = Memo::new(move |_| {
+    let id = Memo::new(move |_| {
         path.with(|path| {
-            path.strip_prefix("/registers/inventory/")
-                .map(|id| format!("/api/inventory/{id}"))
+            path.strip_prefix(TERMS.register)?
+                .strip_prefix('/')
+                .map(String::from)
         })
     });
-    let record = RwSignal::new(None::<Result<Item, Failure>>);
-    load(address, record);
-    let editing = RwSignal::new(false);
+    let (record, editing) = one(id);
     let navigate = use_navigate();
+    let back = Callback::new(move |()| records::leave(&navigate, "/registers", false));
     let changed = Callback::new(move |item: Item| {
         editing.set(false);
-        record.set(Some(Ok(item)));
+        if id.get_untracked().as_ref() == Some(&item.id) {
+            record.set(Some(Ok(item)));
+        }
     });
 
-    move || match record.get() {
-        None => view! { <p class="state">{t("inventory.loading")}</p> }.into_any(),
-        Some(Err(Failure::NotFound)) => view! { <Page title=t("not-found.title")/> }.into_any(),
-        Some(Err(_)) => view! {
-            <Page title=t("nav.registers")/>
-            <p class="state">{t("inventory.load-failed")}</p>
-        }
-        .into_any(),
-        Some(Ok(item)) => {
-            let navigate = navigate.clone();
-            let shown = item.clone();
-            let form = move || {
-                let item = item.clone();
-                editing.get().then(|| {
-                    view! {
-                        <RecordForm
-                            record=Some(item)
-                            on_close=Callback::new(move |()| editing.set(false))
-                            on_saved=changed
-                        />
-                    }
-                })
-            };
-            view! {
-                <Page
-                    title=shown.name.clone()
-                    actions=move || {
-                        view! {
-                            <Button
-                                label=t("inventory.edit")
-                                icon=Icon::Pencil
-                                kind=ButtonKind::Outlined
-                                capability=Capability::EditRecords
-                                on_press=move |()| editing.set(true)
-                            />
-                        }
-                    }
-                />
-                <Button
-                    label=t("inventory.title")
-                    icon=Icon::ArrowLeft
-                    kind=ButtonKind::Quiet
-                    small=true
-                    on_press=move |()| navigate("/registers", Default::default())
-                />
-                {details(shown)}
-                {form}
-            }
-            .into_any()
-        }
+    view! {
+        <RecordPage
+            terms=TERMS
+            record=Signal::derive(move || loaded(record.get()))
+            on_back=back
+            on_edit=Callback::new(move |()| editing.set(true))
+        />
+        {edit_form(record, editing, changed)}
     }
+}
+
+/// What the server gives for one record, and whether the form that changes it is open.
+type One = (RwSignal<Option<Result<Item, Failure>>>, RwSignal<bool>);
+
+/// The record with the id in `id`, which comes from the address.
+fn one(id: Memo<Option<String>>) -> One {
+    let address = Memo::new(move |_| {
+        id.with(|id| {
+            let id = id.as_deref()?;
+            // Nothing else can be an id, and nothing else may shape the request.
+            let plain = id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+            Some(format!("/api/inventory/{}", if plain { id } else { "-" }))
+        })
+    });
+    let record = RwSignal::new(None);
+    load(address, record);
+    let editing = RwSignal::new(false);
+    // The form is about the record that was open when it was asked for.
+    Effect::new(move |_| {
+        id.track();
+        editing.set(false);
+    });
+    (record, editing)
+}
+
+/// The form that changes the record, while `editing`.
+fn edit_form(
+    record: RwSignal<Option<Result<Item, Failure>>>,
+    editing: RwSignal<bool>,
+    on_saved: Callback<Item>,
+) -> impl IntoView {
+    move || {
+        let item = editing
+            .get()
+            .then(|| record.get_untracked())
+            .flatten()
+            .and_then(Result::ok)?;
+        Some(view! {
+            <RecordForm
+                record=Some(item)
+                on_close=Callback::new(move |()| editing.set(false))
+                on_saved=on_saved
+            />
+        })
+    }
+}
+
+/// What the window and the page show of what the server gave.
+fn loaded(record: Option<Result<Item, Failure>>) -> Loaded {
+    record.map(|record| match record {
+        Ok(item) => Ok(Detail {
+            id: item.id.clone(),
+            name: item.name.clone(),
+            meta: history(&item),
+            summary: ViewFn::from(move || summary(&item)),
+        }),
+        Err(Failure::NotFound) => Err(Problem::Hidden),
+        Err(_) => Err(Problem::Failed),
+    })
 }
 
 /// Who made the record and who last changed it, in one sentence.
 fn history(item: &Item) -> String {
+    filled("inventory.meta", |place| match place {
+        "creator" => item.created_by.clone(),
+        "created" => day(&item.created_on),
+        "changer" => item.changed_by.clone(),
+        "changed" => day(&item.changed_on),
+        _ => String::new(),
+    })
+}
+
+/// The text of `key` with each `{name}` replaced by what `value` gives for the name.
+fn filled(key: &str, value: impl Fn(&str) -> String) -> String {
     // Every second part is the name of a place. A value is not read again for places.
-    t("inventory.meta")
+    t(key)
         .split(['{', '}'])
         .enumerate()
-        .map(|(at, part)| match part {
-            _ if at % 2 == 0 => part.to_string(),
-            "creator" => item.created_by.clone(),
-            "created" => day(&item.created_on),
-            "changer" => item.changed_by.clone(),
-            "changed" => day(&item.changed_on),
-            _ => String::new(),
+        .map(|(at, part)| match at % 2 {
+            0 => part.to_string(),
+            _ => value(part),
         })
         .collect()
 }
 
-/// What a record holds, and who made and last changed it.
-fn details(item: Item) -> impl IntoView {
-    let meta = history(&item);
-    let description = if item.description.is_empty() {
-        view! { <span class="muted">{t("inventory.field.none")}</span> }.into_any()
-    } else {
-        item.description.into_any()
-    };
+/// What a record is and holds.
+fn summary(item: &Item) -> impl IntoView {
+    let facts = filled("inventory.summary", |place| match place {
+        "owner" => item.owner.clone(),
+        "criticality" => t(item.criticality.key()),
+        "lifecycle" => t(item.lifecycle.key()),
+        _ => String::new(),
+    });
+    let description = item.description.clone();
     view! {
-        <dl class="record-fields">
-            <dt>{t("inventory.column.type")}</dt>
-            <dd>{t(item.kind.key())}</dd>
-            <dt>{t("inventory.column.criticality")}</dt>
-            <dd>{criticality(item.criticality)}</dd>
-            <dt>{t("inventory.column.lifecycle")}</dt>
-            <dd>{t(item.lifecycle.key())}</dd>
-            <dt>{t("inventory.field.description")}</dt>
-            <dd>{description}</dd>
-        </dl>
-        <p class="record-meta">{meta}</p>
+        <p>
+            <b>{t(item.kind.key())}</b>
+            {facts}
+        </p>
+        {(!description.is_empty())
+            .then(|| view! { <p class="record-description">{description}</p> })}
     }
 }
 

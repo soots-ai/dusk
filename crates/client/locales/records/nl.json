@@ -1,0 +1,10 @@
+{
+  "records.edit": "Bewerken",
+  "records.open-page": "Volledige pagina openen",
+  "records.close": "Sluiten",
+  "records.back": "Terug",
+  "records.loading": "Bezig met laden",
+  "records.load-failed": "Dit kon niet worden geladen. Herlaad de pagina om het opnieuw te proberen.",
+  "records.hidden": "Dit record kan niet worden getoond",
+  "records.hidden-why": "Het bestaat niet, of je mag het niet zien."
+}

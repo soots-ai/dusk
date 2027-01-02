@@ -73,7 +73,7 @@ the reason. A test fails for a file in `components/` without a row:
 | `loading` | Optional. Busy with what was asked |
 | `disabled` | Optional. Cannot be used now |
 | `submit` | Optional. Submits the form it stands in, which then does what was asked |
-| `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software |
+| `icon` | Optional. An `Icon` from `crates/client/src/icons.rs`, drawn before the text and hidden from assistive software. It can be a signal: the picture then changes while the button and the focus stay |
 | `icon_only` | Optional. Only the icon is shown. The label is then the accessible name |
 | `kind` | Optional. `ButtonKind::Filled` (the default), `Outlined` or `Quiet`: how it looks |
 | `small` | Optional. The lower size, for tight places. Without it the button has the regular size |
@@ -203,6 +203,7 @@ In a table cell a long text wraps. It takes no keyboard focus, as it does nothin
 | `values` | Optional. What each cell says, row by row in the order of `rows`: `Value::Text` or `Value::Number`. Give it with `sortable` or `search` |
 | `sorted` | Optional. How the rows are sorted, a `Sort`, for a caller that wants to set or read it |
 | `query` | Optional. The text in the search field, for a caller that wants to set or read it |
+| `on_row_press` | Optional. Runs with the place in `rows` of a row that is clicked beside its controls. Give the row a control that does the same, for the keyboard |
 
 The role is `table`, and each heading is a `columnheader`. A table wider than its space scrolls
 within itself. The element that scrolls has the table's name and takes the focus with Tab; the
@@ -215,6 +216,15 @@ does not read: `↕`, `↑` when the rows ascend by that column and `↓` when t
 column heading then has `aria-sort`. Activating it sorts ascending, activating it again turns the
 order round, and another heading starts ascending. Numbers sort as numbers and text regardless of
 letter case. Rows with equal values keep the caller's order, both ways.
+
+**Sorting elsewhere.** A caller that sorts its rows itself, such as by asking the server, gives
+`sortable` and `sorted` but no `values`: the rows stay as given.
+
+**A search field on its own.** `components::table::SearchField` is the field of the table, for a
+caller that does the search itself and places the field where it wants. It takes `label`, the
+accessible name, `placeholder`, `value` and `on_input`, which gets the whole text after each
+change. It is a native `search` field. It has no states of its own: its caller hides, and reports
+loading and errors, around it.
 
 **Searching.** The field leaves the rows in which some cell contains the text, regardless of
 letter case. Each cell is looked at on its own, and a number in its plain form, such as `10` or
@@ -654,6 +664,9 @@ body then starts at its top again.
 | Enter or Space on the close or back button | Closes, or goes one step back |
 
 An Enter that is held down counts once, as in a [dialog](#dialog).
+
+A double click that opens the panel leaves it open: its second click, which lands in the panel or
+on the dimmed page, does nothing.
 
 Opening moves the focus to the first control, the close button. When new content removes the
 control that has the focus, the focus goes there too. Closing gives it back to what had it before,
