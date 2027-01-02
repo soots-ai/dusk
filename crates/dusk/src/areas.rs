@@ -93,4 +93,5 @@ areas! {
     security_events,
     checkpoints,
     passkeys,
+    default_language,
 }

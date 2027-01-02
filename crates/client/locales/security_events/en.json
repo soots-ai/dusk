@@ -50,6 +50,7 @@
   "events.action.invitation.sent": "Invitation sent",
   "events.action.chain.checked": "Chain check",
   "events.action.checkpoint.exported": "Checkpoint exported",
+  "events.action.default_language.changed": "Default language changed",
   "events.action.denied": "Action denied",
   "events.capability.view": "View",
   "events.capability.edit_records": "Edit records",

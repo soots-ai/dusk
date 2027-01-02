@@ -17,5 +17,13 @@
   "settings.security.title": "Organization security",
   "settings.events.title": "Security events",
   "settings.glossary.title": "Glossary",
-  "settings.about.title": "About"
+  "settings.about.title": "About",
+  "default-language.title": "Default language",
+  "default-language.description": "Used for everyone who has not chosen a language of their own. Only administrators can change it.",
+  "default-language.en": "English",
+  "default-language.nl": "Nederlands",
+  "default-language.failed": "The default language was not changed.",
+  "default-language.retry": "Try again",
+  "default-language.saved": "Default language: {name}",
+  "default-language.close": "Close"
 }

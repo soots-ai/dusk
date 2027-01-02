@@ -1,6 +1,9 @@
 //! The web client: one shell for every page address, and the files the shell loads.
 
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    sync::{PoisonError, RwLock},
+};
 
 use axum::{
     http::{header, StatusCode},
@@ -43,11 +46,35 @@ const FONTS: [(&str, &[u8]); 13] = font_files![
     "rationale-400-latin.woff2",
 ];
 
+/// The default that an administrator chose. `None`: nobody has, or the database has not said.
+static CHOSEN: RwLock<Option<&'static str>> = RwLock::new(None);
+
+/// The language with this code, when there is a file for it.
+pub fn language(code: &str) -> Option<&'static str> {
+    ["en", "nl"].into_iter().find(|language| *language == code)
+}
+
+/// From now on the pages are in what an administrator chose. `None`: in the configured default.
+pub fn choose(language: Option<&'static str>) {
+    *CHOSEN.write().unwrap_or_else(PoisonError::into_inner) = language;
+}
+
 /// The shell for every address, except under `/api` and `/assets`. `default_language` is the
-/// configured default, `en` or `nl`.
+/// configured default, `en` or `nl`, which counts until an administrator has chosen.
 pub fn router(default_language: Option<&str>) -> Router {
     // Built once, and kept as long as the server runs.
-    let shell: &'static str = shell(default_language).leak();
+    let configured: &'static str = shell(default_language).leak();
+    let english: &'static str = shell(Some("en")).leak();
+    let dutch: &'static str = shell(Some("nl")).leak();
+    let page = move || async move {
+        let chosen = *CHOSEN.read().unwrap_or_else(PoisonError::into_inner);
+        let shell = match chosen {
+            Some("nl") => dutch,
+            Some(_) => english,
+            None => configured,
+        };
+        file(HTML, shell.as_bytes())
+    };
     let with_fonts = FONTS
         .into_iter()
         .fold(Router::new(), |router, (name, body)| {
@@ -112,7 +139,7 @@ pub fn router(default_language: Option<&str>) -> Router {
         .route("/api", any(not_found))
         .route("/api/", any(not_found))
         .route("/api/{*path}", any(not_found))
-        .fallback(get(move || async move { file(HTML, shell.as_bytes()) }))
+        .fallback(get(page))
 }
 
 /// The shell in the default language, which the client reads from it. Its texts show until the

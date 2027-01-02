@@ -20,6 +20,7 @@ pub const INVITATION_SENT: &str = "invitation.sent";
 pub const PERSON_SIGNED_IN: &str = "person.signed_in";
 pub const CHAIN_CHECKED: &str = "chain.checked";
 pub const CHECKPOINT_EXPORTED: &str = "checkpoint.exported";
+pub const DEFAULT_LANGUAGE_CHANGED: &str = "default_language.changed";
 
 /// The database lock that lets one transaction at a time add to the chain.
 const LOCK: i64 = 0x6475_736b_6576_6e74;

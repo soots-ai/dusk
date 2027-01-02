@@ -144,6 +144,7 @@ pub fn Gallery() -> impl IntoView {
         <BadgeExample caption="gallery.warning" text="gallery.due-soon" kind=BadgeKind::Warning/>
         <BadgeExample caption="gallery.bad" text="gallery.overdue" kind=BadgeKind::Bad/>
         <BadgeExample caption="gallery.information" text="gallery.in-progress" kind=BadgeKind::Info/>
+        <BadgeExample caption="gallery.accent" text="gallery.chosen" kind=BadgeKind::Accent/>
         <BadgeExample
             caption="gallery.outlined"
             text="gallery.not-started"

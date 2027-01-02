@@ -11,6 +11,7 @@ before. So a change or a removal shows when the hashes are computed again.
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
 | `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |
 | `checkpoint.exported` | a person [exports a checkpoint](#checkpoints) | the person who asked | `{}` |
+| `default_language.changed` | a person chooses the organization's [default language](languages.md#the-organizations-default-language) | the person who asked | `{"language":"en"}` or `{"language":"nl"}` |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 The event is written in the same transaction as what it records. When it cannot be written, the

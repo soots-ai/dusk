@@ -11,6 +11,7 @@ use crate::{
     areas::{route, SecurityEvents},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
+    default_language::DefaultLanguage,
     i18n::t,
     icons::Icon,
     Page,
@@ -38,6 +39,14 @@ const ACCOUNT: Section = Section {
     label: "settings.account.title",
     icon: Icon::User,
     capability: None,
+};
+
+/// What is set for the whole organization, at `/settings/organization`.
+const ORGANIZATION: Section = Section {
+    href: "/settings/organization",
+    label: "settings.organization.title",
+    icon: Icon::Building,
+    capability: Some(Capability::InvitePerson),
 };
 
 /// The section that `/settings` opens for a person who may.
@@ -78,12 +87,7 @@ const GROUPS: &[Group] = &[
     Group {
         label: "settings.group.workspace",
         sections: &[
-            Section {
-                href: "/settings/organization",
-                label: "settings.organization.title",
-                icon: Icon::Building,
-                capability: Some(Capability::InvitePerson),
-            },
+            ORGANIZATION,
             PEOPLE,
             Section {
                 href: "/settings/invites",
@@ -216,6 +220,13 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
             view! { <Account/> }.into_any()
         } else if section.href == EVENTS.href {
             view! { <SecurityEvents/> }.into_any()
+        } else if section.href == ORGANIZATION.href {
+            view! {
+                <Card title=t(section.label)>
+                    <DefaultLanguage/>
+                </Card>
+            }
+            .into_any()
         } else {
             // Nothing is in the other sections yet.
             view! { <Card title=t(section.label)>""</Card> }.into_any()
