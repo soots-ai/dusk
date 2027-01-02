@@ -133,6 +133,18 @@ fn image_ends_when_the_database_ends() {
 }
 
 #[test]
+fn the_bundled_database_is_created_and_started() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let _image = start_image(folder);
+    let database = process_of(folder, "postgres");
+    process_of(folder, "rauthy");
+    assert!(signal("0", &database), "the database does not run");
+    assert!(folder.join("data/postgres").is_dir());
+    assert!(folder.join("data/identity").is_dir());
+}
+
+#[test]
 fn the_recovery_key_has_three_rights_and_one_reader() {
     let folder = tempfile::tempdir().unwrap();
     let folder = folder.path();
