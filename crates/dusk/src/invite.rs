@@ -139,8 +139,8 @@ pub async fn run(
 
 /// Makes the person invited at `email` active, with the account `account` at the identity
 /// provider `issuer`, when that is the account the invitation was made for. The caller has seen
-/// that the account has `passkeys` passkeys, at least one. The first administrator gets that
-/// role.
+/// that the account has `passkeys` passkeys, none only while MFA is off. The first administrator
+/// gets that role.
 ///
 /// It is one statement, so an invitation joins once, also when `dusk invite` and a sign in come
 /// here at the same moment. `accepted` is how an earlier version marked an invitation of a person

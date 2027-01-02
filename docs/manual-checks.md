@@ -104,7 +104,8 @@ real security key or phone.
 
 ## MFA with a real passkey
 
-Every session of Dusk needs [MFA](sign-in.md#mfa). A person checks here that a sign in with a
+While MFA is required, as it is by default, every session of Dusk needs [MFA](sign-in.md#mfa). A
+person checks here that a sign in with a
 passkey opens one.
 
 ### What you need

@@ -28,6 +28,9 @@ pub const ORGANIZATION_SET_UP: &str = "organization.set_up";
 pub const ORGANIZATION_CHANGED: &str = "organization.changed";
 pub const INVITATION_LIMIT_ON: &str = "invitation_limit.turned_on";
 pub const INVITATION_LIMIT_OFF: &str = "invitation_limit.turned_off";
+pub const MFA_REQUIREMENT_CHANGED: &str = "mfa_requirement.changed";
+pub const CONFIRMATION_STRENGTH_CHANGED: &str = "confirmation_strength.changed";
+pub const SESSION_LENGTH_CHANGED: &str = "session_length.changed";
 
 /// The database lock that lets one transaction at a time add to the chain.
 const LOCK: i64 = 0x6475_736b_6576_6e74;

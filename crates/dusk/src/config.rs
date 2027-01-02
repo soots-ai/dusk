@@ -258,7 +258,7 @@ fn log_level(value: Option<OsString>) -> Result<LevelFilter, String> {
     }
 }
 
-/// 15 minutes when nothing is set. At most the 12 hours that a session lasts.
+/// 15 minutes when nothing is set. At most 12 hours.
 fn recent_sign_in(value: Option<OsString>) -> Result<u16, String> {
     const MOST: u16 = 12 * 60;
     let minutes = match value.filter(|value| !value.is_empty()) {

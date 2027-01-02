@@ -8,7 +8,10 @@ use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection};
 use uuid::Uuid;
 
-use crate::security_events::{self, Event};
+use crate::{
+    security_events::{self, Event},
+    security_settings,
+};
 
 /// Why there is no access.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,6 +57,8 @@ pub enum End {
     SignedOut,
     /// `dusk recover` was run for the person.
     Recovery,
+    /// MFA was turned on again, and the session was made without it.
+    MfaRequired,
 }
 
 impl End {
@@ -68,6 +73,7 @@ impl End {
             Self::MfaMissing => "mfa_missing",
             Self::SignedOut => "signed_out",
             Self::Recovery => "recovery",
+            Self::MfaRequired => "mfa_required",
         }
     }
 }
@@ -134,7 +140,8 @@ pub fn hash(value: &str) -> Vec<u8> {
 }
 
 /// Makes a session for the person linked to `issuer` and `subject`, when that person is active.
-/// Returns the value for the cookie. Nothing about persons changes here.
+/// Returns the value for the cookie. Nothing about persons changes here. The security settings
+/// say how long the session lasts, and whether one without MFA is made at all.
 pub async fn create(
     connection: &mut PgConnection,
     issuer: &str,
@@ -157,17 +164,24 @@ pub async fn create(
     };
 
     let mut transaction = connection.begin().await?;
+    // First, and held until the session is made: a change of the settings waits, and then also
+    // ends this session when it is to.
+    let settings = security_settings::hold(&mut transaction).await?;
+    if settings.mfa_required && !signed_in.methods.iter().any(|method| method == "mfa") {
+        return Ok(Err(Refusal::Revoked));
+    }
     // Kept for a day after they expire, so that the person is told why.
     sqlx::query("DELETE FROM session WHERE expires_at < clock_timestamp() - interval '1 day'")
         .execute(&mut *transaction)
         .await?;
     let value = new_value();
-    // `now()` is one moment for the whole transaction: the session ends 12 hours after its issue.
+    // `now()` is one moment for the whole transaction: the session ends exactly the maximum
+    // length after its issue.
     sqlx::query(
         "INSERT INTO session (token_hash, issuer, subject, person_id, access_token, id_token, \
          refresh_token, issued_at, expires_at, last_seen_at, renew_at, auth_methods, \
          provider_session, passkey_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now() + interval '12 hours', now(), \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now() + make_interval(hours => $12), now(), \
          now() + make_interval(secs => $8), $9, $10, CASE WHEN $11 THEN now() END)",
     )
     .bind(hash(&value))
@@ -181,6 +195,7 @@ pub async fn create(
     .bind(&signed_in.methods)
     .bind(&signed_in.provider_session)
     .bind(signed_in.with_passkey)
+    .bind(settings.session_hours)
     .execute(&mut *transaction)
     .await?;
     let signed = Event {
@@ -378,6 +393,20 @@ pub async fn end_all(
     .bind(person)
     .bind(End::Expired.reason())
     .bind(why.reason())
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Ends every session that was made without MFA. An end that is there already stays.
+pub async fn end_without_mfa(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE session SET ended_at = LEAST(expires_at, clock_timestamp()), \
+         end_reason = CASE WHEN expires_at <= clock_timestamp() THEN $1 ELSE $2 END \
+         WHERE ended_at IS NULL AND NOT ('mfa' = ANY (auth_methods))",
+    )
+    .bind(End::Expired.reason())
+    .bind(End::MfaRequired.reason())
     .execute(connection)
     .await?;
     Ok(())

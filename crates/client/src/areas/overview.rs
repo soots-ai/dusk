@@ -1,6 +1,6 @@
 //! The overview, the start page: what needs attention, which is a backup passkey to add, an
-//! unfinished setup of the organization, invitations that are not limited to its domains and the
-//! blocked tasks.
+//! unfinished setup of the organization, MFA that is turned off, invitations that are not limited
+//! to its domains and the blocked tasks.
 
 use leptos::prelude::*;
 use leptos_router::{hooks::use_navigate, path};
@@ -8,6 +8,7 @@ use leptos_router::{hooks::use_navigate, path};
 use super::{
     organization::{self, OverviewSetup},
     route,
+    security_settings::{self, Warning as MfaWarning},
     tasks::data::{load, Failure, Status, Task},
     Area, Help, HelpPart, Link,
 };
@@ -92,12 +93,14 @@ fn Overview() -> impl IntoView {
     let (passkeys, passkeys_retry) = passkeys::count();
     let (setup, setup_retry) = organization::overview_setup();
     let (limit, limit_retry) = invitation_domains::warning();
+    let (mfa, mfa_retry) = security_settings::warning();
 
     let waiting = Memo::new(move |_| {
         tasks.with(Option::is_none)
             || passkeys.get() == Count::Asking
             || setup.get() == OverviewSetup::Asking
             || limit.get() == Warning::Asking
+            || mfa.get() == MfaWarning::Asking
     });
     // A person who may not see tasks has none of those to attend to.
     let tasks_failed = move || {
@@ -108,6 +111,7 @@ fn Overview() -> impl IntoView {
             || passkeys.get() == Count::Failed
             || setup.get() == OverviewSetup::Unknown
             || limit.get() == Warning::Unknown
+            || mfa.get() == MfaWarning::Unknown
     });
     let state = Signal::derive(move || match waiting.get() {
         true => State::Loading,
@@ -131,10 +135,19 @@ fn Overview() -> impl IntoView {
         if limit.get_untracked() == Warning::Unknown {
             limit_retry.run.run(());
         }
+        if mfa.get_untracked() == MfaWarning::Unknown {
+            mfa_retry.run.run(());
+        }
     });
     let retrying = Signal::derive(move || {
-        [tasks_retry, passkeys_retry, setup_retry, limit_retry]
-            .iter()
+        [
+            tasks_retry,
+            passkeys_retry,
+            setup_retry,
+            limit_retry,
+            mfa_retry,
+        ]
+        .iter()
             .any(|retry| retry.busy.get())
     });
 
@@ -146,10 +159,12 @@ fn Overview() -> impl IntoView {
     let backup = Memo::new(move |_| passkeys.get() == Count::Known(1));
     let setup_due = Memo::new(move |_| setup.get() == OverviewSetup::Due);
     let unlimited = Memo::new(move |_| limit.get() == Warning::Unlimited);
+    let mfa_off = Memo::new(move |_| mfa.get() == MfaWarning::Off);
     let entries = Memo::new(move |_| {
         blocked.with(Vec::len)
             + usize::from(backup.get())
             + usize::from(setup_due.get())
+            + usize::from(mfa_off.get())
             + usize::from(unlimited.get())
     });
     // No number is said while a part of it is not known.
@@ -157,7 +172,8 @@ fn Overview() -> impl IntoView {
         let known = !tasks_failed()
             && matches!(passkeys.get(), Count::Known(_))
             && setup.get() != OverviewSetup::Unknown
-            && limit.get() != Warning::Unknown;
+            && limit.get() != Warning::Unknown
+            && mfa.get() != MfaWarning::Unknown;
         known.then(|| match entries.get() {
             1 => t("overview.attention.one"),
             count => t_with("overview.attention.many", &[("count", &count.to_string())]),
@@ -167,6 +183,8 @@ fn Overview() -> impl IntoView {
     let navigate = use_navigate();
     let to = navigate.clone();
     let open_setup = Callback::new(move |path: &'static str| to(path, Default::default()));
+    let to = navigate.clone();
+    let open_mfa = Callback::new(move |path: &'static str| to(path, Default::default()));
     let to = navigate.clone();
     let open_limit = Callback::new(move |path: &'static str| to(path, Default::default()));
     let open_task = Callback::new(move |page: String| navigate(&page, Default::default()));
@@ -200,6 +218,7 @@ fn Overview() -> impl IntoView {
                     <ul class="attention">
                         {move || backup.get().then(|| view! { <BackupEntry/> })}
                         {move || setup_due.get().then(|| organization::setup_item(open_setup))}
+                        {move || mfa_off.get().then(|| security_settings::warning_item(open_mfa))}
                         {move || {
                             unlimited.get().then(|| invitation_domains::warning_item(open_limit))
                         }}

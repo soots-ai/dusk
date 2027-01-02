@@ -141,7 +141,8 @@ impl Entry {
     }
 }
 
-/// What to show of the payload: its values. A refusal's outcome is its action.
+/// What to show of the payload: its values. A refusal's outcome is its action, and a changed
+/// value shows as the old and the new one.
 fn detail(payload: Value, invited: &HashMap<String, String>) -> (bool, String) {
     let text = |value: Value| match value {
         Value::String(text) => text,
@@ -150,6 +151,12 @@ fn detail(payload: Value, invited: &HashMap<String, String>) -> (bool, String) {
     let Value::Object(mut fields) = payload else {
         return (false, text(payload));
     };
+    if let (2, Some(old), Some(new)) = (fields.len(), fields.get("old"), fields.get("new")) {
+        return (
+            false,
+            format!("{} → {}", text(old.clone()), text(new.clone())),
+        );
+    }
     let denied = fields.get("outcome").and_then(Value::as_str) == Some("denied");
     if denied {
         fields.remove("outcome");

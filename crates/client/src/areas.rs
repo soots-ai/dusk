@@ -124,6 +124,7 @@ macro_rules! areas {
 
 pub use invitations::Invitations;
 pub use security_events::SecurityEvents;
+pub use security_settings::SecuritySettings;
 
 // One line for each area.
 areas! {
@@ -140,5 +141,6 @@ areas! {
     records,
     passkeys,
     organization,
+    security_settings,
     invitations,
 }
