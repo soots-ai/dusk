@@ -61,9 +61,7 @@ pub enum Problem {
 pub type Loaded = Option<Result<Detail, Problem>>;
 
 /// A section of an open record, below its summary.
-// No area of the program has one yet.
-#[allow(dead_code)]
-pub fn section(heading: String, body: impl IntoView + 'static) -> AnyView {
+pub fn section(heading: impl IntoView + 'static, body: impl IntoView + 'static) -> AnyView {
     view! {
         <div class="dsec">
             <h3>{heading}</h3>

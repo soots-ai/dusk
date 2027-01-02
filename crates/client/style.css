@@ -1942,6 +1942,67 @@ main:focus-visible,
   color: var(--color-muted);
 }
 
+/* The links of an open record: how many there are, each linked record with what is known about it,
+   and the choice that links another one. */
+.record-count {
+  margin-left: var(--space-count);
+  padding: 0 var(--space-input);
+  border-radius: var(--radius-count);
+  background: var(--color-badge-neutral);
+  letter-spacing: normal;
+  color: var(--color-text);
+}
+
+.record-links {
+  padding: 0;
+  list-style: none;
+}
+
+.record-links li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-field);
+}
+
+.record-links .badge {
+  flex: none;
+}
+
+.record-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.record-link .button {
+  justify-content: flex-start;
+  width: 100%;
+  border: var(--width-border) solid var(--color-border);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.record-link-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-field);
+}
+
+.record-link-add .field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The heading of the section says what is chosen here. The label stays for assistive software. */
+.record-link-add .field-label {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--color-muted);
 }

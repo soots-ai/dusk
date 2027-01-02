@@ -26,8 +26,6 @@ pub struct Area {
 }
 
 /// A record that is open, in its window or on its page.
-// No area of the program reads it yet.
-#[allow(dead_code)]
 pub struct OpenRecord {
     /// The register it is in, by the address under which its records have their pages, such as
     /// `/registers/inventory`.
