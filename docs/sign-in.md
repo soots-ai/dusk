@@ -177,6 +177,7 @@ A row is deleted at a sign in, once it is a day past `expires_at`.
 |---|---|
 | `expired` | it reached `expires_at` |
 | `signed_out` | the person signed out |
+| `recovery` | [`dusk recover`](image.md#recover-an-administrator) was run for the person |
 | `refresh_refused` | the identity provider refused to renew it, or there was no refresh token to renew it with |
 | `mfa_missing` | a renewal did not say that [MFA](#mfa) was used |
 | `account_unavailable` | the account is disabled at the identity provider, or deleted there |
@@ -317,7 +318,7 @@ at the next sign in.
 | Table | Columns | Holds |
 |---|---|---|
 | `person` | `id`, `email`, `status`, `passkey_count` | A person. `status` is `active`, `suspended` or `removed`; only `active` has access. `passkey_count` is how many passkeys the account had when the person joined |
-| `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in |
+| `person_identity` | `issuer`, `subject`, `person_id` | The account with which a person signs in. [`dusk recover`](image.md#recover-an-administrator) replaces it |
 | `role_assignment` | see [Roles](#roles) | The roles of persons |
 
 ### Roles

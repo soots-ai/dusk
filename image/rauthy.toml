@@ -42,6 +42,8 @@ session_renew_mfa = true
 refresh_token_lifetime = 43200
 # In seconds: the link that sets up a new account lives 3 days, as long as an invitation.
 magic_link_pwd_first = 259200
+# And a link that `dusk recover` prints lives 30 minutes.
+magic_link_pwd_reset = 1800
 
 [mfa]
 admin_force_mfa = true

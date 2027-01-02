@@ -62,6 +62,7 @@ force_mfa = true
 session_renew_mfa = true
 refresh_token_lifetime = 43200
 magic_link_pwd_first = 259200
+magic_link_pwd_reset = 1800
 
 [mfa]
 admin_force_mfa = true

@@ -24,6 +24,7 @@ mod proxy;
 mod raw_colour;
 mod ready;
 mod recent_sign_in;
+mod recover;
 mod refusal;
 // Parts of it only tests use so far.
 #[allow(dead_code)]

@@ -11,6 +11,7 @@ before. So a change or a removal shows when the hashes are computed again.
 | `invitation.resent` | a person sends an expired invitation again | the person who asked | `{"invitation":"<id>","role":"<role>"}` |
 | `invitation.removed` | a person removes an invited person | the person who asked | `{"invitation":"<id>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
+| `account.recovery` | [`dusk recover`](image.md#recover-an-administrator) is run | none: nobody is signed in on the host's console | `{"outcome":"<outcome>","person":"<id>"}`, see below |
 | `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |
 | `checkpoint.exported` | a person [exports a checkpoint](#checkpoints) | the person who asked | `{}` |
 | `default_language.changed` | a person chooses the organization's [default language](languages.md#the-organizations-default-language) | the person who asked | `{"language":"en"}` or `{"language":"nl"}` |
@@ -20,8 +21,13 @@ before. So a change or a removal shows when the hashes are computed again.
 | `invitation_limit.turned_on` | invitations are limited to the domains again | the person who switched it | `{}` |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
-The event is written in the same transaction as what it records. When it cannot be written, the
-change or the session is not made either. A refusal is different: when its event cannot be
+For `account.recovery` the outcome is `refused` when the run changed nothing. A run that goes
+ahead writes `started` before it removes anything, and then `done`, or `failed` when it could not
+finish. `person` is the ID of the active person with the address, and left out when there is none.
+When `started` cannot be written, nothing is removed.
+
+The other events are written in the same transaction as what they record. When one cannot be
+written, the change or the session is not made either. A refusal is different: when its event cannot be
 written, the action stays refused and the log gets an error line.
 
 A payload holds no secret, link, token, key or email address. Rows cannot be erased.
@@ -261,7 +267,7 @@ The role is `dusk_app`. On these three tables it may only `SELECT` and `INSERT`:
 an `UPDATE`, `DELETE` or `TRUNCATE` from it. It reads and changes all other tables, except that it
 only reads which [migrations](migrations.md) are applied. It owns no table.
 
-The server and `dusk invite` sign in as the owner of the database, which in the image is
+The server, `dusk invite` and `dusk recover` sign in as the owner of the database, which in the image is
 `postgres`, and work as `dusk_app` from the start of each session (the start up option
 `role=dusk_app`). Only the migrations and the look at which of them are applied run as the owner.
 So `dusk_app` keeps the program from changing an event by mistake. It does not stop someone who can

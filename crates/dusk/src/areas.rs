@@ -83,6 +83,7 @@ areas! {
     readiness,
     sign_in,
     invitations,
+    recovery,
     settings,
     test_action,
     catalog,
