@@ -18,7 +18,6 @@
   "organization.next": "Volgende",
   "organization.finish": "Inrichting afronden",
   "organization.save-and-leave": "Opslaan en verlaten",
-  "organization.load-failed": "Dit kon niet worden geladen. Herlaad de pagina om het opnieuw te proberen.",
   "organization.error.name-required": "Geef je organisatie een naam",
   "organization.error.name-too-long": "Gebruik hoogstens 200 tekens voor de naam",
   "organization.error.domains-invalid": "Vul het domein of de domeinen in die je collega's voor werkmail gebruiken, bijvoorbeeld bedrijf.example",

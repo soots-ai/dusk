@@ -244,8 +244,8 @@ page, with a button Try again. That is so for a 503, for any other answer that i
 for a request that fails and when there is no answer within 15 seconds. The button asks again and
 goes where the answer says.
 
-While the server gives no usable answer, `/settings` still shows **Account**, with **Sign out**,
-because that section needs no capability.
+Until the server has confirmed the session, and while it gives no usable answer, a page shows
+none of its content, and `/settings` shows no section, also not **Account**.
 
 ## Recent sign in
 

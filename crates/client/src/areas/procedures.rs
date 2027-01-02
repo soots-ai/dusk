@@ -1,9 +1,17 @@
 //! Procedures.
 
+use leptos::prelude::*;
 use leptos_router::path;
 
-use super::{titled_page, Area, Help, HelpPart, Link};
-use crate::{capability::Capability, icons::Icon};
+use super::{route, Area, Help, HelpPart, Link};
+use crate::{
+    capability::Capability,
+    i18n::t,
+    icons::Icon,
+    no_pack::NoPack,
+    page_states::{PageStates, State},
+    Page,
+};
 
 pub const AREA: Area = Area {
     texts: [
@@ -16,7 +24,14 @@ pub const AREA: Area = Area {
         icon: Icon::ListChecks,
     }),
     help: &[HELP],
-    pages: || vec![titled_page(path!("/procedures"), "nav.procedures")],
+    pages: || {
+        vec![route(path!("/procedures"), || {
+            view! {
+                <Page title=t("nav.procedures")/>
+                <PageStates state=State::Empty empty=|| view! { <NoPack/> }/>
+            }
+        })]
+    },
     ..Area::EMPTY
 };
 

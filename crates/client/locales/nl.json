@@ -6,5 +6,12 @@
   "start.loading": "Dusk wordt geladen. Blijft dit bericht staan, dan kon Dusk niet laden. Laad de pagina opnieuw of gebruik een actuele browser met WebAssembly.",
   "start.no-script": "Dusk heeft JavaScript en WebAssembly nodig.",
   "page-help.name": "Uitleg over deze pagina",
-  "page-help.close": "Sluiten"
+  "page-help.close": "Sluiten",
+  "state.loading": "Laden",
+  "state.load-failed": "Dit kon niet worden geladen.",
+  "state.retry": "Opnieuw proberen",
+  "no-pack.install.title": "Geen procedurepakket geïnstalleerd",
+  "no-pack.install.text": "Installeer een procedurepakket, zodat mensen een procedure kunnen starten.",
+  "no-pack.waiting.title": "Wachten op een beheerder",
+  "no-pack.waiting.text": "Wacht even terwijl een beheerder Dusk inricht."
 }

@@ -13,7 +13,6 @@
   "tasks.column.status": "Status",
   "tasks.empty.mine": "Nothing is assigned to you.",
   "tasks.empty.other": "No tasks here.",
-  "tasks.loading": "Loading",
   "tasks.load-failed": "This could not be loaded. Reload the page to try again.",
   "tasks.status.open": "Open",
   "tasks.status.blocked": "Blocked",

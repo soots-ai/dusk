@@ -13,7 +13,6 @@
   "tasks.column.status": "Status",
   "tasks.empty.mine": "Er is niets aan je toegewezen.",
   "tasks.empty.other": "Hier zijn geen taken.",
-  "tasks.loading": "Bezig met laden",
   "tasks.load-failed": "Dit kon niet worden geladen. Herlaad de pagina om het opnieuw te proberen.",
   "tasks.status.open": "Open",
   "tasks.status.blocked": "Geblokkeerd",

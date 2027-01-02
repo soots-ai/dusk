@@ -66,7 +66,7 @@
   "gallery.withdrawn": "Ingetrokken",
   "gallery.information": "Informatie",
   "gallery.accent": "Accent",
-  "gallery.chosen": "Gekozen",
+  "gallery.chosen": "Gekozen: {choice}",
   "gallery.in-progress": "Bezig",
   "gallery.not-started": "Niet begonnen",
   "gallery.rows": "Rijen",
@@ -345,7 +345,6 @@
   "gallery.actions": "Acties",
   "gallery.rename": "Hernoemen",
   "gallery.duplicate": "Dupliceren",
-  "gallery.chosen": "Gekozen: {choice}",
   "gallery.nothing-chosen": "geen",
   "gallery.runs": "Uitgevoerd: {count}",
   "gallery.person.tessa": "Tessa Vos",
@@ -399,5 +398,7 @@
   "gallery.help-reports.intro": "Een rapport vat het werk samen.",
   "gallery.old-help": "Oude uitleg",
   "gallery.old-help.title": "Oude pagina",
-  "gallery.old-help.intro": "Niet meer in gebruik."
+  "gallery.old-help.intro": "Niet meer in gebruik.",
+  "gallery.loading-state": "Laadstatus",
+  "gallery.loading-suppliers": "De leveranciers worden geladen."
 }

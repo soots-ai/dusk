@@ -493,9 +493,11 @@ h2 {
   cursor: progress;
 }
 
-/* A turning ring beside a busy button or field, without words of its own. */
+/* A turning ring beside a busy button or field, without words of its own, and before the text
+   of the loading component. */
 .button[aria-busy="true"]::after,
-.field-box[aria-busy="true"]::after {
+.field-box[aria-busy="true"]::after,
+.loading::before {
   content: "";
   flex: none;
   width: var(--font-size-lg);
@@ -507,7 +509,8 @@ h2 {
 
 @media (prefers-reduced-motion: no-preference) {
   .button[aria-busy="true"]::after,
-  .field-box[aria-busy="true"]::after {
+  .field-box[aria-busy="true"]::after,
+  .loading::before {
     animation: turn 1s linear infinite;
   }
 }
@@ -1540,6 +1543,23 @@ main:focus-visible,
   margin-top: var(--space-md);
 }
 
+/* The loading component. */
+.loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-empty);
+  font-size: var(--font-size-md);
+  color: var(--color-muted);
+}
+
+/* The states of a page, below its heading or a card. */
+.page-title ~ :is(.loading, .empty-state, .banner),
+.needs-attention ~ :is(.loading, .empty-state, .banner) {
+  margin-top: var(--space-header);
+}
+
 /* The progress bar component. It keeps its height in a column that has no room left. */
 .progress {
   flex-shrink: 0;
@@ -1691,6 +1711,7 @@ main:focus-visible,
 .example > .page-header,
 .example > .tabs,
 .example > .empty-state,
+.example > .loading,
 .example > .card,
 .example > .table-scroll,
 .example > .table-searched,

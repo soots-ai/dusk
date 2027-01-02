@@ -66,7 +66,7 @@
   "gallery.withdrawn": "Withdrawn",
   "gallery.information": "Information",
   "gallery.accent": "Accent",
-  "gallery.chosen": "Chosen",
+  "gallery.chosen": "Chosen: {choice}",
   "gallery.in-progress": "In progress",
   "gallery.not-started": "Not started",
   "gallery.rows": "Rows",
@@ -345,7 +345,6 @@
   "gallery.actions": "Actions",
   "gallery.rename": "Rename",
   "gallery.duplicate": "Duplicate",
-  "gallery.chosen": "Chosen: {choice}",
   "gallery.nothing-chosen": "none",
   "gallery.runs": "Runs: {count}",
   "gallery.person.tessa": "Tessa Vos",
@@ -399,5 +398,7 @@
   "gallery.help-reports.intro": "A report sums up the work.",
   "gallery.old-help": "Old help",
   "gallery.old-help.title": "Old page",
-  "gallery.old-help.intro": "No longer used."
+  "gallery.old-help.intro": "No longer used.",
+  "gallery.loading-state": "Loading state",
+  "gallery.loading-suppliers": "Loading the suppliers."
 }

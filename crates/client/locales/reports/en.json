@@ -1,4 +1,6 @@
 {
   "nav.reports": "Reports",
-  "reports.help.intro": "A report sums up a procedure for management. A live report follows the current records. A saved copy keeps the report as it was on that day."
+  "reports.help.intro": "A report sums up a procedure for management. A live report follows the current records. A saved copy keeps the report as it was on that day.",
+  "reports.empty.title": "Nothing to report yet",
+  "reports.empty.text": "Start a procedure to build a report."
 }

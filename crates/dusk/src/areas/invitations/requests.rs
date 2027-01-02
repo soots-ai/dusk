@@ -29,8 +29,7 @@ use uuid::Uuid;
 
 use crate::{
     areas::Server,
-    config,
-    invitation_domains,
+    config, invitation_domains,
     invite::{self, Accounts},
     recent_sign_in::Window,
     refusal::{self, Guard},

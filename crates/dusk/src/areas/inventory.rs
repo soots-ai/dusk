@@ -231,7 +231,10 @@ const ITEMS: &str = "SELECT record.id, record.kind, record.name, record.descript
 fn routes(server: &Server) -> Router {
     Router::new()
         .route("/api/inventory", get(list).post(add))
-        .route("/api/inventory/saved-view", get(saved).put(save).delete(clear))
+        .route(
+            "/api/inventory/saved-view",
+            get(saved).put(save).delete(clear),
+        )
         .route("/api/inventory/{id}", get(open).put(edit))
         .with_state(Guard::shipped(Arc::clone(&server.sign_in)))
 }

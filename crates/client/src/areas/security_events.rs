@@ -20,6 +20,7 @@ use crate::{
         card::Card,
         date_field::DateField,
         empty_state::EmptyState,
+        loading::Loading,
         save_json,
         select::Select,
         table::{Direction, SearchField, Sort, Table},
@@ -714,7 +715,7 @@ fn List() -> impl IntoView {
             />
             {move || {
                 (!failed.get() && listed.with(Option::is_none))
-                    .then(|| view! { <p class="state">{t("events.loading")}</p> })
+                    .then(|| view! { <Loading text=t("events.loading")/> })
             }}
         }
         .into_any()

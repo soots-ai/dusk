@@ -5,12 +5,12 @@ use std::pin::pin;
 use futures::future::{select, Either};
 use gloo_net::http::Request;
 use gloo_timers::future::TimeoutFuture;
-use leptos::{prelude::*, task::spawn_local, wasm_bindgen::JsValue};
+use leptos::{prelude::*, wasm_bindgen::JsValue};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::{
-    capability::{Capabilities, Capability},
     i18n::{t, t_with},
+    page_states::{self, Retry},
     sign_in,
 };
 
@@ -191,28 +191,16 @@ pub async fn ask<T: DeserializeOwned>(
     }
 }
 
-/// Loads `address` into `into`, and again after a failure once the session is asked anew.
-pub fn load<T>(address: String, into: RwSignal<Option<Result<T, Failure>>>)
+/// Loads `address` into `into`. See [`page_states::load`].
+pub fn load<T>(address: String, into: RwSignal<Option<Result<T, Failure>>>) -> Retry
 where
     T: DeserializeOwned + Send + Sync + 'static,
 {
-    let person: Capabilities = expect_context();
     let address = StoredValue::new(address);
-    let fetch = move || {
-        spawn_local(async move {
-            let answer = ask(Request::get(&address.get_value()).build()).await;
-            // The page may be gone by now.
-            let _ = into.try_set(Some(answer));
-        });
-    };
-    fetch();
-    Effect::new(move |_| {
-        let answered = person.allows(Some(Capability::EditRecords)).is_some();
-        let failed = into.with_untracked(|into| matches!(into, Some(Err(Failure::Unusable))));
-        if answered && failed {
-            fetch();
-        }
-    });
+    page_states::load(
+        move || ask(Request::get(&address.get_value()).build()),
+        into,
+    )
 }
 
 /// The day of the month and the year with the month `month`, from 0, by its name.

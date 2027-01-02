@@ -15,6 +15,7 @@ use crate::{
         banner::{Banner, MessageKind, Notice},
         button::{Button, ButtonKind},
         dialog::Dialog,
+        loading::Loading,
         person::Person,
         side_panel::SidePanel,
         text_area::TextArea,
@@ -22,6 +23,7 @@ use crate::{
     },
     i18n::{t, t_with},
     icons::Icon,
+    page_states::{Retry, State},
 };
 
 /// What a request changes, which says where its failure is shown.
@@ -181,7 +183,7 @@ pub fn Panel(id: String, tasks: Tasks, on_close: Callback<()>) -> impl IntoView 
         blocker: RwSignal::new(String::new()),
         note: RwSignal::new(String::new()),
     };
-    load(address, drawer.detail);
+    let retry = load(address, drawer.detail);
     let title = TextProp::from(move || {
         drawer
             .with(|detail| detail.task.title.clone())
@@ -196,7 +198,7 @@ pub fn Panel(id: String, tasks: Tasks, on_close: Callback<()>) -> impl IntoView 
             on_close=on_close
             footer=Some(ViewFn::from(move || footer(drawer, on_close)))
         >
-            {body(drawer)}
+            {body(drawer, retry)}
         </SidePanel>
     }
 }
@@ -272,11 +274,29 @@ fn footer(drawer: Drawer, on_close: Callback<()>) -> impl IntoView {
     }
 }
 
-fn body(drawer: Drawer) -> impl IntoView {
-    let facts = move || match drawer.detail.get() {
-        None => view! { <p class="state">{t("tasks.loading")}</p> }.into_any(),
-        Some(Err(_)) => view! { <p class="state">{t("tasks.load-failed")}</p> }.into_any(),
-        Some(Ok(detail)) => facts(detail).into_any(),
+fn body(drawer: Drawer, retry: Retry) -> impl IntoView {
+    // A memo: another failed try leaves the button, and the focus on it, where they are.
+    let state = Memo::new(move |_| {
+        drawer
+            .detail
+            .with(|detail| State::of(detail.as_ref(), |_| false))
+    });
+    let facts = move || match state.get() {
+        State::Loading => view! { <Loading text=t("state.loading")/> }.into_any(),
+        State::Failed => view! {
+            <Banner
+                text=t("state.load-failed")
+                kind=MessageKind::Error
+                close_label=t("state.retry")
+                on_close=retry.run
+                loading=retry.busy
+            />
+        }
+        .into_any(),
+        State::Empty | State::Ready => {
+            let detail = move || drawer.detail.get().and_then(Result::ok);
+            (move || detail().map(facts)).into_any()
+        }
     };
     let writes = capability::permitted(Some(Capability::EditRecords));
     let cannot_write = Signal::derive(move || !writes.get() || drawer.with(|_| ()).is_none());

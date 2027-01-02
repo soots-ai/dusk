@@ -14,6 +14,7 @@ use crate::{
         dialog::Dialog,
         empty_state::EmptyState,
         file_field::FileField,
+        loading::Loading,
         menu::{Entry, Menu},
         nav_link::NavLink,
         page_header::PageHeader,
@@ -329,6 +330,8 @@ pub fn Gallery() -> impl IntoView {
         </figure>
         <h2>{t("gallery.empty-state")}</h2>
         <EmptyStateExamples/>
+        <h2>{t("gallery.loading-state")}</h2>
+        <LoadingExamples/>
         <h2>{t("gallery.side-panel")}</h2>
         <SidePanelExamples/>
         <h2>{t("gallery.page-help")}</h2>
@@ -850,6 +853,21 @@ fn EmptyStateExamples() -> impl IntoView {
                 text=t("gallery.no-old-suppliers.text")
                 hidden=true
             />
+        </figure>
+    }
+}
+
+/// The loading state, shown and hidden.
+#[component]
+fn LoadingExamples() -> impl IntoView {
+    view! {
+        <figure class="example">
+            <figcaption>{t("gallery.loading-state")}</figcaption>
+            <Loading text=t("gallery.loading-suppliers")/>
+        </figure>
+        <figure class="example">
+            <figcaption>{t("gallery.hidden")}</figcaption>
+            <Loading text=t("gallery.loading-suppliers") hidden=true/>
         </figure>
     }
 }

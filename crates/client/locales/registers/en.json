@@ -33,8 +33,6 @@
   "inventory.more": "Show more",
   "inventory.more.failed": "No more records could be loaded. Try again.",
   "inventory.toast.close": "Close",
-  "inventory.loading": "Loading",
-  "inventory.load-failed": "This could not be loaded. Reload the page to try again.",
   "inventory.column.name": "Name",
   "inventory.column.type": "Type",
   "inventory.column.criticality": "Criticality",

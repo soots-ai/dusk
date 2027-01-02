@@ -114,6 +114,8 @@ where
 }
 
 /// A route to a page that has only its heading, the text of `title`.
+// No area of the program has one yet: docs/areas.md shows its use.
+#[allow(dead_code)]
 pub fn titled_page<Path>(path: Path, title: &'static str) -> AnyNestedRoute
 where
     Path: PossibleRouteMatch + Clone + Send + 'static,

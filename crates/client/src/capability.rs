@@ -49,6 +49,11 @@ impl Capabilities {
         }));
     }
 
+    /// Whether the server has said what the person may do.
+    pub fn known(self) -> bool {
+        self.0.with(Option::is_some)
+    }
+
     /// Whether the person may do what takes `needed`, which may be nothing. `None`: the server
     /// has not said.
     pub fn allows(self, needed: Option<Capability>) -> Option<bool> {
