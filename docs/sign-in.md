@@ -446,11 +446,13 @@ to the first administrator who joined, and no role to anybody else.
 **Settings**, **People** lists the people of the organization with their role and status. Everyone
 who may open the list sees the name given at a person's invitation, with the email address below
 it, and the email address alone when no name was given. An administrator has **Change role** beside
-every active person but themselves, also beside one who has no role yet.
+every active person but themselves, also beside one who has no role yet, and
+[**Suspend** or **Restore**](#suspend-a-person).
 
 The new role applies from that person's next request, without signing in again. Making someone an
 administrator asks for a [recent sign in](#recent-sign-in). At least one administrator always
-remains: an active one who has an account to sign in with. Each change is the
+remains: an active one who has an account to sign in with, also when a suspension and a change of
+a role arrive at the same time. Each change is the
 [security event](security-events.md) `role.changed`.
 
 The page uses these requests. A change is taken only from a page of Dusk:
@@ -477,10 +479,29 @@ A change answers:
 
 ### Suspend a person
 
-To suspend a person, or to make them active again (without a container,
-[sign in with psql](migrations.md#sign-in-with-psql)):
+**Suspend**, in the list of [people](#change-a-role), asks to confirm and takes away a person's
+access. Their sessions end at once with the reason `person_suspended`: their next request gets 403
+and their browser shows that their access is suspended. Signing in gives no session. **Restore**
+lets them sign in again with the same passkey and role. No old session comes back, and what they
+own stays theirs.
 
-```sh
-docker exec dusk psql -c "UPDATE person SET status = 'suspended' WHERE email = 'first@example.org'"
-docker exec dusk psql -c "UPDATE person SET status = 'active' WHERE email = 'first@example.org'"
-```
+Nobody suspends themselves, and at least one administrator who is not suspended always remains.
+Each change is a [security event](security-events.md): `person.suspended` or `person.restored`.
+
+| Request | Does | Takes |
+|---|---|---|
+| `POST /api/people/<id>/suspend` | suspends the person | `manage_people` |
+| `POST /api/people/<id>/restore` | makes a suspended person active again | `manage_people` |
+
+Neither has a body. Both answer:
+
+| Status | Meaning |
+|---|---|
+| 204 | the person is suspended, or active. Nothing is recorded when that was so already |
+| 401, 503 | as for [the protected endpoint](#the-protected-endpoint) |
+| 403 | another website asks |
+| 403 `{"reason": "not_allowed", …}` | the person who asks lacks `manage_people`. The [refusal](refusals.md) is recorded |
+| 404 | there is no such person |
+| 409 `{"reason": "own_account"}` | nobody suspends themselves |
+| 409 `{"reason": "last_administrator"}` | no administrator would remain |
+| 409 `{"reason": "person_not_active"}` | the person is removed |

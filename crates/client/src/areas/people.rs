@@ -1,5 +1,6 @@
-//! The people of the organization, in the settings: who has which role, and the dialog to change
-//! one. The server decides and stores: this asks and shows. See `docs/sign-in.md`.
+//! The people of the organization, in the settings: who has which role, the dialog to change one,
+//! and who is suspended. The server decides and stores: this asks and shows. See
+//! `docs/sign-in.md`.
 
 use std::pin::pin;
 
@@ -51,14 +52,24 @@ struct Listed {
     people: Vec<Member>,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Status {
+    Active,
+    Suspended,
+    Removed,
+}
+
 #[derive(Clone, Deserialize)]
 struct Member {
     id: String,
     email: String,
     name: Option<String>,
     role: Option<String>,
-    status: String,
+    status: Status,
     may_change: bool,
+    /// Whether the person may be suspended or restored.
+    may_suspend: bool,
 }
 
 impl Member {
@@ -94,6 +105,20 @@ struct Chosen {
     roles: Vec<String>,
 }
 
+/// The person of the dialog that suspends.
+#[derive(Clone)]
+struct Suspending {
+    id: String,
+    name: String,
+}
+
+/// What is asked about the access of a person.
+#[derive(Clone, Copy, PartialEq)]
+enum Access {
+    Suspend,
+    Restore,
+}
+
 #[derive(Serialize)]
 struct Typed {
     role: String,
@@ -125,6 +150,14 @@ impl Trouble {
             Self::OwnRole => "people.error.own-role",
             Self::NotAllowed => "people.error.not-allowed",
             _ => "people.error.failed",
+        }
+    }
+
+    /// The key of the text that says why nobody was suspended or restored.
+    fn access_text(self) -> &'static str {
+        match self {
+            Self::NotAllowed => "people.error.not-allowed-person",
+            _ => self.text(),
         }
     }
 }
@@ -175,6 +208,10 @@ struct Page {
     changing: RwSignal<Option<Chosen>>,
     /// The role chosen in the dialog.
     role: RwSignal<String>,
+    /// The person whom the other dialog suspends.
+    suspending: RwSignal<Option<Suspending>>,
+    /// The id of the person being restored.
+    restoring: RwSignal<Option<String>>,
     /// What went wrong with the last change: the key of its text.
     wrong: RwSignal<Option<&'static str>>,
     /// A request is under way.
@@ -193,6 +230,8 @@ impl Page {
             retrying: RwSignal::new(false),
             changing: RwSignal::new(None),
             role: RwSignal::new(String::new()),
+            suspending: RwSignal::new(None),
+            restoring: RwSignal::new(None),
             wrong: RwSignal::new(None),
             busy: RwSignal::new(false),
             sign_in_again: RwSignal::new(false),
@@ -285,7 +324,18 @@ impl Page {
             self.busy.set(false);
             match answer {
                 Ok(_) => self.saved(&id, role),
-                Err(trouble) => self.refused(&id, trouble),
+                Err(trouble) => self.refused(self.is_changing(&id), trouble.text(), trouble),
+            }
+        });
+    }
+
+    /// Changes the person `id` in the list on screen.
+    fn update(self, id: &str, change: impl FnOnce(&mut Member)) {
+        self.listed.update(|listed| {
+            let people = listed.iter_mut().flatten();
+            let mut people = people.flat_map(|listed| &mut listed.people);
+            if let Some(member) = people.find(|member| member.id == id) {
+                change(member);
             }
         });
     }
@@ -294,28 +344,90 @@ impl Page {
         if self.is_changing(id) {
             self.changing.set(None);
         }
-        self.listed.update(|listed| {
-            let people = listed.iter_mut().flatten();
-            let mut people = people.flat_map(|listed| &mut listed.people);
-            if let Some(member) = people.find(|member| member.id == id) {
-                member.role = Some(role);
-            }
-        });
+        self.update(id, |member| member.role = Some(role));
         self.say(MessageKind::Info, t("people.changed"));
         self.reload();
     }
 
-    fn refused(self, id: &str, trouble: Trouble) {
+    fn start_suspending(self, member: &Member) {
+        self.wrong.set(None);
+        self.suspending.set(Some(Suspending {
+            id: member.id.clone(),
+            name: member.called(),
+        }));
+    }
+
+    /// Whether the dialog that suspends the person `id` is still open.
+    fn is_suspending(self, id: &str) -> bool {
+        self.suspending
+            .with_untracked(|chosen| chosen.as_ref().is_some_and(|chosen| chosen.id == id))
+    }
+
+    fn suspend(self) {
+        if let Some(Suspending { id, name }) = self.suspending.get_untracked() {
+            self.set_access(id, name, Access::Suspend);
+        }
+    }
+
+    fn set_access(self, id: String, name: String, access: Access) {
+        if self.busy.get_untracked() {
+            return;
+        }
+        self.busy.set(true);
+        self.wrong.set(None);
+        self.said.set(None);
+        if access == Access::Restore {
+            self.restoring.set(Some(id.clone()));
+        }
+        spawn_local(async move {
+            let address = match access {
+                Access::Suspend => format!("/api/people/{id}/suspend"),
+                Access::Restore => format!("/api/people/{id}/restore"),
+            };
+            let answer = send(Request::post(&address).build()).await;
+            // The page may be gone by now.
+            if self.busy.try_get_untracked().is_none() {
+                return;
+            }
+            self.busy.set(false);
+            self.restoring.set(None);
+            match answer {
+                Ok(_) => self.access_set(&id, &name, access),
+                Err(trouble) => {
+                    self.refused(self.is_suspending(&id), trouble.access_text(), trouble)
+                }
+            }
+        });
+    }
+
+    fn access_set(self, id: &str, name: &str, access: Access) {
+        if self.is_suspending(id) {
+            self.suspending.set(None);
+        }
+        let (status, said) = match access {
+            Access::Suspend => (Status::Suspended, "people.suspended"),
+            Access::Restore => (Status::Active, "people.restored"),
+        };
+        self.update(id, |member| {
+            member.status = status;
+            member.may_change = access == Access::Restore && member.may_suspend;
+        });
+        self.say(MessageKind::Info, t_with(said, &[("name", name)]));
+        self.reload();
+    }
+
+    /// Says the text `text` for a change that was refused or failed.
+    fn refused(self, in_dialog: bool, text: &'static str, trouble: Trouble) {
         if matches!(trouble, Trouble::SignInAgain) {
             self.changing.set(None);
             self.sign_in_again.set(true);
             return;
         }
-        // The dialog says it, or a toast once the person has closed the dialog.
-        if self.is_changing(id) {
-            self.wrong.set(Some(trouble.text()));
+        // The dialog says it, or a toast when there is none.
+        if in_dialog {
+            self.wrong.set(Some(text));
         } else {
-            self.say(MessageKind::Error, t(trouble.text()));
+            self.say(MessageKind::Error, t(text));
         }
         // What was refused says that the list may be out of date.
         if !matches!(trouble, Trouble::Failed) {
@@ -324,7 +436,7 @@ impl Page {
     }
 }
 
-/// The card with the people and their roles, and its dialog.
+/// The card with the people and their roles, and its dialogs.
 #[component]
 pub fn People() -> impl IntoView {
     let page = Page::new();
@@ -393,6 +505,7 @@ pub fn People() -> impl IntoView {
             }}
         </Card>
         {change_dialog(page)}
+        {suspend_dialog(page)}
         <SignInPrompt open=page.sign_in_again/>
         {toast(page)}
     }
@@ -418,21 +531,22 @@ fn row(page: Page, member: Member) -> Vec<ViewFn> {
         ViewFn::from(move || role.clone())
     };
     let status = {
-        let status = member.status.clone();
+        let status = member.status;
         ViewFn::from(move || {
-            let (text, kind) = match status.as_str() {
-                "active" => (t("people.status.active"), BadgeKind::Good),
-                "suspended" => (t("people.status.suspended"), BadgeKind::Warning),
-                _ => (t("people.status.removed"), BadgeKind::Outlined),
+            let (text, kind) = match status {
+                Status::Active => (t("people.status.active"), BadgeKind::Good),
+                Status::Suspended => (t("people.status.suspended"), BadgeKind::Warning),
+                Status::Removed => (t("people.status.removed"), BadgeKind::Outlined),
             };
             view! { <Badge text=text kind=kind/> }
         })
     };
     let actions = ViewFn::from(move || {
         let member = member.clone();
-        member.may_change.then(|| {
-            view! {
-                <div class="people-actions">
+        member.may_suspend.then(|| {
+            let change = member.may_change.then(|| {
+                let member = member.clone();
+                view! {
                     <Button
                         label=t("people.change")
                         icon=Icon::UserCog
@@ -441,11 +555,77 @@ fn row(page: Page, member: Member) -> Vec<ViewFn> {
                         capability=Capability::ManagePeople
                         on_press=move |()| page.start_changing(&member)
                     />
-                </div>
-            }
+                }
+            });
+            view! { <div class="people-actions">{change} {access_button(page, &member)}</div> }
         })
     });
     vec![person, role, status, actions]
+}
+
+/// The button that suspends an active person, or restores a suspended one.
+fn access_button(page: Page, member: &Member) -> AnyView {
+    let member = member.clone();
+    match member.status {
+        Status::Active => view! {
+            <Button
+                label=t("people.suspend")
+                icon=Icon::Pause
+                kind=ButtonKind::Quiet
+                small=true
+                capability=Capability::ManagePeople
+                on_press=move |()| page.start_suspending(&member)
+            />
+        }
+        .into_any(),
+        Status::Suspended => {
+            let id = member.id.clone();
+            view! {
+                <Button
+                    label=t("people.restore")
+                    icon=Icon::RotateCcw
+                    kind=ButtonKind::Quiet
+                    small=true
+                    capability=Capability::ManagePeople
+                    loading=Signal::derive(move || {
+                        page.restoring.with(|restoring| restoring.as_ref() == Some(&id))
+                    })
+                    on_press=move |()| {
+                        page.set_access(member.id.clone(), member.called(), Access::Restore)
+                    }
+                />
+            }
+            .into_any()
+        }
+        Status::Removed => ().into_any(),
+    }
+}
+
+/// The dialog that asks to confirm a suspension.
+fn suspend_dialog(page: Page) -> impl IntoView {
+    let title = move || {
+        let name = page
+            .suspending
+            .with(|chosen| chosen.as_ref().map(|chosen| chosen.name.clone()));
+        t_with(
+            "people.suspend.title",
+            &[("name", &name.unwrap_or_default())],
+        )
+    };
+
+    view! {
+        <Dialog
+            open=Signal::derive(move || page.suspending.with(Option::is_some))
+            title=title
+            text=t("people.suspend.text")
+            confirm_label=t("people.suspend")
+            cancel_label=t("people.cancel")
+            on_confirm=move |()| page.suspend()
+            on_cancel=move |()| page.suspending.set(None)
+            loading=page.busy
+            error=Signal::derive(move || page.wrong.get().map(t))
+        />
+    }
 }
 
 /// The dialog that changes a role, with what the chosen role can do.
