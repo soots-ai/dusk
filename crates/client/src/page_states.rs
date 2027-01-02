@@ -125,7 +125,7 @@ pub struct Retry {
 }
 
 /// Asks with `ask` and puts the answer into `into`: now, with the returned [`Retry`], and by
-/// itself when the session is confirmed after a failure.
+/// itself when the session can be checked again and the request had failed.
 pub fn load<T, E, Asking>(
     ask: impl Fn() -> Asking + Send + Sync + 'static,
     into: RwSignal<Option<Result<T, E>>>,
@@ -155,13 +155,14 @@ where
     });
     run.run(());
     let session = use_context::<SessionCheck>();
-    Effect::new(move |_| {
-        let known = session.is_some_and(|session| session.capabilities().known());
+    Effect::new(move |before: Option<bool>| {
+        let unreachable = session.is_some_and(|session| session.unreachable().get());
         let failed = into.with_untracked(|into| matches!(into, Some(Err(_))));
-        if known && failed && !busy.get_untracked() {
+        if before == Some(true) && !unreachable && failed && !busy.get_untracked() {
             into.set(None);
             run.run(());
         }
+        unreachable
     });
     Retry { run, busy }
 }
