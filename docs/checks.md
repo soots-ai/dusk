@@ -86,8 +86,8 @@ none of the texts.
 | `PUT /api/checks/{id}/result` | `edit_records` | 200 with the checked check, 409 when it has its answers already |
 
 `GET /api/checks` reads these query parameters, each of which can be left out: `search`, `result`
-(`works`, `not_proven`, `weak`, `not_in_place`, `unknown`, `not_applicable` or `not_checked`),
-`state` (`complete` or `in_progress`) and `from`, the number of checks to pass over.
+(`effective`, `unproven`, `weak`, `missing`, `unknown`, `inapplicable` or `unchecked`),
+`state` (`complete` or `open`) and `from`, the number of checks to pass over.
 
 `POST` takes JSON such as the following. Without `place` the safeguard applies to the whole
 organisation:
@@ -98,10 +98,10 @@ organisation:
 
 A safeguard or a place that does not exist, or that the person may not view, gives 422.
 
-`PUT` takes JSON such as the following. `in_place` is `unknown`, `not_in_place`,
-`partly_in_place`, `in_place` or `not_applicable`, and `works` is `unknown`, `untested`,
-`ineffective`, `partly_effective` or `effective`:
+`PUT` takes JSON such as the following. `in_place` is `unknown`, `missing` (not in place),
+`partial`, `present` (in place) or `inapplicable`, and `works` is `unknown`, `untested`,
+`ineffective`, `partial` or `effective`:
 
 ```json
-{"in_place":"in_place","works":"untested","why":"…"}
+{"in_place":"present","works":"untested","why":"…"}
 ```

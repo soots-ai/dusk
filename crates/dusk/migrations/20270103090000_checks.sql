@@ -10,15 +10,15 @@ CREATE TABLE safeguard_check (
     -- NULL is the whole organisation.
     place_id uuid REFERENCES inventory_record (id),
     -- The answers are NULL until the safeguard is checked, which happens once.
+    -- missing is not in place, partial partly so, present in place, inapplicable not applicable.
     in_place text CHECK (in_place IN
-        ('unknown', 'not_in_place', 'partly_in_place', 'in_place', 'not_applicable')),
-    works text CHECK (works IN
-        ('unknown', 'untested', 'ineffective', 'partly_effective', 'effective')),
+        ('unknown', 'missing', 'partial', 'present', 'inapplicable')),
+    works text CHECK (works IN ('unknown', 'untested', 'ineffective', 'partial', 'effective')),
     why text,
     assessed_by uuid REFERENCES person (id),
     assessed_at timestamptz,
     applied_by uuid NOT NULL REFERENCES person (id),
     applied_at timestamptz NOT NULL DEFAULT now(),
     CHECK (num_nulls(in_place, works, why, assessed_by, assessed_at) IN (0, 5)),
-    CHECK (in_place <> 'not_applicable' OR why <> '')
+    CHECK (in_place <> 'inapplicable' OR why <> '')
 );
