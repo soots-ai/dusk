@@ -10,8 +10,6 @@ pub enum BadgeKind {
     Good,
     Warning,
     Bad,
-    // No screen shows this one yet.
-    #[cfg(any(feature = "gallery", test))]
     Info,
     /// The current one of a few.
     Accent,
@@ -27,7 +25,6 @@ impl BadgeKind {
             Self::Good => "good",
             Self::Warning => "warning",
             Self::Bad => "bad",
-            #[cfg(any(feature = "gallery", test))]
             Self::Info => "info",
         }
     }

@@ -63,10 +63,17 @@ For example, in the image the recovery key is in `/var/lib/dusk/identity/keys/du
 
 ### Mail
 
-Without SMTP settings the identity provider's mail goes to a mail drop inside the image, on
-`127.0.0.1:8025`, which discards it. Nothing is sent. The
-[SMTP settings](configuration.md) are not used yet. While
-[`dusk invite`](#invite-the-first-administrator) runs, the drop also hands it a copy of each mail.
+The identity provider's mail always goes to a mail drop inside the image, on `127.0.0.1:8025`. So
+it starts also when the mail server does not answer.
+
+- With [SMTP settings](configuration.md), the drop sends each mail on to that mail server. A mail
+  that cannot be sent is tried twice more within a minute or so, and then given up with a line in
+  the log. It is not kept. `starttls` and `tls` take a certificate that the system of the image
+  trusts.
+- Without them the drop discards the mail. Nothing is sent.
+
+While [`dusk invite`](#invite-the-first-administrator) runs, the drop also hands it a copy of each
+mail, and the mail to the person it invites is not sent on.
 
 ## Invite the first administrator
 
@@ -79,6 +86,9 @@ docker exec dusk dusk invite first@example.org
 
 It prints a one time link to set up the account, and when the link expires. Give the link to that
 person. No mail is sent. The link is printed only there and is in no log.
+
+After that, people are invited in [Settings, Invitations](invitations.md). Without a mail server
+the page there shows this command with their address.
 
 - The invitation lasts 3 days.
 - The person picks Passkey. After the passkey the page goes on to the sign in of Dusk.
@@ -93,9 +103,9 @@ person. No mail is sent. The link is printed only there and is in no log.
   set with [`DUSK_INVITE_WAIT_SECONDS`](configuration.md).
 - Run it again for the same address to get a new link, which lasts 3 days again. The old link no
   longer works.
-- While an invitation is pending, every other address is refused.
-- After the person finished, every address is refused, the same one included. This also holds when
-  the person finished after the command had ended.
+- While the first administrator's invitation is pending, every other address is refused.
+- After the first administrator finished, an address gets a link only while it has an
+  [invitation](invitations.md) that has not expired.
 
 To try all of this with a passkey on a real device, follow the [manual checks](manual-checks.md).
 

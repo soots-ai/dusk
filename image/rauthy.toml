@@ -24,10 +24,13 @@ listen_addr_raft = "127.0.0.1"
 hiqlite = true
 
 [email]
-# The server's mail drop on loopback, which discards every mail. It speaks no TLS.
+# The server's mail drop on loopback, which passes the mail on to the mail server of the settings,
+# when there is one. It speaks no TLS.
 smtp_url = "127.0.0.1"
 smtp_port = 8025
 smtp_tls_mode = "danger-insecure"
+# The server puts the sender here, from DUSK_SMTP_FROM, when a mail server is set.
+# @SMTP_FROM@
 
 [ephemeral_clients]
 force_mfa = true

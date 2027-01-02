@@ -177,6 +177,10 @@ pre {
   }
 }
 
+.setbody > .card + .card {
+  margin-top: var(--space-md);
+}
+
 /* One setting: its name and what it does, and at the right its value or its choices. */
 .setting {
   display: flex;
@@ -198,6 +202,42 @@ pre {
 .setting-text span {
   font-size: var(--font-size-sm);
   color: var(--color-muted);
+}
+
+/* The invitations, in the settings, and their dialogs. */
+.invitation-sub {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+}
+
+.invitation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.invitation-role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-field);
+}
+
+.invitation-command {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-cell);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-cell);
+  border: var(--width-border) solid var(--color-border);
+  border-radius: var(--radius-input);
+  overflow-wrap: anywhere;
+}
+
+/* Empty, it takes no room and is still there to be told of a change. */
+.dialog-body > .notice:empty {
+  padding: 0;
+  border: 0;
+  position: absolute;
 }
 
 /* The few values of a setting side by side: buttons to choose one, or badges to read it. */

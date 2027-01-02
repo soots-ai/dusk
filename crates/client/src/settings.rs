@@ -8,7 +8,7 @@ use leptos_router::{
 
 use crate::{
     account::Account,
-    areas::{route, SecurityEvents},
+    areas::{route, Invitations, SecurityEvents},
     capability::{Capabilities, Capability},
     components::{card::Card, nav_link::NavLink},
     default_language::DefaultLanguage,
@@ -65,6 +65,13 @@ const EVENTS: Section = Section {
     capability: Some(Capability::ReadSecurityEvents),
 };
 
+const INVITES: Section = Section {
+    href: "/settings/invites",
+    label: "settings.invites.title",
+    icon: Icon::Mail,
+    capability: Some(Capability::InvitePerson),
+};
+
 const GROUPS: &[Group] = &[
     Group {
         label: "settings.group.personal",
@@ -89,12 +96,7 @@ const GROUPS: &[Group] = &[
         sections: &[
             ORGANIZATION,
             PEOPLE,
-            Section {
-                href: "/settings/invites",
-                label: "settings.invites.title",
-                icon: Icon::Mail,
-                capability: Some(Capability::InvitePerson),
-            },
+            INVITES,
             Section {
                 href: "/settings/procedures",
                 label: "settings.procedures.title",
@@ -216,10 +218,12 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
         let open = open.get()?;
         let mut sections = GROUPS.iter().flat_map(|group| group.sections);
         let section = sections.find(|section| section.href == open)?;
-        Some(if section.href == ACCOUNT.href {
+        let shown = if section.href == ACCOUNT.href {
             view! { <Account/> }.into_any()
         } else if section.href == EVENTS.href {
             view! { <SecurityEvents/> }.into_any()
+        } else if section.href == INVITES.href {
+            view! { <Invitations/> }.into_any()
         } else if section.href == ORGANIZATION.href {
             view! {
                 <Card title=t(section.label)>
@@ -230,7 +234,10 @@ fn Settings(#[prop(optional)] requested: Option<&'static Section>) -> impl IntoV
         } else {
             // Nothing is in the other sections yet.
             view! { <Card title=t(section.label)>""</Card> }.into_any()
-        })
+        };
+        // `/settings` itself keeps the account, and with it the way to sign out.
+        let account = (requested.is_none() && open != ACCOUNT.href).then(|| view! { <Account/> });
+        Some(view! { {shown} {account} })
     };
 
     view! {

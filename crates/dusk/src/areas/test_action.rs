@@ -15,15 +15,7 @@ pub const AREA: Area = Area {
 
 #[cfg(feature = "test-action")]
 fn routes(server: &super::Server) -> axum::Router {
-    use crate::{config, recent_sign_in::Window};
-
-    // The start has refused a value that is not allowed.
-    let minutes =
-        config::recent_sign_in_from_environment().unwrap_or_else(|message| crate::refuse(&message));
-    let window = Window {
-        sign_in: std::sync::Arc::clone(&server.sign_in),
-        length: std::time::Duration::from_secs(u64::from(minutes) * 60),
-    };
+    let window = crate::recent_sign_in::Window::configured(std::sync::Arc::clone(&server.sign_in));
     axum::Router::new()
         .route("/api/test-action", axum::routing::post(act))
         .with_state(window)

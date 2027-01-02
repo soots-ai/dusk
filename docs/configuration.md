@@ -10,11 +10,11 @@ setup page. An empty value counts as not set.
 | `DUSK_DATA_DIR` | yes | | The folder that holds all data. In the image use the volume `/var/lib/dusk`. |
 | `DUSK_DATABASE` | yes | | Which database: `bundled`, the PostgreSQL in the image, or `external`, which is not supported yet and is refused. |
 | `DUSK_DATABASE_PASSWORD` | no | | Password of an external database. Not used yet. |
-| `DUSK_SMTP_HOST` | no | | Host name of the mail server. No mail is sent yet, with or without the SMTP settings: the identity provider's mail is [discarded inside the image](image.md#mail). |
+| `DUSK_SMTP_HOST` | no | | Host name of the mail server. With it set, the identity provider's mail, [invitation links](invitations.md) included, is [sent through it](image.md#mail). |
 | `DUSK_SMTP_PORT` | no | `587` | Port of the mail server, from 1 to 65535. |
 | `DUSK_SMTP_USER` | no | | User name at the mail server. |
 | `DUSK_SMTP_PASSWORD` | no | | Password at the mail server. |
-| `DUSK_SMTP_FROM` | no | | Address that mail is sent from. |
+| `DUSK_SMTP_FROM` | no | `DUSK_SMTP_USER` when that is an address, else `dusk@<public host>` | Address that mail is sent from, also as `Name <address>`. |
 | `DUSK_SMTP_MODE` | no | `starttls` | How to connect to the mail server: `starttls`, `tls` or `none`. |
 | `DUSK_DEFAULT_LANGUAGE` | yes | | The default language: `en` or `nl`. It counts until an administrator has chosen one in Settings. See [Languages](languages.md). |
 | `DUSK_LOG_LEVEL` | no | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`. See [Logs](#logs). |
