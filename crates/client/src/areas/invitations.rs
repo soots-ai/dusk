@@ -8,6 +8,10 @@ use futures::future::{select, Either};
 use gloo_net::http::{Request, Response};
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
+use leptos_router::{
+    hooks::{use_navigate, use_query_map},
+    NavigateOptions,
+};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::JsValue;
 
@@ -268,6 +272,35 @@ impl Page {
         self.inviting.set(true);
     }
 
+    /// Opens the dialog for a link that asks for it with `?invite=<role>`, once the list is in,
+    /// and takes that from the address. It only fills the role in: one that the person may not
+    /// invite with is left out.
+    fn invite_as_asked(self) {
+        let query = use_query_map().get_untracked();
+        let mut asked = query
+            .into_iter()
+            .find_map(|(name, role)| (name == "invite").then_some(role));
+        let navigate = use_navigate();
+        Effect::new(move |_| {
+            let roles = self.listed.with(|listed| {
+                let listed = listed.as_ref().and_then(Option::as_ref);
+                listed.map(|listed| listed.roles.clone())
+            });
+            let Some((roles, role)) = roles.and_then(|roles| Some((roles, asked.take()?))) else {
+                return;
+            };
+            self.start_inviting();
+            if roles.contains(&role) {
+                self.role.set(role);
+            }
+            let options = NavigateOptions {
+                replace: true,
+                ..Default::default()
+            };
+            navigate("/settings/invites", options);
+        });
+    }
+
     fn clear_messages(self) {
         self.email_wrong.set(None);
         self.outside.set(None);
@@ -461,6 +494,7 @@ pub(super) fn role_name(key: &str) -> String {
 pub fn Invitations() -> impl IntoView {
     let page = Page::new();
     page.load();
+    page.invite_as_asked();
 
     let loading = Memo::new(move |_| {
         page.listed

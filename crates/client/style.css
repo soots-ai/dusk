@@ -2136,7 +2136,7 @@ body > .loading {
   overflow-wrap: anywhere;
 }
 
-/* In a narrow window the button of an entry goes below its text. */
+/* In a narrow window the button of an entry goes below its text, at the right. */
 .attention li {
   display: flex;
   flex-wrap: wrap;
@@ -2146,6 +2146,7 @@ body > .loading {
 
 .attention li .button {
   max-width: 100%;
+  margin-left: auto;
 }
 
 .attention-text {

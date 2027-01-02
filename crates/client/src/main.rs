@@ -15,6 +15,7 @@ mod i18n;
 mod icons;
 mod invitation_domains;
 mod language;
+mod needs_attention;
 mod no_pack;
 mod page_area;
 mod page_help;
