@@ -56,6 +56,52 @@ The first administrator opens the invitation link, makes a passkey and is signed
 - Open the link of step 2 again, also in a private window: it is refused (`This link has expired
   already`).
 
+## Add a backup passkey
+
+A person with one passkey is asked to add a second one. A person checks here that this works with a
+real security key or phone.
+
+### What you need
+
+- A deployment that is reached over `https` at its `DUSK_PUBLIC_URL`, as in
+  [Join with a passkey](#join-with-a-passkey).
+- A person on that deployment with one passkey. A person who just joined has one.
+- The device with that passkey, and a second one for the backup: a security key with a PIN, or a
+  phone with a screen lock that your browser can use for passkeys.
+
+### Steps
+
+1. **Do:** sign in to Dusk and open **Overview**.
+
+   **See:** under **Needs attention** there is **Add a backup passkey**. **Settings**, **Account**
+   says `1` beside **Passkeys**.
+
+2. **Do:** on **Overview**, press **Add passkey**.
+
+   **See:** the account page of the identity provider, with your email address. If it asks you to
+   sign in first, do so with the passkey you have.
+
+3. **Do:** open **MFA**, press **Register New Passkey**, press **Authenticate** if it asks for that,
+   and confirm with the passkey you have.
+
+   **See:** a field **Passkey Name**.
+
+4. **Do:** type a name such as `backup` and press **Register**. In the window of your browser,
+   choose the security key or the phone (a phone: scan the code it shows), and confirm there.
+
+   **See:** the account page lists two passkeys under **MFA** (open **MFA** again if it shows another
+   tab).
+
+5. **Do:** go back to Dusk with the **Back** button of the browser, or open your `DUSK_PUBLIC_URL`
+   again.
+
+   **See:** **Add a backup passkey** is gone from **Overview**, and **Settings**, **Account** says
+   `2` beside **Passkeys**.
+
+6. **Do:** sign out in **Settings**, **Account**, then sign in again and use the new passkey.
+
+   **See:** you are signed in.
+
 ## MFA with a real passkey
 
 Every session of Dusk needs [MFA](sign-in.md#mfa). A person checks here that a sign in with a

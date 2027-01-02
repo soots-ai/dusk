@@ -133,6 +133,11 @@ impl SessionCheck {
         self.capabilities
     }
 
+    /// Whether the last question got no usable answer.
+    pub fn unreachable(self) -> ReadSignal<bool> {
+        self.unreachable.read_only()
+    }
+
     pub fn person(self) -> Signal<Option<String>> {
         self.person.into()
     }
