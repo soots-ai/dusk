@@ -405,6 +405,10 @@ set up an account:
 | has expired | `This link has expired`, and to ask an administrator of the organization for a new one |
 | is of an invitation that was removed, or was replaced by a newer link | `This invitation is no longer valid`, and to ask an administrator for a new one |
 
+A link of [`dusk recover`](image.md#recover-an-administrator) that was used shows the first of these
+pages. One that a later run replaced, or that ran out, is of no invitation: the identity provider
+says itself that it does not work.
+
 ## Persons
 
 | Table | Columns | Holds |

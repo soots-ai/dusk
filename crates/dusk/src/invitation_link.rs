@@ -73,6 +73,12 @@ impl Links {
         .bind(account)
         .fetch_optional(&mut connection)
         .await?;
+        // A link of `dusk recover` has this path too.
+        let recovery: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT FROM recovery_account WHERE account = $1)")
+                .bind(account)
+                .fetch_one(&mut connection)
+                .await?;
         let _ = connection.close().await;
         let (joined, expired) = match &invitation {
             Some((status, past)) => (
@@ -92,6 +98,8 @@ impl Links {
         let found = found.map_err(|_| Unavailable("the identity provider gave no account"))?;
         Ok(match found {
             None if expired => Some(Over::Expired),
+            // A later run replaced it, or it ran out: it is of no invitation.
+            None if recovery => None,
             None => Some(Over::Gone),
             // Set up already. A link that still works then is one to set a new password.
             Some(user) if user["account_type"] != "new" => refused.then_some(Over::Used),

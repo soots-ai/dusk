@@ -249,4 +249,4 @@ prints on the server host. The old passkey and the old sessions stop working.
 
 10. **Do:** open the link of step 3 again, also in a private window.
 
-    **See:** it is refused (`This link has expired already`).
+    **See:** it is refused (`This link has already been used`).
