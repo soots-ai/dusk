@@ -174,8 +174,8 @@ A page can open the
 A record opens in a side window over its list and on a page of its own, both with its summary
 first. An area adds a section below the summary, to both, with `record_section`. It is given the
 record that is open: `register` is the address under which the register's records have their
-pages, such as `/registers/inventory`, and `id` is the record's id. It returns `None` for a record
-it has nothing for, so that no empty section shows.
+pages, such as `/registers/inventory`, `id` is the record's id and `name` its name. It returns
+`None` for a record it has nothing for, so that no empty section shows.
 
 The area `sample` with a section on inventory records. Its file is
 `crates/client/src/areas/sample.rs`:
@@ -209,9 +209,11 @@ Its texts are `{ "sample.section": "Sample section" }` in `crates/client/locales
 and `{ "sample.section": "Voorbeeldsectie" }` in `nl.json`, and `sample,` is one more line in the
 list of `crates/client/src/areas.rs`. Nothing else changes.
 
-A section about relations that the server has to give asks for them itself, and shows nothing,
-not even its heading, until there is one: the view that `record_section` returns then holds the
-call to `records::section`.
+A section about relations that the server has to give asks for them itself: the view that
+`record_section` returns then holds the calls to `records::section`. While the answer is not there
+it shows its heading with the loading state. With no relation it keeps the heading and says in words
+that there is none. When the relations could not be had it shows the heading with a banner that
+says so and has **Try again**.
 
 ## More files and checks
 

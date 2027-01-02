@@ -127,6 +127,7 @@ the device. Light counts until chosen. The choice is kept on the device, in the 
 | `--height-text-area` | `textarea.in` min-height | `72px` | `72px` |
 | `--width-panel` | `.drawer` width | `500px` | `500px` |
 | `--width-record` | `.cb` of the page of a record, `max-width` | `760px` | `760px` |
+| `--width-link-kind` | `.dsec .chip.lk::before` min-width | `78px` | `78px` |
 | `--letter-spacing-title` | `h2` letter-spacing, in `.dh` | `-0.03em` | `-0.03em` |
 | `--shadow-panel` | `.drawer` box-shadow | `-8px 0 30px var(--color-panel-shadow)` | `-8px 0 30px var(--color-panel-shadow)` |
 | `--height-button` | `.btn` height | `34px` | `34px` |
