@@ -12,7 +12,7 @@ use crate::{
         button::{Button, ButtonKind},
         side_panel::SidePanel,
     },
-    i18n::t,
+    i18n::{t, t_with},
     icons::Icon,
     page_states::{confirmed, confirmed_once, PageStates, Retry, State as PageState},
     sign_in::Unreachable,
@@ -283,7 +283,16 @@ pub fn RecordPage(
             </div>
         }
     };
-    let progress = progress(record, confirmed());
+    let confirmed = confirmed();
+    let progress = progress(record, confirmed);
+    // Nor does the name of the tab keep the record's when the session cannot be checked.
+    Effect::new(move |before: Option<bool>| {
+        let now = confirmed.get();
+        if before == Some(true) && !now {
+            document().set_title(&t_with("page.title", &[("page", &t(terms.name))]));
+        }
+        now
+    });
 
     move || match progress.get() {
         Err(Problem::Hidden) => view! {
