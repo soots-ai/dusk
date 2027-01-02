@@ -22,6 +22,8 @@ before. So a change or a removal shows when the hashes are computed again.
 | `mfa_requirement.changed` | [MFA is turned off or on](sign-in.md#turn-mfa-off-and-on) | the person who switched it | `{"old":"on","new":"off"}`, or the other way |
 | `confirmation_strength.changed` | the [confirmation strength](sign-in.md#confirmation-strength) is changed | the person who changed it | `{"old":"standard","new":"strict"}`, or the other way |
 | `session_length.changed` | the [maximum session length](sign-in.md#maximum-session-length) is changed | the person who changed it | `{"old":12,"new":8}`, in hours |
+| `risk.added` | a [risk](risks.md) is added | the person who added it | `{"risk":"<id>"}` |
+| `risk.changed` | a risk is changed | the person who changed it | `{"risk":"<id>"}` |
 | the capability's key, such as `invite_person` | the server [refuses](refusals.md) an action for lack of that capability | the person who asked | `{"outcome":"denied"}` |
 
 For `account.recovery` the outcome is `refused` when the run changed nothing. A run that goes

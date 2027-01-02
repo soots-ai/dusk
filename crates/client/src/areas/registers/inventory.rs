@@ -1,4 +1,4 @@
-//! The inventory register: the list, one record in its window and on its page, and the form that
+//! The inventory register: its list, one record in its window and on its page, and the form that
 //! adds or changes a record. The server decides what a person may do; see docs/inventory.md.
 
 mod list;
@@ -9,10 +9,11 @@ use futures::future::{select, Either};
 use gloo_net::http::Request;
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local, text_prop::TextProp};
-use leptos_router::hooks::{use_location, use_navigate, use_query_map};
+use leptos_router::hooks::{use_location, use_navigate};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use self::list::List;
+use super::risks::Source;
 use crate::{
     areas::records::{self, Detail, Loaded, Problem, RecordPage, RecordWindow, Terms},
     capability::{Capabilities, Capability},
@@ -22,7 +23,6 @@ use crate::{
         dialog::Dialog,
         select::Select,
         table::Table,
-        tabs::{Tab, Tabs},
         text_area::TextArea,
         text_field::TextField,
     },
@@ -31,7 +31,7 @@ use crate::{
     no_pack::NoPack,
     page_area::Scrolling,
     page_states::{PageStates, Retry},
-    sign_in, Page,
+    sign_in,
 };
 
 const TERMS: Terms = Terms {
@@ -41,7 +41,7 @@ const TERMS: Terms = Terms {
 };
 
 /// A fixed set of values of which a record holds one.
-trait Choice: Copy + PartialEq + Send + Sync + 'static {
+pub(super) trait Choice: Copy + PartialEq + Send + Sync + 'static {
     /// In the order in which the form offers them.
     const ALL: &'static [Self];
     /// The key of its name.
@@ -142,7 +142,7 @@ struct Draft {
 
 /// Why the server did not give what was asked.
 #[derive(Clone, Copy, PartialEq)]
-enum Failure {
+pub(super) enum Failure {
     NameRequired,
     NameTooLong,
     DescriptionTooLong,
@@ -157,7 +157,7 @@ struct Refusal {
 }
 
 /// Sends `request` and reads the answer. A person whose session has ended leaves the workspace.
-async fn ask<T: DeserializeOwned>(request: Result<Request, gloo_net::Error>) -> Result<T, Failure> {
+pub(super) async fn ask<T: DeserializeOwned>(request: Result<Request, gloo_net::Error>) -> Result<T, Failure> {
     let request = request.map_err(|_| Failure::Unusable)?;
     let answer = pin!(async {
         let response = request.send().await.map_err(|_| Failure::Unusable)?;
@@ -176,8 +176,8 @@ async fn ask<T: DeserializeOwned>(request: Result<Request, gloo_net::Error>) -> 
             let _ = window().location().replace(address);
         }
         Err(match reason.as_str() {
-            "name_required" => Failure::NameRequired,
-            "name_too_long" => Failure::NameTooLong,
+            "name_required" | "title_required" => Failure::NameRequired,
+            "name_too_long" | "title_too_long" => Failure::NameTooLong,
             "description_too_long" => Failure::DescriptionTooLong,
             "not_allowed" => Failure::NotAllowed,
             _ => Failure::Unusable,
@@ -191,7 +191,7 @@ async fn ask<T: DeserializeOwned>(request: Result<Request, gloo_net::Error>) -> 
 
 /// Loads `address` into `into`, again with the returned [`Retry`], and by itself after a failure
 /// once the session is asked anew.
-fn load<T>(address: Memo<Option<String>>, into: RwSignal<Option<Result<T, Failure>>>) -> Retry
+pub(super) fn load<T>(address: Memo<Option<String>>, into: RwSignal<Option<Result<T, Failure>>>) -> Retry
 where
     T: DeserializeOwned + Send + Sync + 'static,
 {
@@ -262,36 +262,184 @@ fn columns() -> Vec<TextProp> {
     ]
     .into_iter()
     .map(|key| t(key).into())
+    // Above what can be done with a row stands no word.
+    .chain([String::new().into()])
     .collect()
 }
 
-/// `/registers`: the inventory, as the server narrows and sorts it for the person.
-#[component]
-pub fn Register() -> impl IntoView {
-    let list = List::new();
-    let adding = RwSignal::new(false);
+/// A record that a risk can be added from.
+fn supplier(item: &Item) -> Option<Source> {
+    (item.kind == Kind::third_party).then(|| Source {
+        id: item.id.clone(),
+        name: item.name.clone(),
+    })
+}
 
-    // The record in the window is the one that the address names.
-    let query = use_query_map();
-    let open = Memo::new(move |_| {
-        query
-            .get()
-            .into_iter()
-            .find(|(name, id)| name == "record" && !id.is_empty())
-            .map(|(_, id)| id)
-    });
-    let (record, editing, record_retry) = one(open);
+/// What the page of the registers keeps of the inventory while another tab is open.
+#[derive(Clone, Copy)]
+pub(super) struct Inventory {
+    list: List,
+    /// The form that adds a record is open.
+    adding: RwSignal<bool>,
+}
+
+impl Inventory {
+    pub(super) fn new() -> Self {
+        Self {
+            list: List::new(),
+            adding: RwSignal::new(false),
+        }
+    }
+
+    /// How many records there are, once that is known.
+    pub(super) fn count(self) -> Signal<Option<u32>> {
+        Signal::derive(move || self.list.total())
+    }
+
+    /// The button of the page header that adds a record.
+    pub(super) fn add_button(self) -> impl IntoView {
+        view! {
+            <Button
+                label=t("inventory.add")
+                icon=Icon::Plus
+                capability=Capability::EditRecords
+                hidden=Signal::derive(move || !self.list.state().answered())
+                on_press=move |()| self.adding.set(true)
+            />
+        }
+    }
+}
+
+/// The inventory's tab: the list, as the server narrows and sorts it for the person.
+#[component]
+pub(super) fn Panel(
+    inventory: Inventory,
+    /// How many risks there are, once that is known.
+    risks: Signal<Option<u32>>,
+    /// Runs with the supplier on whose row a risk is to be added.
+    on_risk: Callback<Source>,
+) -> impl IntoView {
+    let list = inventory.list;
     let navigate = use_navigate();
     let scrolling: Scrolling = expect_context();
     let path = use_location().pathname;
-    let show = Callback::new({
-        let navigate = navigate.clone();
-        move |id: String| {
-            // The window is a history entry of its own: the list keeps where it was.
-            scrolling.remember(&path.get_untracked());
-            records::enter(&navigate, &format!("/registers?record={id}"));
+    let show = Callback::new(move |id: String| {
+        // The window is a history entry of its own: the list keeps where it was.
+        scrolling.remember(&path.get_untracked());
+        records::enter(&navigate, &format!("/registers?record={id}"));
+    });
+    let show_row = Callback::new(move |at: usize| {
+        let id = list.shown.with_untracked(|shown| match shown {
+            Some(Ok(shown)) => shown.items.get(at).map(|item| item.id.clone()),
+            _ => None,
+        });
+        if let Some(id) = id {
+            show.run(id);
         }
     });
+
+    let rows = Signal::derive(move || {
+        let records = list.shown.with(|shown| match shown {
+            Some(Ok(shown)) => shown.items.clone(),
+            _ => Vec::new(),
+        });
+        records
+            .into_iter()
+            .map(|item| {
+                let supplier = supplier(&item);
+                let id = item.id;
+                let name = item.name;
+                let name = ViewFn::from(move || {
+                    let id = id.clone();
+                    view! {
+                        <span class="record-name">
+                            <Button
+                                label=name.clone()
+                                kind=ButtonKind::Quiet
+                                on_press=move |()| show.run(id.clone())
+                            />
+                        </span>
+                    }
+                });
+                let add_risk = ViewFn::from(move || {
+                    supplier.clone().map(|supplier| {
+                        view! {
+                            <Button
+                                label=t("risks.add")
+                                icon=Icon::Flame
+                                kind=ButtonKind::Quiet
+                                small=true
+                                capability=Capability::EditRecords
+                                on_press=move |()| on_risk.run(supplier.clone())
+                            />
+                        }
+                    })
+                });
+                let created_by = item.created_by;
+                vec![
+                    name,
+                    ViewFn::from(move || t(item.kind.key())),
+                    ViewFn::from(move || criticality(item.criticality)),
+                    ViewFn::from(move || t(item.lifecycle.key())),
+                    ViewFn::from(move || created_by.clone()),
+                    add_risk,
+                ]
+            })
+            .collect::<Vec<_>>()
+    });
+    let state = Signal::derive(move || list.state());
+    let retry = Callback::new(move |()| list.load());
+    let table = move || {
+        view! {
+            <Card title=move || list.heading() hidden=list.nothing_matches()>
+                <Table
+                    name=t("inventory.title")
+                    columns=columns()
+                    rows=rows
+                    empty_text=t("inventory.empty")
+                    sortable=vec![0]
+                    sorted=list.sorted
+                    on_row_press=show_row
+                />
+            </Card>
+        }
+    };
+
+    view! {
+        <PageStates
+            state=state
+            on_retry=retry
+            retrying=list.retrying
+            empty=move || {
+                // Of an organization without any record, the page says what it waits for.
+                view! {
+                    {move || {
+                        if risks.get().is_some_and(|risks| risks > 0) {
+                            table().into_any()
+                        } else {
+                            view! { <NoPack/> }.into_any()
+                        }
+                    }}
+                }
+            }
+        >
+            {list.tools()}
+            {table()}
+            {list.below()}
+        </PageStates>
+    }
+}
+
+/// The window of one record, and the forms that add and change a record.
+#[component]
+pub(super) fn Over(
+    inventory: Inventory,
+    /// The id of the record that the address names.
+    open: Memo<Option<String>>,
+) -> impl IntoView {
+    let Inventory { list, adding } = inventory;
+    let (record, editing, record_retry) = one(open);
+    let navigate = use_navigate();
     // Closing twice before the address has followed must not go back twice.
     let closing = StoredValue::new(false);
     Effect::new(move |_| {
@@ -320,52 +468,6 @@ pub fn Register() -> impl IntoView {
             record.set(Some(Ok(item)));
         }
     });
-    let show_row = Callback::new(move |at: usize| {
-        let id = list.shown.with_untracked(|shown| match shown {
-            Some(Ok(shown)) => shown.items.get(at).map(|item| item.id.clone()),
-            _ => None,
-        });
-        if let Some(id) = id {
-            show.run(id);
-        }
-    });
-
-    let rows = Signal::derive(move || {
-        let records = list.shown.with(|shown| match shown {
-            Some(Ok(shown)) => shown.items.clone(),
-            _ => Vec::new(),
-        });
-        records
-            .into_iter()
-            .map(|item| {
-                let id = item.id;
-                let name = item.name;
-                let name = ViewFn::from(move || {
-                    let id = id.clone();
-                    view! {
-                        <span class="record-name">
-                            <Button
-                                label=name.clone()
-                                kind=ButtonKind::Quiet
-                                on_press=move |()| show.run(id.clone())
-                            />
-                        </span>
-                    }
-                });
-                let created_by = item.created_by;
-                vec![
-                    name,
-                    ViewFn::from(move || t(item.kind.key())),
-                    ViewFn::from(move || criticality(item.criticality)),
-                    ViewFn::from(move || t(item.lifecycle.key())),
-                    ViewFn::from(move || created_by.clone()),
-                ]
-            })
-            .collect::<Vec<_>>()
-    });
-    let state = Signal::derive(move || list.state());
-    let retry = Callback::new(move |()| list.load());
-    let count = Signal::derive(move || list.total());
     let added = Callback::new(move |_: Item| {
         adding.set(false);
         // The server says where the new record stands.
@@ -373,46 +475,6 @@ pub fn Register() -> impl IntoView {
     });
 
     view! {
-        <Page
-            title=t("nav.registers")
-            actions=move || {
-                view! {
-                    <Button
-                        label=t("inventory.add")
-                        icon=Icon::Plus
-                        capability=Capability::EditRecords
-                        hidden=Signal::derive(move || !state.get().answered())
-                        on_press=move |()| adding.set(true)
-                    />
-                }
-            }
-        />
-        <PageStates
-            state=state
-            on_retry=retry
-            retrying=list.retrying
-            empty=|| view! { <NoPack/> }
-        >
-            <Tabs
-                name=t("nav.registers")
-                tabs=vec![Tab::new(t("inventory.title")).count(count)]
-                selected=0
-                on_select=|_: usize| {}
-            />
-            {list.tools()}
-            <Card title=move || list.heading() hidden=list.nothing_matches()>
-                <Table
-                    name=t("inventory.title")
-                    columns=columns()
-                    rows=rows
-                    empty_text=t("inventory.empty")
-                    sortable=vec![0]
-                    sorted=list.sorted
-                    on_row_press=show_row
-                />
-            </Card>
-            {list.below()}
-        </PageStates>
         <RecordWindow
             terms=TERMS
             open=Signal::derive(move || open.with(Option::is_some))
@@ -530,7 +592,12 @@ fn loaded(record: Option<Result<Item, Failure>>) -> Loaded {
         Ok(item) => Ok(Detail {
             id: item.id.clone(),
             name: item.name.clone(),
-            meta: history(&item),
+            meta: history(
+                &item.created_by,
+                &item.created_on,
+                &item.changed_by,
+                &item.changed_on,
+            ),
             summary: ViewFn::from(move || summary(&item)),
         }),
         Err(Failure::NotFound) => Err(Problem::Hidden),
@@ -538,13 +605,13 @@ fn loaded(record: Option<Result<Item, Failure>>) -> Loaded {
     })
 }
 
-/// Who made the record and who last changed it, in one sentence.
-fn history(item: &Item) -> String {
+/// Who made a record and who last changed it, in one sentence.
+pub(super) fn history(creator: &str, created: &str, changer: &str, changed: &str) -> String {
     filled("inventory.meta", |place| match place {
-        "creator" => item.created_by.clone(),
-        "created" => day(&item.created_on),
-        "changer" => item.changed_by.clone(),
-        "changed" => day(&item.changed_on),
+        "creator" => creator.to_string(),
+        "created" => day(created),
+        "changer" => changer.to_string(),
+        "changed" => day(changed),
         _ => String::new(),
     })
 }
@@ -582,7 +649,7 @@ fn summary(item: &Item) -> impl IntoView {
 }
 
 /// The select of one of the values of a choice.
-fn choice<C: Choice>(label: &str, value: RwSignal<C>) -> impl IntoView {
+pub(super) fn choice<C: Choice>(label: &str, value: RwSignal<C>) -> impl IntoView {
     let options: Vec<String> = C::ALL.iter().map(|choice| t(choice.key())).collect();
     let texts = options.clone();
     let chosen = Signal::derive(move || Some(t(value.get().key())));

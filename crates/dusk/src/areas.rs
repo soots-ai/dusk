@@ -89,6 +89,7 @@ areas! {
     catalog,
     packs,
     inventory,
+    risks,
     tasks,
     test_routes,
     security_events,
