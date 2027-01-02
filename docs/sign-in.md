@@ -232,7 +232,8 @@ The menu of **Settings** holds these sections. Opening one that takes a capabili
 | Procedure packs | `procedures` | `manage_packs` |
 | Organization security, Security events | `security`, `events` | `read_security_events` |
 
-The address of a section that the person may not open shows **Account**. `/settings` shows
+The address of a section that the person may not open shows **Account**, except that
+`/settings/events` says that the [list](security-events.md#the-list) is not available. `/settings` shows
 **People** to a person who may open it, else **Account**. A changed role shows at the next load of
 the page.
 

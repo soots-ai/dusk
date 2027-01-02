@@ -1,6 +1,4 @@
 {
-  "passkeys.attention.title": "Vraagt aandacht",
-  "passkeys.attention.one-item": "1 melding",
   "passkeys.backup.title": "Voeg een reservepasskey toe",
   "passkeys.backup.text": "Je hebt één passkey. Raak je die kwijt, dan kun je niet inloggen.",
   "passkeys.add": "Passkey toevoegen",

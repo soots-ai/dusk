@@ -3,7 +3,9 @@
 
 use std::cmp::Ordering;
 
-use leptos::{prelude::*, text_prop::TextProp};
+use leptos::{ev::MouseEvent, prelude::*, text_prop::TextProp};
+use wasm_bindgen::JsCast;
+use web_sys::Element;
 
 /// What one cell says, for sorting and searching.
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +121,10 @@ pub fn Table(
     /// The text in the search field. Given by a caller that wants to set or read it.
     #[prop(optional)]
     query: RwSignal<String>,
+    /// Runs with the place of a row, in `rows`, that is clicked beside its controls. A cell
+    /// holds a control that does the same for the keyboard.
+    #[prop(optional)]
+    on_row_press: Option<Callback<usize>>,
 ) -> impl IntoView {
     let searches = search.is_some();
     // Only a table that asks for sorting or searching differs from a plain one.
@@ -182,7 +188,10 @@ pub fn Table(
                         </thead>
                         <tbody>
                             {move || content.with(|content| {
-                                content.as_ref().ok().map(|places| body_rows(rows, places))
+                                content
+                                    .as_ref()
+                                    .ok()
+                                    .map(|places| body_rows(rows, places, on_row_press))
                             })}
                         </tbody>
                     </table>
@@ -194,7 +203,15 @@ pub fn Table(
             match search.clone() {
                 // Together, so that the field keeps its distance wherever the table stands.
                 Some(search) => view! {
-                    <div class="table-searched">{search_field(search, query)} {table}</div>
+                    <div class="table-searched">
+                        <SearchField
+                            label=search.label
+                            placeholder=search.placeholder
+                            value=query
+                            on_input=move |text| query.set(text)
+                        />
+                        {table}
+                    </div>
                 }
                 .into_any(),
                 None => table.into_any(),
@@ -203,11 +220,23 @@ pub fn Table(
     }
 }
 
-/// The field that narrows the rows to those that contain what is typed in it.
-fn search_field(search: Search, query: RwSignal<String>) -> impl IntoView {
-    let Search {
-        label, placeholder, ..
-    } = search;
+/// A field to search a table with. A table with a search has one; a caller that does the search
+/// itself puts one where it wants it.
+#[component]
+pub fn SearchField(
+    /// The accessible name.
+    #[prop(into)]
+    label: TextProp,
+    /// Shown while the field is empty.
+    #[prop(into)]
+    placeholder: TextProp,
+    /// The text in the field. The caller keeps it.
+    #[prop(into)]
+    value: Signal<String>,
+    /// Runs with the whole text after each change the person makes.
+    #[prop(into)]
+    on_input: Callback<String>,
+) -> impl IntoView {
     view! {
         <input
             type="search"
@@ -215,9 +244,9 @@ fn search_field(search: Search, query: RwSignal<String>) -> impl IntoView {
             autocomplete="off"
             aria-label=move || label.get()
             placeholder=move || placeholder.get()
-            value=query.get_untracked()
-            prop:value=move || query.get()
-            on:input=move |event| query.set(event_target_value(&event))
+            value=value.get_untracked()
+            prop:value=move || value.get()
+            on:input=move |event| on_input.run(event_target_value(&event))
         />
     }
 }
@@ -300,19 +329,51 @@ fn shown_rows(count: usize, values: &[Vec<Value>], query: &str, sort: Option<Sor
     places
 }
 
-fn body_rows(rows: Signal<Vec<Vec<ViewFn>>>, places: &[usize]) -> impl IntoView {
+fn body_rows(
+    rows: Signal<Vec<Vec<ViewFn>>>,
+    places: &[usize],
+    on_row_press: Option<Callback<usize>>,
+) -> impl IntoView {
     let rows = rows.get();
     places
         .iter()
-        .filter_map(|&at| rows.get(at))
-        .map(|cells| {
+        .filter_map(|&at| Some((at, rows.get(at)?)))
+        .map(|(at, cells)| {
             let cells = cells
                 .iter()
                 .map(|cell| view! { <td>{cell.run()}</td> })
                 .collect_view();
-            view! { <tr>{cells}</tr> }
+            match on_row_press {
+                Some(press) => view! {
+                    <tr
+                        data-opens=""
+                        on:click=move |event| {
+                            if !on_control(&event) {
+                                press.run(at);
+                            }
+                        }
+                    >
+                        {cells}
+                    </tr>
+                }
+                .into_any(),
+                None => view! { <tr>{cells}</tr> }.into_any(),
+            }
         })
         .collect_view()
+}
+
+/// Whether the click was on something that does its own work.
+fn on_control(event: &MouseEvent) -> bool {
+    event
+        .target()
+        .and_then(|target| target.dyn_into::<Element>().ok())
+        .is_some_and(|target| {
+            // A control, or what it holds.
+            target
+                .matches("a, a *, button, button *, input, select, textarea, label, label *")
+                .unwrap_or(false)
+        })
 }
 
 #[cfg(test)]
@@ -616,6 +677,30 @@ mod tests {
         let html = render_suppliers(5, None, "", true);
         for absent in ["<input", "<table", "Suppliers", "Search"] {
             assert!(!html.contains(absent), "{html}");
+        }
+    }
+
+    #[test]
+    fn search_field_on_its_own_holds_the_callers_text_and_names() {
+        let owner = Owner::new();
+        let html = owner.with(|| {
+            view! {
+                <SearchField
+                    label="Search risks"
+                    placeholder="Code or state"
+                    value="open".to_string()
+                    on_input=|_: String| {}
+                />
+            }
+            .to_html()
+        });
+        for part in [
+            r#"type="search""#,
+            r#"aria-label="Search risks""#,
+            r#"placeholder="Code or state""#,
+            r#"value="open""#,
+        ] {
+            assert!(html.contains(part), "{html}");
         }
     }
 

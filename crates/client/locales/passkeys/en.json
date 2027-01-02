@@ -1,6 +1,4 @@
 {
-  "passkeys.attention.title": "Needs attention",
-  "passkeys.attention.one-item": "1 item",
   "passkeys.backup.title": "Add a backup passkey",
   "passkeys.backup.text": "You have one passkey. If you lose it, you cannot sign in.",
   "passkeys.add": "Add passkey",

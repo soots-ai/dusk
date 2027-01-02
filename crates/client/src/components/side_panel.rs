@@ -27,6 +27,8 @@ pub struct Back {
 
 impl Back {
     /// `label` is the text of the back button, which is also its accessible name.
+    // No screen leads back in a panel yet.
+    #[cfg(any(feature = "gallery", test))]
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -35,6 +37,7 @@ impl Back {
     }
 
     /// A text beside the button, such as how many steps lead back.
+    #[cfg(any(feature = "gallery", test))]
     pub fn steps(mut self, text: impl Into<String>) -> Self {
         self.steps = Some(text.into());
         self
@@ -203,7 +206,18 @@ fn OpenPanel(
     // A click on the dimmed page is one that starts and ends on the dialog itself: the panel's
     // content covers it.
     let on_dimmed = StoredValue::new(false);
+    // The second click of a double click that opened the panel lands in it, where it must do
+    // nothing: only clicks that began here count.
+    let pressed = StoredValue::new(false);
+    let second_click = move |event: MouseEvent| {
+        if event.detail() > 1 && !pressed.get_value() {
+            event.stop_propagation();
+        }
+    };
     let mousedown = move |event: MouseEvent| {
+        if event.detail() <= 1 {
+            pressed.set_value(true);
+        }
         let dimmed = on_itself(&event);
         on_dimmed.set_value(dimmed);
         if dimmed {
@@ -246,6 +260,7 @@ fn OpenPanel(
             on:mousedown=mousedown
             on:mouseup=mouseup
             on:click=click
+            on:click:capture=second_click
             on:focusout=keep_focus
         >
             <div class="side-panel-head">

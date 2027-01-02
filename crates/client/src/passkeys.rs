@@ -1,4 +1,4 @@
-//! The person's passkeys: the reminder on the overview to add a backup, and the row in the
+//! The person's passkeys: the entry on the overview to add a backup, and the row in the
 //! account. The identity provider says how many there are, and new ones are added on its account
 //! page: Dusk registers none itself. See `docs/sign-in.md`.
 
@@ -10,10 +10,7 @@ use leptos::{ev, prelude::*, task::spawn_local};
 use serde::Deserialize;
 
 use crate::{
-    components::{
-        button::{Button, ButtonKind},
-        card::Card,
-    },
+    components::button::{Button, ButtonKind},
     i18n::t,
     icons::Icon,
     sign_in::{SessionCheck, LIMIT_MS},
@@ -120,34 +117,23 @@ fn AddPasskey(kind: ButtonKind) -> impl IntoView {
     }
 }
 
-/// The card of what needs the person's attention. It is there while they have one passkey, and
-/// cannot be dismissed.
-#[component]
-pub fn Attention() -> impl IntoView {
+/// Whether the person has one passkey, which the overview asks them to change.
+pub fn needs_backup() -> Memo<bool> {
     let count = count();
-    let one = Memo::new(move |_| count.get() == Count::Known(1));
+    Memo::new(move |_| count.get() == Count::Known(1))
+}
 
-    move || {
-        one.get().then(|| {
-            view! {
-                <div class="attention">
-                    <Card
-                        title=t("passkeys.attention.title")
-                        description=Some(t("passkeys.attention.one-item"))
-                    >
-                        <div class="list">
-                            <div class="li">
-                                <div class="t">
-                                    <b>{t("passkeys.backup.title")}</b>
-                                    <span>{t("passkeys.backup.text")}</span>
-                                </div>
-                                <AddPasskey kind=ButtonKind::Outlined/>
-                            </div>
-                        </div>
-                    </Card>
-                </div>
-            }
-        })
+/// The entry of the overview's card that asks for a second passkey. It cannot be dismissed.
+#[component]
+pub fn BackupEntry() -> impl IntoView {
+    view! {
+        <li>
+            <div class="attention-text">
+                {t("passkeys.backup.title")}
+                <span class="task-note">{t("passkeys.backup.text")}</span>
+            </div>
+            <AddPasskey kind=ButtonKind::Outlined/>
+        </li>
     }
 }
 

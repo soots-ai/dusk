@@ -20,7 +20,7 @@ use uuid::Uuid;
 use super::{Area, Server};
 use crate::{
     refusal::{self, Guard},
-    registry::{self, RecordRef, RecordType, Registration},
+    registry::{self, RecordRef, RecordType, Registration, WORKSPACE},
     sign_in::{self, Unavailable},
 };
 
@@ -29,8 +29,6 @@ pub const AREA: Area = Area {
     ..Area::EMPTY
 };
 
-/// The one workspace of the deployment. There is no record of it yet.
-const WORKSPACE: Uuid = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0001);
 /// The most characters a name and a description can have.
 const NAME_LIMIT: usize = 200;
 const DESCRIPTION_LIMIT: usize = 10_000;
@@ -133,6 +131,8 @@ struct Item {
     description: String,
     criticality: String,
     lifecycle: String,
+    /// The owner that the resource registry names.
+    owner: String,
     created_by: String,
     /// The day in UTC, as `YYYY-MM-DD`.
     created_on: String,
@@ -142,11 +142,14 @@ struct Item {
 
 const ITEMS: &str = "SELECT record.id, record.kind, record.name, record.description, \
             record.criticality, record.lifecycle, \
-            creator.email AS created_by, \
+            owner.email AS owner, creator.email AS created_by, \
             to_char(record.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS created_on, \
             changer.email AS changed_by, \
             to_char(record.changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS changed_on \
      FROM inventory_record record \
+     JOIN resource_registry registry \
+       ON registry.record_type = record.kind AND registry.record_id = record.id \
+     JOIN person owner ON owner.id = registry.owner_id \
      JOIN person creator ON creator.id = record.created_by \
      JOIN person changer ON changer.id = record.changed_by";
 

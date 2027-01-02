@@ -18,6 +18,19 @@ pub struct Area {
     pub pages: fn() -> Vec<AnyNestedRoute>,
     /// Its screen at a path and query, without the navigation and without asking for a session.
     pub screen: fn(&str, &str) -> Option<AnyView>,
+    /// What it adds to a record that is open, below the summary. Nothing when it has no relation
+    /// to the record.
+    pub record_section: fn(&OpenRecord) -> Option<AnyView>,
+}
+
+/// A record that is open, in its window or on its page.
+// No area of the program reads it yet.
+#[allow(dead_code)]
+pub struct OpenRecord {
+    /// The register it is in, by the address under which its records have their pages, such as
+    /// `/registers/inventory`.
+    pub register: &'static str,
+    pub id: String,
 }
 
 impl Area {
@@ -26,6 +39,7 @@ impl Area {
         link: None,
         pages: Vec::new,
         screen: |_, _| None,
+        record_section: |_| None,
     };
 }
 
@@ -67,6 +81,8 @@ macro_rules! areas {
     };
 }
 
+pub use security_events::SecurityEvents;
+
 // One line for each area.
 areas! {
     overview,
@@ -78,5 +94,7 @@ areas! {
     sign_in,
     gallery,
     test_action,
+    security_events,
+    records,
     passkeys,
 }
