@@ -1,5 +1,11 @@
 {
   "nav.procedures": "Procedures",
+  "procedures.yours.title": "Jouw procedures",
+  "procedures.yours.none": "Nog niets gestart",
+  "procedures.yours.empty": "Je hebt nog geen procedure gestart.",
+  "procedures.available.title": "Beschikbaar om te starten",
+  "procedures.available.install": "Installeer er meer via Instellingen, Procedurepakketten.",
+  "procedures.available.ask": "Een beheerder kan meer procedurepakketten installeren.",
   "procedures.help.intro": "Een procedure is een begeleid stuk werk uit een procedurepakket.",
   "procedures.help.checklist.title": "Checklist",
   "procedures.help.checklist.text": "De werkpakketten in fasen, elk met stappen en een eigenaar. Door stappen af te vinken boek je voortgang.",
