@@ -1561,6 +1561,11 @@ main:focus-visible,
   color: var(--color-muted);
 }
 
+/* Before the server has said who the person is, it is all there is: in the middle. */
+body > .loading {
+  flex: 1;
+}
+
 /* The states of a page, below its heading or a card. */
 .page-title ~ :is(.loading, .empty-state, .banner),
 .needs-attention ~ :is(.loading, .empty-state, .banner) {

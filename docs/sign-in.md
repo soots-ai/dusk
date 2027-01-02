@@ -6,9 +6,11 @@ client never gets a token: the browser holds one cookie.
 
 ## What happens
 
-1. The web client asks `GET /api/session`. Without a session it goes to `/signin`.
-2. The button leads to `/api/sign-in`, which sends the browser to the identity provider under
-   `/auth/v1/`.
+1. The web client asks `GET /api/session`. Until it has the answer it only says that it is
+   loading: nothing of the workspace shows. Without a session it goes to `/signin`.
+2. The button there leads to `/api/sign-in`, which sends the browser to the identity provider
+   under `/auth/v1/`. The button on `/signed-out`, after a session ended or expired, does the
+   same.
 3. The person signs in there. The identity provider sends the browser back to
    `/api/sign-in/callback`, the only address it accepts for Dusk.
 4. The server exchanges the code for tokens, checks them, and makes a session when an active
@@ -319,8 +321,8 @@ role shows at the next load of the page.
 
 ### When the server cannot check
 
-When the web client gets no usable answer, it shows Can't reach the server below the heading of the
-page, with a button Try again. That is so for a 503, for any other answer that is not in the table,
+When the web client gets no usable answer, it shows the page with Can't reach the server below its
+heading, with a button Try again. That is so for a 503, for any other answer that is not in the table,
 for a request that fails and when there is no answer within 15 seconds. The button asks again and
 goes where the answer says.
 
