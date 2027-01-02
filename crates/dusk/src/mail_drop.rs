@@ -1,8 +1,8 @@
 //! The mail drop of the image: a mail server on loopback that accepts every mail. The identity
 //! provider sends its mail there. With a mail server in the settings, the drop passes each mail
-//! on to it, and without one it discards the mail. While `dusk invite` runs, it also gets a copy
-//! of each mail, over a connection of its own to the drop, and the mail to the person it invites
-//! goes nowhere else.
+//! on to it, and without one it discards the mail. While `dusk invite` or `dusk recover` runs, that
+//! command also gets a copy of each mail, over a connection of its own to the drop, and the mail
+//! to the person it invites or recovers goes nowhere else.
 
 use std::{
     io,
@@ -40,7 +40,7 @@ struct Shared {
     key: PathBuf,
     /// Where mail goes on to.
     smtp: Option<Arc<Smtp>>,
-    /// The addresses whose next mail a `dusk invite` keeps to itself.
+    /// The addresses whose next mail a `dusk invite` or a `dusk recover` keeps to itself.
     held: Mutex<Vec<String>>,
 }
 

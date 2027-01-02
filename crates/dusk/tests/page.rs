@@ -213,6 +213,26 @@ fn an_unknown_address_under_api_is_not_found() {
 }
 
 #[test]
+fn recovery_has_no_address() {
+    let (listen, _server) = common::start("127.0.0.1", WAIT, None, |listen| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dusk"));
+        command.args(["--listen", &listen.to_string()]);
+        command.args(["--identity-provider", "127.0.0.1:9"]);
+        command
+    });
+    // `dusk recover` takes access to the host.
+    for path in ["/api/recover", "/api/recovery"] {
+        for method in ["GET", "POST"] {
+            let answer = request(listen, method, path);
+            assert!(
+                answer.starts_with("HTTP/1.1 404"),
+                "{method} {path}: {answer}"
+            );
+        }
+    }
+}
+
+#[test]
 fn every_address_has_its_status_and_body_and_a_line_in_the_log() {
     const NOT_FOUND: &str = "Not found.\n";
     const NO_PROVIDER: &str = "The identity provider is not reachable.\n";

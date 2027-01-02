@@ -132,6 +132,38 @@ fn image_ends_when_the_database_ends() {
     image_ends_when_a_part_ends("postgres", "rauthy");
 }
 
+#[test]
+fn the_recovery_key_has_three_rights_and_one_reader() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let _image = start_image(folder);
+    process_of(folder, "rauthy");
+
+    let identity = folder.join("data/identity");
+    let file = identity.join("keys/dusk-recovery");
+    for path in [&folder.join("data"), &identity.join("keys"), &file] {
+        let mode = fs::metadata(path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0, "others can use {}", path.display());
+    }
+    let key = fs::read_to_string(file).unwrap();
+    let value = key.trim_end().strip_prefix("dusk-recovery$").unwrap();
+    assert!(!value.is_empty());
+
+    // What the identity provider gets at its first start.
+    let keys = fs::read_to_string(identity.join("bootstrap/api_keys.json")).unwrap();
+    let keys: Vec<serde_json::Value> = serde_json::from_str(&keys).unwrap();
+    let named = keys.iter().filter(|key| key["name"] == "dusk-recovery");
+    let wanted = serde_json::json!({
+        "name": "dusk-recovery",
+        "secret": { "Plain": value },
+        "access": [
+            { "group": "Users", "access_rights": ["read", "delete"] },
+            { "group": "Sessions", "access_rights": ["delete"] },
+        ],
+    });
+    assert_eq!(named.collect::<Vec<_>>(), [&wanted]);
+}
+
 /// Sends one mail to the mail drop of the image, and says whether it was accepted.
 fn mail_is_accepted() -> io::Result<bool> {
     let stream = TcpStream::connect("127.0.0.1:8025")?;

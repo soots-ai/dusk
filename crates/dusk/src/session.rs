@@ -52,6 +52,8 @@ pub enum End {
     MfaMissing,
     /// The person signed out.
     SignedOut,
+    /// `dusk recover` was run for the person.
+    Recovery,
 }
 
 impl End {
@@ -65,6 +67,7 @@ impl End {
             Self::RefreshRefused => "refresh_refused",
             Self::MfaMissing => "mfa_missing",
             Self::SignedOut => "signed_out",
+            Self::Recovery => "recovery",
         }
     }
 }
@@ -356,6 +359,25 @@ pub async fn ended_at_provider(
     )
     .bind(&end.session)
     .bind(&end.refresh_token)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Ends every session of the person. An end that is there already stays.
+pub async fn end_all(
+    connection: &mut PgConnection,
+    person: Uuid,
+    why: End,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE session SET ended_at = LEAST(expires_at, clock_timestamp()), \
+         end_reason = CASE WHEN expires_at <= clock_timestamp() THEN $2 ELSE $3 END \
+         WHERE person_id = $1 AND ended_at IS NULL",
+    )
+    .bind(person)
+    .bind(End::Expired.reason())
+    .bind(why.reason())
     .execute(connection)
     .await?;
     Ok(())
