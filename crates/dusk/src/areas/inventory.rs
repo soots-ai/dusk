@@ -4,7 +4,10 @@
 use std::{collections::HashSet, future::Future, sync::Arc};
 
 use axum::{
-    extract::{rejection::JsonRejection, Path, State},
+    extract::{
+        rejection::{JsonRejection, QueryRejection},
+        Path, Query, State,
+    },
     http::StatusCode,
     response::Response,
     routing::get,
@@ -13,7 +16,7 @@ use axum::{
 use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::{AssertSqlSafe, Connection, PgConnection};
+use sqlx::{types::Json as Stored, AssertSqlSafe, Connection, PgConnection};
 use tokio::time::timeout;
 use uuid::Uuid;
 
@@ -32,6 +35,10 @@ pub const AREA: Area = Area {
 /// The most characters a name and a description can have.
 const NAME_LIMIT: usize = 200;
 const DESCRIPTION_LIMIT: usize = 10_000;
+/// How many records one answer of the list holds at most.
+const PAGE: usize = 50;
+/// What a saved view of this list is kept under.
+const LIST: &str = "inventory";
 
 const fn record_type(name: &'static str) -> RecordType {
     RecordType {
@@ -46,7 +53,7 @@ const THIRD_PARTY: RecordType = record_type("third_party");
 const DATA: RecordType = record_type("data");
 const OPERATION: RecordType = record_type("operation");
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Kind {
     System,
@@ -66,7 +73,7 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Criticality {
     High,
@@ -122,6 +129,74 @@ struct New {
     fields: Fields,
 }
 
+/// Which way the list is sorted by name.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Order {
+    Asc,
+    Desc,
+}
+
+/// What the list is narrowed to and how it is sorted, as a request asks for it and as a person
+/// keeps it for next time. What is not given narrows nothing.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+struct View {
+    /// A part of the name, whatever the letter case. No sign in it means anything else.
+    search: String,
+    #[serde(rename = "type")]
+    kind: Option<Kind>,
+    criticality: Option<Criticality>,
+    /// By name. Without it the oldest record comes first.
+    order: Option<Order>,
+}
+
+impl View {
+    /// The records of `items`, which come oldest first, that this view shows, in its order.
+    fn apply(&self, mut items: Vec<Item>) -> Vec<Item> {
+        let search = self.search.to_lowercase();
+        items.retain(|item| {
+            self.kind
+                .is_none_or(|kind| item.kind == kind.record_type().name)
+                && self
+                    .criticality
+                    .is_none_or(|criticality| item.criticality == criticality.stored())
+                && item.name.to_lowercase().contains(&search)
+        });
+        if let Some(order) = self.order {
+            // The id decides between equal names, so that pages do not repeat or miss one.
+            items.sort_by_cached_key(|item| (item.name.to_lowercase(), item.id));
+            if matches!(order, Order::Desc) {
+                items.reverse();
+            }
+        }
+        items
+    }
+}
+
+/// Where an answer of the list starts: the number of records before it.
+#[derive(Deserialize)]
+struct Start {
+    #[serde(default)]
+    from: usize,
+}
+
+/// A part of the list, and how many records there are. Only records that the person may view
+/// are in it and are counted.
+#[derive(Serialize)]
+struct Listed {
+    items: Vec<Item>,
+    /// How many records match the view. Left out when none does.
+    #[serde(skip_serializing_if = "none_match")]
+    matched: usize,
+    /// How many records there are, whatever the view.
+    total: usize,
+}
+
+fn none_match(matched: &usize) -> bool {
+    *matched == 0
+}
+
 /// A record as the register shows it. A person is named by email address.
 #[derive(Serialize, sqlx::FromRow)]
 struct Item {
@@ -156,14 +231,25 @@ const ITEMS: &str = "SELECT record.id, record.kind, record.name, record.descript
 fn routes(server: &Server) -> Router {
     Router::new()
         .route("/api/inventory", get(list).post(add))
+        .route("/api/inventory/saved-view", get(saved).put(save).delete(clear))
         .route("/api/inventory/{id}", get(open).put(edit))
         .with_state(Guard::shipped(Arc::clone(&server.sign_in)))
 }
 
-/// `GET /api/inventory`: the records that the person may view, oldest first.
-async fn list(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Response> {
+/// `GET /api/inventory`: the records that the person may view, narrowed and sorted as the query
+/// asks, at most [`PAGE`] of them from `from` on.
+async fn list(
+    State(guard): State<Guard>,
+    jar: CookieJar,
+    view: Result<Query<View>, QueryRejection>,
+    start: Result<Query<Start>, QueryRejection>,
+) -> Result<Response, Response> {
     let person = guard.sign_in.signed_in(&jar).await?;
     guard.require(person.id, "view").await?;
+    let (Ok(Query(view)), Ok(Query(Start { from }))) = (view, start) else {
+        let why = "Not a view of the list.\n";
+        return Err(sign_in::private((StatusCode::BAD_REQUEST, why)));
+    };
     let items = within(async {
         let (_turn, mut connection) = guard.sign_in.connect().await?;
         let mut visible = HashSet::new();
@@ -188,7 +274,85 @@ async fn list(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Re
         Ok(items)
     })
     .await?;
-    Ok(sign_in::private(Json(items)))
+    let total = items.len();
+    let items = view.apply(items);
+    let listed = Listed {
+        matched: items.len(),
+        items: items.into_iter().skip(from).take(PAGE).collect(),
+        total,
+    };
+    Ok(sign_in::private(Json(listed)))
+}
+
+/// `GET /api/inventory/saved-view`: the view that the person saved, or `null`.
+async fn saved(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Response> {
+    let person = guard.sign_in.signed_in(&jar).await?;
+    guard.require(person.id, "view").await?;
+    let view = within(async {
+        let (_turn, mut connection) = guard.sign_in.connect().await?;
+        let view: Option<Stored<serde_json::Value>> = sqlx::query_scalar(
+            "SELECT view FROM saved_list_view WHERE person_id = $1 AND list = $2",
+        )
+        .bind(person.id)
+        .bind(LIST)
+        .fetch_optional(&mut connection)
+        .await?;
+        let _ = connection.close().await;
+        // One that can no longer be read is as good as none.
+        Ok(view.and_then(|Stored(view)| serde_json::from_value::<View>(view).ok()))
+    })
+    .await?;
+    Ok(sign_in::private(Json(view)))
+}
+
+/// `PUT /api/inventory/saved-view`: keeps the view for the person who asks, and no one else.
+async fn save(
+    State(guard): State<Guard>,
+    jar: CookieJar,
+    body: Result<Json<View>, JsonRejection>,
+) -> Result<Response, Response> {
+    let person = guard.sign_in.signed_in(&jar).await?;
+    guard.require(person.id, "view").await?;
+    let view = read(body)?;
+    // No name is longer, and PostgreSQL stores no zero character.
+    if view.search.chars().count() > NAME_LIMIT || view.search.contains('\0') {
+        let body = Json(json!({ "reason": "unreadable_text" }));
+        return Err(sign_in::private((StatusCode::UNPROCESSABLE_ENTITY, body)));
+    }
+    within(async {
+        let (_turn, mut connection) = guard.sign_in.connect().await?;
+        sqlx::query(
+            "INSERT INTO saved_list_view (person_id, list, view) VALUES ($1, $2, $3) \
+             ON CONFLICT (person_id, list) DO UPDATE SET view = excluded.view",
+        )
+        .bind(person.id)
+        .bind(LIST)
+        .bind(Stored(&view))
+        .execute(&mut connection)
+        .await?;
+        let _ = connection.close().await;
+        Ok(())
+    })
+    .await?;
+    Ok(sign_in::private(Json(view)))
+}
+
+/// `DELETE /api/inventory/saved-view`: forgets what the person who asks saved.
+async fn clear(State(guard): State<Guard>, jar: CookieJar) -> Result<Response, Response> {
+    let person = guard.sign_in.signed_in(&jar).await?;
+    guard.require(person.id, "view").await?;
+    within(async {
+        let (_turn, mut connection) = guard.sign_in.connect().await?;
+        sqlx::query("DELETE FROM saved_list_view WHERE person_id = $1 AND list = $2")
+            .bind(person.id)
+            .bind(LIST)
+            .execute(&mut connection)
+            .await?;
+        let _ = connection.close().await;
+        Ok(())
+    })
+    .await?;
+    Ok(sign_in::private(Json(None::<View>)))
 }
 
 /// `POST /api/inventory`: adds a record and registers it.
