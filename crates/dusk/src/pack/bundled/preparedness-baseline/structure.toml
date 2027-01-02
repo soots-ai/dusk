@@ -1,0 +1,91 @@
+[[phase]]
+id = "insight"
+title = "phase.insight.title"
+
+[[phase]]
+id = "preparedness"
+title = "phase.preparedness.title"
+
+[[phase]]
+id = "reduce_risk"
+title = "phase.reduce_risk.title"
+
+[[work_area]]
+id = "quick_wins"
+phase = "insight"
+title = "area.quick_wins.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "self_check"
+phase = "insight"
+title = "area.self_check.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "data_map"
+phase = "insight"
+title = "area.data_map.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "suppliers_access"
+phase = "insight"
+title = "area.suppliers_access.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "contracts_law"
+phase = "insight"
+title = "area.contracts_law.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "incident_procedure"
+phase = "preparedness"
+title = "area.incident_procedure.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "exercise"
+phase = "preparedness"
+title = "area.exercise.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "retention"
+phase = "reduce_risk"
+title = "area.retention.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "logging_backups"
+phase = "reduce_risk"
+title = "area.logging_backups.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"
+
+[[work_area]]
+id = "embedding"
+phase = "reduce_risk"
+title = "area.embedding.title"
+kind = "note"
+capability = "edit_records"
+done_when = "done"

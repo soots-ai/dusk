@@ -1,0 +1,6 @@
+schema = 1
+name = "Preparedness baseline"
+version = "1.0.0"
+author = "Dusk"
+description = "pack.description"
+default_language = "en"
