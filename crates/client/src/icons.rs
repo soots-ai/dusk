@@ -63,6 +63,7 @@ pub enum Icon {
     Terminal,
     Copy,
     CircleQuestionMark,
+    Link,
     Menu,
     #[cfg(feature = "gallery")]
     TriangleAlert,
@@ -215,6 +216,10 @@ impl Icon {
                 Path("m21.854 2.147-10.94 10.939"),
             ],
             Self::Terminal => &[Path("M12 19h8"), Path("m4 17 6-6-6-6")],
+            Self::Link => &[
+                Path("M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"),
+                Path("M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"),
+            ],
             Self::Copy => &[
                 Path("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"),
                 Path("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"),

@@ -314,8 +314,8 @@ impl Inventory {
 #[component]
 pub(super) fn Panel(
     inventory: Inventory,
-    /// How many risks there are, once that is known.
-    risks: Signal<Option<u32>>,
+    /// How many records the other registers have, once that is known.
+    others: Signal<Option<u32>>,
     /// Runs with the supplier on whose row a risk is to be added.
     on_risk: Callback<Source>,
 ) -> impl IntoView {
@@ -414,7 +414,7 @@ pub(super) fn Panel(
                 // Of an organization without any record, the page says what it waits for.
                 view! {
                     {move || {
-                        if risks.get().is_some_and(|risks| risks > 0) {
+                        if others.get().is_some_and(|others| others > 0) {
                             table().into_any()
                         } else {
                             view! { <NoPack/> }.into_any()

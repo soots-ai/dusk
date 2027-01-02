@@ -170,6 +170,7 @@
   --width-panel: 500px;
   /* The widest the page of one record grows. */
   --width-record: 760px;
+  --width-link-kind: 78px;
   --letter-spacing-title: -0.03em;
   --shadow-panel: -8px 0 30px var(--color-panel-shadow);
   /* A button: its height and the room at its sides, and those of the small one. */
