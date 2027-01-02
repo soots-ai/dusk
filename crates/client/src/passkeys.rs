@@ -21,7 +21,7 @@ const ACCOUNT_PAGE: &str = "/auth/v1/account";
 
 /// How many passkeys the person has, as far as the client knows.
 #[derive(Clone, Copy, PartialEq)]
-enum Count {
+pub enum Count {
     /// No answer yet.
     Asking,
     /// The server could not say.
@@ -46,7 +46,7 @@ async fn ask_server() -> Option<u32> {
 }
 
 /// The number of passkeys, asked now and again each time the person returns to the page.
-fn count() -> ReadSignal<Count> {
+pub fn count() -> ReadSignal<Count> {
     let (count, set_count) = signal(Count::Asking);
     // Only the answer to the newest question counts.
     let newest = StoredValue::new(0_u32);
@@ -115,12 +115,6 @@ fn AddPasskey(kind: ButtonKind) -> impl IntoView {
             }
         />
     }
-}
-
-/// Whether the person has one passkey, which the overview asks them to change.
-pub fn needs_backup() -> Memo<bool> {
-    let count = count();
-    Memo::new(move |_| count.get() == Count::Known(1))
 }
 
 /// The entry of the overview's card that asks for a second passkey. It cannot be dismissed.

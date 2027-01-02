@@ -16,7 +16,7 @@ use crate::{
     },
     i18n::{t, t_with},
     icons::Icon,
-    passkeys::{needs_backup, BackupEntry},
+    passkeys::{self, BackupEntry, Count},
     Page,
 };
 
@@ -51,19 +51,24 @@ fn NeedsAttention() -> impl IntoView {
         tasks.retain(|task| task.status == Status::blocked);
         tasks
     });
-    let backup = needs_backup();
+    let passkeys = passkeys::count();
+    let backup = Memo::new(move |_| passkeys.get() == Count::Known(1));
     let entries = Memo::new(move |_| blocked.with(Vec::len) + usize::from(backup.get()));
-    // An entry shows without waiting for the tasks, and also when they could not be had.
-    let loading = Signal::derive(move || {
-        (tasks.with(Option::is_none) && !backup.get()).then(|| t("overview.loading"))
-    });
     let failed = Memo::new(move |_| tasks.with(|tasks| matches!(tasks, Some(Err(_)))));
+    // An entry shows without waiting for the other answer, and also when the tasks could not be
+    // had.
+    let loading = Signal::derive(move || {
+        let waiting = tasks.with(Option::is_none) || passkeys.get() == Count::Asking;
+        (waiting && !failed.get() && entries.get() == 0).then(|| t("overview.loading"))
+    });
     let error =
         Signal::derive(move || (failed.get() && !backup.get()).then(|| t("overview.load-failed")));
     let none = Signal::derive(move || (entries.get() == 0).then(|| t("overview.attention.none")));
-    // A person who may not see tasks has none of those to attend to.
+    // No number is said while a part of it is not known. A person who may not see tasks has none
+    // of those to attend to.
     let count = Signal::derive(move || {
-        let known = tasks.with(|tasks| matches!(tasks, Some(Ok(_) | Err(Failure::NotAllowed))));
+        let known = tasks.with(|tasks| matches!(tasks, Some(Ok(_) | Err(Failure::NotAllowed))))
+            && matches!(passkeys.get(), Count::Known(_));
         known.then(|| match entries.get() {
             1 => t("overview.attention.one"),
             count => t_with("overview.attention.many", &[("count", &count.to_string())]),
