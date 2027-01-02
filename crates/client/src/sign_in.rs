@@ -104,7 +104,11 @@ enum Answer {
 }
 
 async fn ask_server() -> Answer {
-    let Ok(response) = gloo_net::http::Request::get("/api/session").send().await else {
+    // The limit cancels the request. The browser holds the next request for this address behind
+    // one that is left open, so that asking again would not get through.
+    let limit = web_sys::AbortSignal::timeout_with_u32(LIMIT_MS);
+    let request = gloo_net::http::Request::get("/api/session").abort_signal(Some(&limit));
+    let Ok(response) = request.send().await else {
         return Answer::Unusable;
     };
     let Ok(body) = response.json::<Reply>().await else {
@@ -179,10 +183,7 @@ impl SessionCheck {
     fn ask(self) {
         self.asking.set(true);
         spawn_local(async move {
-            let answer = match select(pin!(ask_server()), TimeoutFuture::new(LIMIT_MS)).await {
-                Either::Left((answer, _)) => answer,
-                Either::Right(_) => Answer::Unusable,
-            };
+            let answer = ask_server().await;
             self.asking.set(false);
             match answer {
                 Answer::SignedIn(person, held, language) => {
