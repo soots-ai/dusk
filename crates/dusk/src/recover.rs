@@ -526,6 +526,11 @@ async fn relink(
             .bind(person)
             .execute(&mut *transaction)
             .await?;
+        // Its links are told from those of a removed invitation by this.
+        sqlx::query("INSERT INTO recovery_account (account) VALUES ($1)")
+            .bind(account)
+            .execute(&mut *transaction)
+            .await?;
         transaction.commit().await
     };
     within(relinked).await

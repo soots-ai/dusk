@@ -64,6 +64,7 @@ struct Open {
     invited_at: f64,
     expires_at: f64,
     invited_by: Option<String>,
+    joined: bool,
     expired: bool,
     resend: bool,
     command: Option<String>,
@@ -572,11 +573,12 @@ fn row(page: Page, open: Open) -> Vec<ViewFn> {
         ViewFn::from(move || role.clone())
     };
     let status = {
-        let expired = open.expired;
+        let (joined, expired) = (open.joined, open.expired);
         ViewFn::from(move || {
-            let (text, kind) = match expired {
-                true => (t("invitations.status.expired"), BadgeKind::Bad),
-                false => (t("invitations.status.invited"), BadgeKind::Info),
+            let (text, kind) = match (joined, expired) {
+                (true, _) => (t("invitations.status.joined"), BadgeKind::Good),
+                (false, true) => (t("invitations.status.expired"), BadgeKind::Bad),
+                (false, false) => (t("invitations.status.invited"), BadgeKind::Info),
             };
             view! { <Badge text=text kind=kind/> }
         })
@@ -591,15 +593,21 @@ fn row(page: Page, open: Open) -> Vec<ViewFn> {
             true => "invitations.expired-at",
             false => "invitations.valid-until",
         };
-        let until = t_with(key, &[("date", &day_and_time(open.expires_at))]);
+        // A link that was used is no longer valid until any time.
+        let until = (!open.joined)
+            .then(|| t_with(key, &[("date", &day_and_time(open.expires_at))]));
         ViewFn::from(move || {
             view! {
                 {on.clone()}
-                <div class="invitation-sub">{until.clone()}</div>
+                {until.clone().map(|until| view! { <div class="invitation-sub">{until}</div> })}
             }
         })
     };
     let actions = ViewFn::from(move || {
+        // Nothing is left to do with an invitation that was accepted.
+        if open.joined {
+            return ().into_any();
+        }
         let resend = open.resend.then(|| {
             let (id, name) = (open.id.clone(), open.called());
             view! {
@@ -640,6 +648,7 @@ fn row(page: Page, open: Open) -> Vec<ViewFn> {
                 />
             </div>
         }
+        .into_any()
     });
     vec![person, role, status, invited, actions]
 }

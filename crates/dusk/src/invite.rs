@@ -139,12 +139,12 @@ pub async fn run(
 
 /// Makes the person invited at `email` active, with the account `account` at the identity
 /// provider `issuer`, when that is the account the invitation was made for. The caller has seen
-/// that the account has `passkeys` passkeys, none only while MFA is off. The first administrator
-/// gets that role.
+/// that the account has `passkeys` passkeys, none only while MFA is off. The person gets the role
+/// of the invitation, and a security event says so: both are committed or neither is.
 ///
-/// It is one statement, so an invitation joins once, also when `dusk invite` and a sign in come
-/// here at the same moment. `accepted` is how an earlier version marked an invitation of a person
-/// who had a passkey but did not join yet.
+/// One statement takes the invitation, so it joins once, also when `dusk invite` and a sign in
+/// come here at the same moment. `accepted` is how an earlier version marked an invitation of a
+/// person who had a passkey but did not join yet; such an invitation can name no account.
 pub async fn join(
     connection: &mut PgConnection,
     issuer: &str,
@@ -152,35 +152,51 @@ pub async fn join(
     account: &str,
     passkeys: i32,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query(
+    // Dropped without a commit, it is rolled back.
+    let mut transaction = connection.begin().await?;
+    let joined = sqlx::query_as::<_, (Uuid, Uuid, Option<String>)>(
         "WITH joined AS (\
              UPDATE invitation SET status = 'joined' \
              WHERE email = $1 AND status IN ('pending', 'accepted') \
-                 AND (account IS NULL OR account = $2) \
-             RETURNING id, becomes_first_administrator\
+                 AND (account = $2 OR (account IS NULL AND role IS NULL)) \
+             RETURNING id, becomes_first_administrator, CASE \
+                 WHEN becomes_first_administrator THEN 'administrator' ELSE role \
+             END AS role\
+         ), given AS (\
+             SELECT id, role FROM joined ORDER BY becomes_first_administrator DESC LIMIT 1\
          ), waiting AS (\
              DELETE FROM pending_person WHERE invitation_id IN (SELECT id FROM joined)\
          ), new AS (\
              INSERT INTO person (email, status, passkey_count) \
-             SELECT $1, 'active', $4 WHERE EXISTS (SELECT FROM joined) AND NOT EXISTS (\
+             SELECT $1, 'active', $4 FROM given WHERE NOT EXISTS (\
                  SELECT FROM person_identity WHERE issuer = $3 AND subject = $2\
              ) \
              RETURNING id\
          ), assigned AS (\
              INSERT INTO role_assignment (person_id, role) \
-             SELECT id, 'administrator' FROM new \
-             WHERE EXISTS (SELECT FROM joined WHERE becomes_first_administrator)\
+             SELECT new.id, given.role FROM new, given WHERE given.role IS NOT NULL\
+         ), linked AS (\
+             INSERT INTO person_identity (issuer, subject, person_id) \
+             SELECT $3, $2, id FROM new\
          ) \
-         INSERT INTO person_identity (issuer, subject, person_id) \
-         SELECT $3, $2, id FROM new",
+         SELECT new.id, given.id, given.role FROM new, given",
     )
     .bind(email)
     .bind(account)
     .bind(issuer)
     .bind(passkeys)
-    .execute(connection)
+    .fetch_optional(&mut *transaction)
     .await?;
-    Ok(())
+    if let Some((person, invitation, role)) = joined {
+        let accepted = Event {
+            action: security_events::INVITATION_ACCEPTED,
+            actor: Some(person),
+            initiator: None,
+            payload: json!({ "invitation": invitation, "role": role }),
+        };
+        security_events::write(&mut transaction, accepted).await?;
+    }
+    transaction.commit().await
 }
 
 /// Makes the invitation, or renews it, with a new link. Leaves nothing behind when it fails.
@@ -434,6 +450,19 @@ impl Accounts {
             return Err(format!("{email} has already set up an account"));
         }
         self.delete(&user_id(&user)?).await
+    }
+
+    /// The account `id`, when there is one. `id` must be letters and digits.
+    pub async fn account(&self, id: &str) -> Result<Option<Value>, String> {
+        let path = format!("/auth/v1/users/{id}");
+        let (status, user) = self.send(Method::GET, &path, "").await?;
+        match status {
+            StatusCode::NOT_FOUND => Ok(None),
+            StatusCode::OK => serde_json::from_slice(&user)
+                .map(Some)
+                .map_err(|_| "the identity provider gave no account".into()),
+            _ => Err(refused("look up the account", status)),
+        }
     }
 
     /// The account of `email`, when there is one.

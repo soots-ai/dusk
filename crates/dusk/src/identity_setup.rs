@@ -289,3 +289,81 @@ impl Provider {
         timeout(LIMIT, answer).await.ok()?
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use axum::{extract::Request, response::IntoResponse, Json, Router};
+    use serde_json::json;
+
+    use super::*;
+
+    /// The method, path and body of every change that the stand-in was asked for.
+    type Changes = Arc<Mutex<Vec<(String, String, Value)>>>;
+
+    /// A stand-in for the identity provider, which takes every change.
+    async fn stand_in() -> (Authority, Changes) {
+        let changes = Changes::default();
+        let kept = Arc::clone(&changes);
+        let app = Router::new().fallback(move |request: Request| {
+            let kept = Arc::clone(&kept);
+            async move {
+                let (parts, body) = request.into_parts();
+                let path = parts.uri.path().to_string();
+                if parts.method == Method::GET {
+                    return match path.as_str() {
+                        "/auth/v1/users" => Json(json!([])).into_response(),
+                        _ => Json(json!({ "id": CLIENT_ID })).into_response(),
+                    };
+                }
+                let body = to_bytes(body, ANSWER_LIMIT).await.unwrap();
+                let body = serde_json::from_slice(&body).unwrap_or_default();
+                let change = (parts.method.to_string(), path, body);
+                kept.lock().unwrap().push(change);
+                StatusCode::OK.into_response()
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        (address.parse().unwrap(), changes)
+    }
+
+    /// The identity provider's folder as image/start.sh makes it.
+    fn identity() -> tempfile::TempDir {
+        let folder = tempfile::tempdir().unwrap();
+        fs::create_dir(folder.path().join("keys")).unwrap();
+        for name in ["dusk-install", "dusk-password-policy", "dusk-mfa"] {
+            fs::write(folder.path().join("keys").join(name), format!("{name}$key")).unwrap();
+        }
+        fs::write(folder.path().join(PENDING), "").unwrap();
+        folder
+    }
+
+    /// Whether the last policy that was set lets any password be saved. A new one is needed
+    /// each time, so the changes are taken out.
+    fn a_password_fits(changes: &Changes) -> bool {
+        let changes = std::mem::take(&mut *changes.lock().unwrap());
+        let mut policies = changes
+            .iter()
+            .filter(|(method, path, _)| method == "PUT" && path == "/auth/v1/password_policy");
+        let (_, _, policy) = policies.next_back().expect("a password policy");
+        policy["length_min"].as_u64().unwrap() <= policy["length_max"].as_u64().unwrap()
+    }
+
+    #[tokio::test]
+    async fn no_password_fits_the_policy_while_mfa_is_required() {
+        let identity = identity();
+        let (address, changes) = stand_in().await;
+        run(identity.path().to_path_buf(), address.clone()).await;
+        assert!(!a_password_fits(&changes), "after the first start");
+
+        for (required, fits) in [(false, true), (true, false)] {
+            require_mfa(identity.path(), address.clone(), required)
+                .await
+                .unwrap();
+            assert_eq!(a_password_fits(&changes), fits, "MFA required: {required}");
+        }
+    }
+}
