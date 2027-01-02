@@ -41,6 +41,12 @@ the variable, and exits with code 1. Nothing else is started and no data is writ
 repeats the value. The same goes for an
 [external database that cannot be used](external-database.md#a-start-that-stops).
 
+A data folder that cannot be used stops the start too, with a line that names the folder and the
+cause. When the folder cannot be written to, give the user that Dusk runs as the right to write to
+it and to the folders in it. For another cause, such as a full disk, remove that cause. Then start
+Dusk again. For a setup that fails later, see
+[A first start that did not finish](image.md#a-first-start-that-did-not-finish).
+
 ## Logs
 
 The server, PostgreSQL and the identity provider write to the container's standard output, so

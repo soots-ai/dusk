@@ -55,15 +55,18 @@ pub async fn run(identity: PathBuf, identity_provider: Authority) {
     while !provider.healthy().await {
         sleep(PAUSE).await;
     }
-    let (not_yet, done) = if pending {
+    let (not_yet, done, recovery) = if pending {
         (
             "the identity provider is not set up yet",
             "the identity provider is set up",
+            // A start with a first start that did not finish begins it again.
+            ". If this goes on, start Dusk again: it then sets the identity provider up anew",
         )
     } else {
         (
             "the identity provider does not have the branding yet",
             "the branding of the identity provider is applied",
+            "",
         )
     };
     let mut reported = String::new();
@@ -73,7 +76,7 @@ pub async fn run(identity: PathBuf, identity_provider: Authority) {
         brand(&identity, &provider).await
     } {
         if failure != reported {
-            tracing::warn!("{not_yet}, trying again: could not {failure}");
+            tracing::warn!("{not_yet}, trying again: could not {failure}{recovery}");
             reported = failure;
         }
         sleep(PAUSE).await;
