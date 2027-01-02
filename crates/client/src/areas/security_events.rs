@@ -1,6 +1,6 @@
-//! The security events in the settings: the list and the check of the whole chain. The server
-//! searches, filters, sorts and checks: this says what is asked and shows the answer. See
-//! `docs/security-events.md`.
+//! The security events in the settings: the list, the check of the whole chain and the export of
+//! a checkpoint. The server searches, filters, sorts, checks and exports: this says what is asked
+//! and shows the answer. See `docs/security-events.md`.
 
 use std::pin::pin;
 
@@ -20,6 +20,7 @@ use crate::{
         card::Card,
         date_field::DateField,
         empty_state::EmptyState,
+        save_json,
         select::Select,
         table::{Direction, SearchField, Sort, Table},
         toast::{Toast, ToastStack},
@@ -34,6 +35,9 @@ const CONFIRMED_MS: u32 = 2_600;
 /// How long the page waits for a check of the whole chain, in milliseconds: longer than the
 /// server takes at most.
 const VERIFY_LIMIT_MS: u32 = 310_000;
+/// How long the page waits for a checkpoint, in milliseconds: longer than the server takes at
+/// most, so that it does not give up on an export that is then recorded.
+const EXPORT_LIMIT_MS: u32 = 35_000;
 
 pub const AREA: Area = Area {
     texts: [
@@ -152,6 +156,22 @@ enum Verdict {
     Verified(u64),
     Changed(i64),
     Gap(i64),
+}
+
+/// A checkpoint as the server gives it, and as the file holds it.
+#[derive(Deserialize, Serialize)]
+struct Checkpoint {
+    sequence: i64,
+    hash: String,
+    time: String,
+    exported_by: String,
+}
+
+/// Saves the checkpoint as a file. `false`: it could not.
+fn download(checkpoint: &Checkpoint) -> bool {
+    let name = format!("dusk-checkpoint-{}.json", checkpoint.sequence);
+    serde_json::to_string_pretty(checkpoint)
+        .is_ok_and(|file| save_json(&name, &format!("{file}\n")))
 }
 
 /// What a request led to.
@@ -318,7 +338,8 @@ fn store(person: &str, filters: Option<&Filters>) -> bool {
     }
 }
 
-/// What a toast says after the filters were kept or cleared, or after a check of the chain.
+/// What a toast says after the filters were kept or cleared, or after a check of the chain or an
+/// export.
 #[derive(Clone, Copy, PartialEq)]
 enum Said {
     Saved,
@@ -327,6 +348,8 @@ enum Said {
     NotRemoved,
     Checked(Verdict),
     NotChecked,
+    Exported,
+    NotExported,
 }
 
 impl Said {
@@ -343,13 +366,15 @@ impl Said {
             Self::Checked(Verdict::Changed(number)) => at("events.verify.changed", number),
             Self::Checked(Verdict::Gap(number)) => at("events.verify.gap", number),
             Self::NotChecked => t("events.verify.failed"),
+            Self::Exported => t("events.checkpoint.done"),
+            Self::NotExported => t("events.checkpoint.failed"),
         }
     }
 
     fn failed(self) -> bool {
         !matches!(
             self,
-            Self::Saved | Self::Cleared | Self::Checked(Verdict::Verified(_))
+            Self::Saved | Self::Cleared | Self::Checked(Verdict::Verified(_)) | Self::Exported
         )
     }
 }
@@ -515,6 +540,38 @@ fn List() -> impl IntoView {
                     let _ = window().location().replace(address);
                 }
                 Answer::Failed => say(Said::NotChecked),
+            }
+        });
+    });
+
+    let exporting = RwSignal::new(false);
+    let export = Callback::new(move |()| {
+        exporting.set(true);
+        said.set(None);
+        spawn_local(async move {
+            let request = gloo_net::http::Request::post("/api/security-events/checkpoint");
+            let answer = send::<Checkpoint>(request, EXPORT_LIMIT_MS).await;
+            // Nothing is there any more when the person left the page in the meantime.
+            if exporting.try_get_untracked().is_none() {
+                return;
+            }
+            exporting.set(false);
+            match answer {
+                Answer::Got(checkpoint) => {
+                    if download(&checkpoint) {
+                        say(Said::Exported);
+                    } else {
+                        say(Said::NotExported);
+                    }
+                    // The export is an event of the list.
+                    load();
+                }
+                Answer::Refused => refusal.set(true),
+                // Fails only for an address that is none, which these are not.
+                Answer::Leave(address) => {
+                    let _ = window().location().replace(address);
+                }
+                Answer::Failed => say(Said::NotExported),
             }
         });
     });
@@ -714,14 +771,25 @@ fn List() -> impl IntoView {
         view! {
             <div class="events-head">
                 <h2>{t("settings.events.title")}</h2>
-                <Button
-                    label=t("events.verify")
-                    icon=Icon::ShieldCheck
-                    small=true
-                    loading=verifying
-                    capability=Capability::ReadSecurityEvents
-                    on_press=verify
-                />
+                <div class="events-actions">
+                    <Button
+                        label=t("events.verify")
+                        icon=Icon::ShieldCheck
+                        small=true
+                        loading=verifying
+                        capability=Capability::ReadSecurityEvents
+                        on_press=verify
+                    />
+                    <Button
+                        label=t("events.checkpoint")
+                        icon=Icon::Download
+                        kind=ButtonKind::Quiet
+                        small=true
+                        loading=exporting
+                        capability=Capability::ReadSecurityEvents
+                        on_press=export
+                    />
+                </div>
             </div>
             <p class="events-description">{t("events.description")}</p>
             {toolbar()}

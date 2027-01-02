@@ -19,6 +19,7 @@ use crate::authorization::roles;
 pub const INVITATION_SENT: &str = "invitation.sent";
 pub const PERSON_SIGNED_IN: &str = "person.signed_in";
 pub const CHAIN_CHECKED: &str = "chain.checked";
+pub const CHECKPOINT_EXPORTED: &str = "checkpoint.exported";
 
 /// The database lock that lets one transaction at a time add to the chain.
 const LOCK: i64 = 0x6475_736b_6576_6e74;
@@ -40,24 +41,9 @@ pub async fn write(
     event: Event,
 ) -> Result<(), sqlx::Error> {
     let policy_version = policy_version()?;
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
-        .bind(LOCK)
-        .execute(&mut **transaction)
-        .await?;
-    // Read after the lock, so it sees what the writer before committed.
-    let last = sqlx::query_as::<_, (i64, Vec<u8>)>(
-        "SELECT sequence, hash FROM security_event ORDER BY sequence DESC LIMIT 1",
-    )
-    .fetch_optional(&mut **transaction)
-    .await?;
-    let (sequence, previous_hash) = match last {
-        Some((sequence, hash)) => (sequence + 1, hash),
-        None => (1, vec![0; 32]),
-    };
-
-    // Whole microseconds, which is what the database keeps.
-    let now = OffsetDateTime::now_utc();
-    let occurred_at = now - time::Duration::nanoseconds(i64::from(now.nanosecond() % 1000));
+    let (last, previous_hash) = newest(transaction).await?;
+    let sequence = last + 1;
+    let occurred_at = now();
     let initiator = event.initiator.filter(|id| Some(*id) != event.actor);
     let content = event.payload.to_string();
     let payload_hash = Sha256::digest(content.as_bytes()).to_vec();
@@ -105,6 +91,30 @@ pub async fn write(
         .execute(&mut **transaction)
         .await?;
     Ok(())
+}
+
+/// The number and the hash of the newest event, or 0 and 32 zero bytes without one. No other
+/// writer adds an event until the transaction ends.
+pub async fn newest(
+    transaction: &mut Transaction<'_, Postgres>,
+) -> Result<(i64, Vec<u8>), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(LOCK)
+        .execute(&mut **transaction)
+        .await?;
+    // Read after the lock, so it sees what the writer before committed.
+    let newest = sqlx::query_as::<_, (i64, Vec<u8>)>(
+        "SELECT sequence, hash FROM security_event ORDER BY sequence DESC LIMIT 1",
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(newest.unwrap_or_else(|| (0, vec![0; 32])))
+}
+
+/// The time now, in whole microseconds, which is what the database keeps.
+pub fn now() -> OffsetDateTime {
+    let now = OffsetDateTime::now_utc();
+    now - time::Duration::nanoseconds(i64::from(now.nanosecond() % 1000))
 }
 
 /// What a check of the chain found. A number that fails is the first one that does.
@@ -173,6 +183,16 @@ impl Link {
 /// Recomputes every hash of the chain and checks that no number is missing. It only reads, in one
 /// statement, so events that are written meanwhile are no part of it.
 pub async fn verify(connection: &mut PgConnection) -> Result<Verdict, sqlx::Error> {
+    let (verdict, _) = verify_through(connection, i64::MAX).await?;
+    Ok(verdict)
+}
+
+/// [`verify`] for the events up to the number `last`. Also gives the hash of the newest event
+/// that it found whole.
+pub async fn verify_through(
+    connection: &mut PgConnection,
+    last: i64,
+) -> Result<(Verdict, Vec<u8>), sqlx::Error> {
     // With the payloads too: one without its event shows that the event was removed.
     let mut links = sqlx::query_as::<_, Link>(
         "SELECT sequence, e.sequence IS NOT NULL AS recorded, \
@@ -180,23 +200,24 @@ pub async fn verify(connection: &mut PgConnection) -> Result<Verdict, sqlx::Erro
          actor_id::text AS actor, initiator_id::text AS initiator, action, policy_version, \
          payload_hash, previous_hash, hash, content \
          FROM security_event e FULL JOIN security_event_payload p USING (sequence) \
-         ORDER BY sequence",
+         WHERE sequence <= $1 ORDER BY sequence",
     )
+    .bind(last)
     .fetch(connection);
     let mut events = 0;
     let mut previous = vec![0; 32];
     while let Some(link) = links.try_next().await? {
         let expected = events + 1;
         if link.sequence > expected || !link.recorded {
-            return Ok(Verdict::Gap(expected));
+            return Ok((Verdict::Gap(expected), previous));
         }
         if link.sequence < expected || !link.fits(&previous) {
-            return Ok(Verdict::Changed(link.sequence));
+            return Ok((Verdict::Changed(link.sequence), previous));
         }
         events = expected;
         previous = link.hash.unwrap_or_default();
     }
-    Ok(Verdict::Verified(events))
+    Ok((Verdict::Verified(events), previous))
 }
 
 /// SHA-256 over the fields in their order, each after its length, so that no two lists of fields

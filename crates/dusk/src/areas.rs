@@ -90,4 +90,5 @@ areas! {
     inventory,
     test_routes,
     security_events,
+    checkpoints,
 }

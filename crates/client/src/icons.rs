@@ -31,6 +31,7 @@ pub enum Icon {
     Shield,
     ShieldCheck,
     ScrollText,
+    Download,
     BookOpen,
     Package,
     Info,
@@ -152,6 +153,11 @@ impl Icon {
                 Path("M15 8h-5"),
                 Path("M19 17V5a2 2 0 0 0-2-2H4"),
                 Path("M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"),
+            ],
+            Self::Download => &[
+                Path("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"),
+                Path("M7 10l5 5 5-5"),
+                Path("M12 15V3"),
             ],
             Self::BookOpen => &[
                 Path("M12 7v14"),

@@ -81,9 +81,23 @@ fn field_message(message: Signal<Option<String>>, id: String) -> impl IntoView {
     }
 }
 
-use leptos::prelude::*;
+use leptos::{html::A, prelude::*, tachys::html::element::ElementType, web_sys::HtmlAnchorElement};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Element, HtmlElement, NodeList};
+
+/// Has the browser save `text` as the JSON file `name`, through a link that is never on the
+/// page. `false`: the link could not be made.
+pub fn save_json(name: &str, text: &str) -> bool {
+    let link = document().create_element(A::TAG).ok();
+    let Some(link) = link.and_then(|link| link.dyn_into::<HtmlAnchorElement>().ok()) else {
+        return false;
+    };
+    let data = js_sys::encode_uri_component(text);
+    link.set_href(&format!("data:application/json;charset=utf-8,{data}"));
+    link.set_download(name);
+    link.click();
+    true
+}
 
 /// Whether a key is the repeat of an Enter that is held down. It must do nothing: the press that
 /// opened a dialog or a panel would otherwise press its first control. In a textarea it still adds
