@@ -46,6 +46,31 @@ From the first start on:
 An administrator can [turn MFA off](sign-in.md#turn-mfa-off-and-on), which lifts the first and the
 last of these until it is turned on again.
 
+### Colours, logo and icon
+
+The pages of the identity provider under `/auth/v1/` get Dusk's look through its own theme
+settings:
+
+- All its pages have Dusk's colours, in a light and a dark set. Rauthy takes the browser's setting
+  at the first visit and keeps it in that browser; the button on its pages changes it.
+- The sign in page also shows Dusk's logo, and has Dusk's browser icon.
+- The page that makes a passkey, the account page and the page of a link that no longer works show
+  no logo and keep the icon of Rauthy. Rauthy has no setting for them. Layout and texts are
+  Rauthy's own too.
+
+Dusk sets this with the key [`dusk-mfa`](#api-keys), which may read and update clients and lasts
+as long as the deployment. No key or right is added for it. At the first start
+[`dusk ready`](#ready) does not say `ready` until it is done. Dusk sets it again at every later
+start, which `/ready` does not wait for. When it cannot, the log says so and Dusk tries again.
+
+An installation that was first started by an earlier version of Dusk gets this look at its first
+start with this one. There is nothing to do, and no other data changes.
+
+An installation without the file `identity/keys/dusk-mfa` keeps Rauthy's own colours, logo and
+icon after the update, and the key cannot be added later. To get Dusk's look, set Dusk up anew
+with an empty data folder and [invite the first administrator](#invite-the-first-administrator)
+again. What is in the old data folder does not come along, so keep it.
+
 ### API keys
 
 The first start also creates Dusk's own client at the identity provider, for [sign in](sign-in.md).
@@ -60,7 +85,7 @@ The first start creates five API keys of the identity provider. A key file holds
 | `dusk-install` | the first start only; it lives one day | users: read, create, delete | removed when the first start is done |
 | `dusk` | the day to day work of Dusk | users: read, create, update, delete; sessions: read, delete | `identity/keys/dusk` |
 | `dusk-password-policy` | updating the password policy | secrets: update, which is what the password policy takes | `identity/keys/dusk-password-policy` |
-| `dusk-mfa` | [turning MFA off and on](sign-in.md#turn-mfa-off-and-on): whether Dusk's client asks for it | clients: read, update | `identity/keys/dusk-mfa` |
+| `dusk-mfa` | [turning MFA off and on](sign-in.md#turn-mfa-off-and-on): whether Dusk's client asks for it; the [colours, logo and icon](#colours-logo-and-icon) | clients: read, update | `identity/keys/dusk-mfa` |
 | `dusk-recovery` | [recovery](#recover-an-administrator), on the host | users: read, delete; sessions: delete | `identity/keys/dusk-recovery` |
 
 For example, in the image the recovery key is in `/var/lib/dusk/identity/keys/dusk-recovery`.
