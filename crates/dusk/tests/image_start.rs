@@ -46,9 +46,17 @@ fn until<T>(what: &str, mut found: impl FnMut() -> Option<T>) -> T {
     }
 }
 
+/// Bash writes the file: one that this process has open for writing can be held open by another
+/// test's fork, and running it then fails with "Text file busy".
 fn program(folder: &Path, name: &str, script: &str) {
     let path = folder.join(name);
-    fs::write(&path, format!("#!/usr/bin/env bash\n{script}\n")).unwrap();
+    let written = Command::new("bash")
+        .args(["-c", "printf %s \"$1\" > \"$0\""])
+        .arg(&path)
+        .arg(format!("#!/usr/bin/env bash\n{script}\n"))
+        .status()
+        .unwrap();
+    assert!(written.success(), "could not write {}", path.display());
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
