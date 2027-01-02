@@ -1353,7 +1353,6 @@ main:focus-visible,
   position: absolute;
   right: var(--space-lg);
   bottom: var(--space-lg);
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1380,13 +1379,13 @@ main:focus-visible,
   height: var(--size-help-icon);
 }
 
-/* Below the lists, menus and toasts of the page beside it. */
+/* Below the lists, menus and toasts of the page beside it. Without a z-index, as the button: both
+   cover the page by coming after it, and anything with a z-index covers them. */
 .page-help {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 1;
   display: flex;
   flex-direction: column;
   width: min(var(--width-help), 100%);

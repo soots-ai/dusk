@@ -690,7 +690,8 @@ it stands between the head and the body.
 `components::page_help::PageHelp`, the explanation of a page: a round question mark button at the
 lower right, and the panel it opens at the right side, at most 360 px wide, in place of the button.
 Unlike the [side panel](#side-panel) it is not modal: it does not dim the page, and the page beside
-it stays usable. A [dialog](#dialog) or a side panel that opens closes it. It is styled by
+it stays usable. Toasts, open lists and menus lie above the panel and the button. A
+[dialog](#dialog) or a side panel that opens closes it. It is styled by
 `.page-help-button` and `.page-help` in `crates/client/style.css`, takes its head from the side
 panel and closes with the [button](#button). The workspace has one for all its pages: an area gives
 the text of its pages, see [areas](areas.md#the-help-of-a-page).

@@ -242,7 +242,10 @@ role shows at the next load of the page.
 When the web client gets no usable answer, it shows Can't reach the server below the heading of the
 page, with a button Try again. That is so for a 503, for any other answer that is not in the table,
 for a request that fails and when there is no answer within 15 seconds. The button asks again and
-goes where the answer says. `/settings` then shows **Account**, which takes nothing.
+goes where the answer says.
+
+While the server gives no usable answer, `/settings` still shows **Account**, with **Sign out**,
+because that section needs no capability.
 
 ## Recent sign in
 
