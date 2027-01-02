@@ -25,6 +25,8 @@ docker run -d --name dusk -p 8080:8080 -v dusk-data:/var/lib/dusk \
   -e DUSK_DATABASE=bundled -e DUSK_DEFAULT_LANGUAGE=en dusk:dev
 ```
 
+To move to a newer version, follow [Upgrade](upgrade.md): it says what to back up first.
+
 Every variable is described in [Configuration](configuration.md). The bundled database and the
 identity provider's store, keys and secrets are in the volume `dusk-data`. The identity provider names itself
 after `DUSK_PUBLIC_URL`, here `https://dusk.example.org/auth/v1/`. How people [sign in](sign-in.md) has
@@ -43,6 +45,7 @@ When it cannot be finished, a line that starts with `dusk:` says so, and
 | the data folder cannot be written to | Give the user that the container runs as, `999`, the right to write to the data folder and to the folders in it. |
 | the data folder cannot be used | Remove the cause that the line names, for example a full disk. |
 | could not make the database | The lines above say why, for example that no space is left. |
+| database migration ... failed, or the database is from a newer version | See [When the upgrade fails](upgrade.md#when-the-upgrade-fails) and [An older image](upgrade.md#an-older-image). |
 | could not set up the identity provider | The lines above say why. |
 | the identity provider is not set up yet | Dusk tries again by itself. If this goes on, `docker restart dusk`: the identity provider is then set up anew. |
 | a service stopped | The lines above say why. |
@@ -318,7 +321,8 @@ address, and the folder in whose `identity` folder the identity provider's keys 
 database: `--database` takes its address, such as
 `postgres://user:password@127.0.0.1:5432/dusk`, and left out it is the PostgreSQL of the image.
 The server applies its [migrations](migrations.md) to that database, which makes the
-[application database role](security-events.md#the-application-database-role).
+[application database role](security-events.md#the-application-database-role), and ends with code 1
+when it cannot.
 `dusk ready` with the same arguments checks this server. Without arguments it is the entry point of
 the image: it takes the settings in [Configuration](configuration.md) and runs PostgreSQL and Rauthy
 too, both of which must be on the `PATH`.

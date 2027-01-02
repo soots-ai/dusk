@@ -2,6 +2,10 @@
 
 Dusk applies its database migrations at every start, by itself. They are built into the program.
 Each one is applied once, oldest first, and they only go forward: there are no down migrations.
+To move an installation to a newer version, see [Upgrade](upgrade.md).
+
+All migrations that one start applies run in one transaction: all of them are applied, or none.
+When there is nothing to apply, the log says `nothing to do`.
 
 The server serves its pages while it does this. When the database does not answer yet, it tries
 again until it does. With an [external database](external-database.md#a-start-that-stops) a start
@@ -27,19 +31,24 @@ must not count on running before the newer ones.
 
 Never change or remove a file that was released. To change the database again, add another file.
 
+The file runs in one transaction with the other migrations of the start. So it does not start with
+`-- no-transaction`, has no `COMMIT` or other statement that cannot run in a transaction, and does
+not rely on an earlier migration being committed, as a use of a value that `ALTER TYPE ... ADD
+VALUE` added does.
+
 The program works as the role [`dusk_app`](security-events.md#the-application-database-role), which
 may read and change each new table that a migration creates in the schema `public`.
 
 ## When a migration fails
 
-A migration runs in one transaction, unless its file starts with `-- no-transaction`, so a failed
-one leaves nothing behind. The server writes one `ERROR` line that names it, with the SQLSTATE code
-of PostgreSQL when there is one, and without the statement or the database's message. It keeps
-serving its pages, but it is not ready: `/ready` and `dusk ready` name `database`. It tries again at
-the next start.
+A failed migration takes back all that the start did to the database. The server writes one
+`ERROR` line that names it, with the SQLSTATE code of PostgreSQL when there is one, and without the
+statement or the database's message. Then it ends with code 1, and so does the image. It tries
+again at the next start. The version that ran before can be started again.
 
 The same happens when an applied migration was changed afterwards, and when the database has a
-migration that the program does not have, as after going back to an older version.
+migration that the program does not have, as after going back to an older version. The line then
+says that the database is from a newer version of Dusk.
 
 ## Sign in with psql
 

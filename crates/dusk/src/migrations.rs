@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use sqlx::{
-    migrate::{MigrateError, Migration, Migrator},
+    migrate::{Migrate, MigrateError, Migration, Migrator},
     Connection, PgConnection,
 };
 use tokio::time::{sleep, timeout};
@@ -19,26 +19,31 @@ const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 /// How long to wait before the next attempt.
 const PAUSE: Duration = Duration::from_secs(1);
 
-/// Brings the database up to date, waiting for as long as it does not answer. A migration that
-/// fails is reported once and not tried again before the next start.
-pub async fn run(database: Database) {
+/// Brings the database up to date, waiting for as long as it does not answer. All migrations of
+/// one start are applied, or none. Returns why the start must stop, when the database refuses.
+pub async fn run(database: Database) -> Option<String> {
     let mut refusal_reported = false;
+    let mut interruption_reported = false;
     loop {
         match timeout(CONNECT_LIMIT, database.connect()).await {
             Ok(Ok(mut connection)) => match apply(&mut connection).await {
-                Ok(()) => {
-                    tracing::info!("the database is up to date");
+                Ok(applied) => {
+                    if applied {
+                        tracing::info!("the database is up to date");
+                    } else {
+                        tracing::info!("the database is up to date, there is nothing to do");
+                    }
                     // The migrations are in; how the goodbye goes does not change that.
                     let _ = connection.close().await;
-                    return;
+                    return None;
                 }
                 Err((_, error)) if passes(&error) => {
-                    tracing::warn!("a database migration was interrupted, trying again");
+                    if !interruption_reported {
+                        tracing::warn!("a database migration was interrupted, trying again");
+                        interruption_reported = true;
+                    }
                 }
-                Err((migration, error)) => {
-                    tracing::error!("{}", failure(migration, &error));
-                    return;
-                }
+                Err((migration, error)) => return Some(failure(migration, &error)),
             },
             // SQLSTATE class 28: the sign in was refused.
             Ok(Err(error))
@@ -56,16 +61,30 @@ pub async fn run(database: Database) {
 }
 
 /// Applies each migration that the database does not have, oldest first, also one that is older
-/// than the newest applied one. Returns the migration that could not be applied.
-async fn apply(connection: &mut PgConnection) -> Result<(), (&'static Migration, MigrateError)> {
+/// than the newest applied one, all in one transaction. Returns whether there was any, or why
+/// they were not applied, with the migration that it happened at.
+async fn apply(
+    connection: &mut PgConnection,
+) -> Result<bool, (Option<&'static Migration>, MigrateError)> {
+    let outside = |error: sqlx::Error| (None, MigrateError::Execute(error));
+    // One start at a time. It is held until the connection closes.
+    Migrate::lock(connection)
+        .await
+        .map_err(|error| (None, error))?;
+    if all_applied(connection).await {
+        return Ok(false);
+    }
+    // Dropped without the commit, it takes back all that the migrations did.
+    let mut transaction = connection.begin().await.map_err(outside)?;
     for migration in MIGRATOR.iter() {
         // `run_to`, without its generic connection: that does not compile in a spawned task.
         MIGRATOR
-            .run_direct(Some(migration.version), &mut *connection, false)
+            .run_direct(Some(migration.version), &mut *transaction, false)
             .await
-            .map_err(|error| (migration, error))?;
+            .map_err(|error| (Some(migration), error))?;
     }
-    Ok(())
+    transaction.commit().await.map_err(outside)?;
+    Ok(true)
 }
 
 /// Whether the database has exactly the migrations of this program.
@@ -97,11 +116,15 @@ pub fn sqlstate(error: &sqlx::Error) -> Option<String> {
     Some(error.as_database_error()?.code()?.into_owned())
 }
 
-/// Whether the same migration can succeed at another attempt: the connection was lost, the
-/// database was stopping, or another transaction was in the way.
+/// Whether another attempt can succeed: the connection was lost, the database was stopping,
+/// another transaction was in the way, or it gave no answer that can be used.
 fn passes(error: &MigrateError) -> bool {
-    let (MigrateError::Execute(error) | MigrateError::ExecuteMigration(error, _)) = error else {
-        return false;
+    let error = match error {
+        MigrateError::ExecuteMigration(error, _) => error,
+        // Not a migration's own statement, and not an error that the database answered with.
+        MigrateError::Execute(error) if error.as_database_error().is_none() => return true,
+        MigrateError::Execute(error) => error,
+        _ => return false,
     };
     matches!(error, sqlx::Error::Io(_))
         || sqlstate(error).is_some_and(|code| {
@@ -110,32 +133,70 @@ fn passes(error: &MigrateError) -> bool {
         })
 }
 
-/// One line about a failed migration. The database's own message is left out: it can quote the
-/// statement or a value.
-fn failure(migration: &Migration, error: &MigrateError) -> String {
-    let what = match error {
-        MigrateError::VersionMissing(version) => format!(
-            "a database migration failed: the database has migration {version}, which this \
-             version of Dusk does not have"
+/// One line about why the migrations were not applied. The database's own message is left out: it
+/// can quote the statement or a value.
+fn failure(migration: Option<&Migration>, error: &MigrateError) -> String {
+    let code = match error {
+        MigrateError::Execute(error) | MigrateError::ExecuteMigration(error, _) => sqlstate(error),
+        _ => None,
+    };
+    let code = code.map(|code| format!(" with SQLSTATE {code}"));
+    let code = code.unwrap_or_default();
+    let what = match (error, migration) {
+        (MigrateError::VersionMissing(version), _) => format!(
+            "the database is from a newer version of Dusk: it has migration {version}, which \
+             this version does not have"
         ),
-        MigrateError::VersionMismatch(version) => {
+        (MigrateError::VersionMismatch(version), _) => {
             format!("database migration {version} failed: it was changed after it was applied")
         }
-        _ => {
-            let code = match error {
-                MigrateError::Execute(error) | MigrateError::ExecuteMigration(error, _) => {
-                    sqlstate(error)
-                }
-                _ => None,
-            };
-            let code = code.map(|code| format!(" with SQLSTATE {code}"));
-            format!(
-                "database migration {} ({}) failed{}",
-                migration.version,
-                migration.description,
-                code.unwrap_or_default()
-            )
-        }
+        (_, Some(migration)) => format!(
+            "database migration {} ({}) failed{code}",
+            migration.version, migration.description
+        ),
+        (_, None) => format!("the database migrations failed{code}"),
     };
-    format!("{what}. Dusk is not ready until this is fixed and it is started again")
+    format!("{what}. Nothing in the database was changed, and Dusk does not start")
+}
+
+#[cfg(test)]
+mod tests {
+    use sqlx::Executor;
+
+    use super::*;
+    use crate::registry::tests::Postgres17;
+
+    #[test]
+    fn every_migration_can_run_in_one_transaction() {
+        assert!(MIGRATOR.iter().all(|migration| !migration.no_tx));
+    }
+
+    #[tokio::test]
+    async fn a_migration_that_fails_takes_back_those_before_it() {
+        let postgres = Postgres17::start().await;
+        let mut connection = postgres.connect().await;
+        // As an earlier version left it: two migrations are missing, and the second one cannot
+        // be applied.
+        connection
+            .execute(
+                "ALTER TABLE organization DROP COLUMN limit_invitations; \
+                 DELETE FROM _sqlx_migrations WHERE version IN (20270102110000, 20270102121107)",
+            )
+            .await
+            .expect("an earlier state");
+
+        let (migration, _) = apply(&mut connection).await.expect_err("a failure");
+        assert_eq!(
+            migration.map(|migration| migration.version),
+            Some(20270102121107)
+        );
+        let added: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM information_schema.columns \
+             WHERE table_name = 'organization' AND column_name = 'limit_invitations'",
+        )
+        .fetch_one(&mut connection)
+        .await
+        .expect("a count");
+        assert_eq!(added, 0, "the first of the two stayed");
+    }
 }
