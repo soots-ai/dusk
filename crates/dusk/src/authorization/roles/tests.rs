@@ -164,3 +164,35 @@ async fn joining_gives_the_first_administrator_that_role() {
     );
     connection.close().await.unwrap();
 }
+
+#[tokio::test]
+async fn joining_gives_the_invited_role_once_and_records_it_only_with_the_account() {
+    let postgres = Postgres17::start().await;
+    let mut connection = postgres.connect().await;
+    sqlx::query(
+        "INSERT INTO invitation (email, account, role, status, expires_at) \
+         VALUES ('kim@example.test', 'kim1', 'viewer', 'pending', now())",
+    )
+    .execute(&mut connection)
+    .await
+    .unwrap();
+    for account in ["other1", "kim1", "kim1"] {
+        let issuer = "https://issuer.test";
+        invite::join(&mut connection, issuer, "kim@example.test", account, 1)
+            .await
+            .unwrap();
+    }
+    let joined: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT r.role, c.content::json ->> 'role', e.action FROM person p \
+         JOIN role_assignment r ON r.person_id = p.id \
+         JOIN security_event e ON e.actor_id = p.id \
+         JOIN security_event_payload c ON c.sequence = e.sequence",
+    )
+    .fetch_all(&mut connection)
+    .await
+    .unwrap();
+    let viewer = "viewer".to_string();
+    let accepted = "invitation.accepted".to_string();
+    assert_eq!(joined, [(viewer.clone(), viewer, accepted)]);
+    connection.close().await.unwrap();
+}

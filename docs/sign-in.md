@@ -384,13 +384,26 @@ Only while [MFA is off](#turn-mfa-off-and-on), a sign in with a password is enou
 - while `dusk invite` waits, the command records it;
 - otherwise the next sign in does, also after the command ended and after the link expired.
 
-The first administrator gets the role `administrator` when they join. A person invited in
-[Settings, Invitations](invitations.md) joins in the same way and has no role yet.
+A person gets the role of their invitation when they join: the first administrator the role
+`administrator`, a person invited in [Settings, Invitations](invitations.md) the role chosen there.
+Joining is recorded as the [security event](security-events.md) `invitation.accepted`. When the
+event cannot be written, the person does not join: the sign in fails, and a later one tries again.
 
 The invitation is then `joined` and its link no longer works. It joins once, and only with the
 account that was made for it. A person who is later suspended or removed, or whose account link is
 deleted, does not join again. An invitation that an earlier version of Dusk marked `accepted` joins
 at the next sign in.
+
+### A link that lets nobody join
+
+Such a link shows a page that says why, in the language of the organization, and offers no way to
+set up an account:
+
+| The link | The page says |
+|---|---|
+| was used | `This link has already been used`, with a link to sign in |
+| has expired | `This link has expired`, and to ask an administrator of the organization for a new one |
+| is of an invitation that was removed, or was replaced by a newer link | `This invitation is no longer valid`, and to ask an administrator for a new one |
 
 ## Persons
 

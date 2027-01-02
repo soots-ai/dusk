@@ -10,6 +10,7 @@ before. So a change or a removal shows when the hashes are computed again.
 | `invitation.sent` | a person [invites someone](invitations.md), or `dusk invite` makes a link | the person who asked; none for `dusk invite`: nobody is signed in on the host's console | `{"invitation":"<id>","role":"<role>"}` from the settings; `{"invitation":"<id>"}` from `dusk invite` for such an invitation; `{"account":"<the account at the identity provider>"}` for the first administrator |
 | `invitation.resent` | a person sends an expired invitation again | the person who asked | `{"invitation":"<id>","role":"<role>"}` |
 | `invitation.removed` | a person removes an invited person | the person who asked | `{"invitation":"<id>"}` |
+| `invitation.accepted` | an invited person [joins](sign-in.md#joining) | the person who joined | `{"invitation":"<id>","role":"<role>"}` |
 | `person.signed_in` | a sign in gives a session | the person who signed in | `{}` |
 | `account.recovery` | [`dusk recover`](image.md#recover-an-administrator) is run | none: nobody is signed in on the host's console | `{"outcome":"<outcome>","person":"<id>"}`, see below |
 | `chain.checked` | a person [checks the chain](#checking-the-chain) | the person who asked | what it found: `{"result":"verified","events":<count>}`, or `{"result":"changed","sequence":<number>}`, or the same with `"gap"` |

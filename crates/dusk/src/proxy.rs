@@ -1,5 +1,6 @@
 //! Forwards requests to the identity provider, with path, query, headers and body as they came.
-//! One answer gets a header: after the passkey of a new account, its page goes to sign in.
+//! One answer gets a header: after the passkey of a new account, its page goes to sign in. And
+//! the page of a set up link that lets nobody join is replaced by one of Dusk's own.
 
 use std::time::Duration;
 
@@ -18,20 +19,27 @@ use hyper_util::{
     rt::{TokioExecutor, TokioTimer},
 };
 
+use crate::invitation_link::{self, Links};
+
 #[derive(Clone)]
 pub struct IdentityProvider {
     client: Client<HttpConnector, Body>,
     authority: Authority,
+    links: Links,
 }
 
 impl IdentityProvider {
-    pub fn new(authority: Authority) -> Self {
+    pub fn new(authority: Authority, links: Links) -> Self {
         // Drop idle connections before the identity provider closes them.
         let client = Client::builder(TokioExecutor::new())
             .pool_timer(TokioTimer::new())
             .pool_idle_timeout(Duration::from_secs(2))
             .build_http();
-        Self { client, authority }
+        Self {
+            client,
+            authority,
+            links,
+        }
     }
 }
 
@@ -46,9 +54,18 @@ pub async fn forward(State(provider): State<IdentityProvider>, mut request: Requ
     *request.version_mut() = Version::HTTP_11;
     remove_hop_by_hop(request.headers_mut());
     let set_up = registers_first_passkey(&request);
+    let link = (request.method() == Method::GET)
+        .then(|| invitation_link::account_of(request.uri().path()))
+        .flatten()
+        .map(str::to_string);
 
     match provider.client.request(request).await {
         Ok(response) => {
+            if let Some(account) = link {
+                if let Some(page) = provider.links.page(&account, response.status()).await {
+                    return page;
+                }
+            }
             let (mut parts, body) = response.into_parts();
             remove_hop_by_hop(&mut parts.headers);
             // The set up page goes where this says. Left out, it goes to the account page of the

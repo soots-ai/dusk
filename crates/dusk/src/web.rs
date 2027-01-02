@@ -67,6 +67,71 @@ fn chosen() -> Option<Option<&'static str>> {
     *CHOSEN.read().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The language of the pages now: what an administrator chose, else `configured`, else English.
+pub fn language_now(configured: Option<&'static str>) -> &'static str {
+    chosen().flatten().or(configured).unwrap_or("en")
+}
+
+/// A page of the server's own, which needs no web client: a title, a text and where to go on,
+/// as the label and the address of a link. It looks like the sign in page.
+pub fn notice_page(
+    status: StatusCode,
+    language: &str,
+    title: &str,
+    text: &str,
+    link: Option<(&str, &str)>,
+) -> Response {
+    let link = link.map_or_else(String::new, |(address, label)| {
+        format!(
+            r#"<a class="button" href="{}">{}</a>"#,
+            escape(address),
+            escape(label)
+        )
+    });
+    let (title, text) = (escape(title), escape(text));
+    let page = format!(
+        r#"<!doctype html>
+<html lang="{}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main class="auth">
+<div class="auth-column">
+<div class="auth-logo" aria-hidden="true"></div>
+<div class="auth-card">
+<h1 class="auth-title">{title}</h1>
+<p class="auth-text">{text}</p>
+{link}
+</div>
+</div>
+</main>
+</body>
+</html>
+"#,
+        escape(language)
+    );
+    (
+        status,
+        [
+            (header::CONTENT_TYPE, HTML),
+            (header::CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::REFERRER_POLICY, "no-referrer"),
+            // It says how an invitation is now.
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        page,
+    )
+        .into_response()
+}
+
 /// Returns once the database has said what was chosen: from then on the pages are in it.
 pub async fn choice_read() {
     while chosen().is_none() {

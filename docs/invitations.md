@@ -1,7 +1,9 @@
 # Invitations
 
 **Settings, Invitations** is where a person with `invite_person` invites others: an email address,
-a name if wanted, and a role. The role is kept with the invitation and is not given yet.
+a name if wanted, and a role. The person gets that role when they [join](sign-in.md#joining). The
+list shows the invitations that are open and those that were accepted, which read **Joined**. A
+person invited without a name is listed by their email address.
 
 ## The link
 
@@ -56,7 +58,7 @@ lack of a capability 403, as [refusals](refusals.md) says.
 
 | Request | Does | Answers |
 |---|---|---|
-| `GET /api/invitations` | lists the open invitations | 200 with `mail`, the `roles` to choose from, the `default_role` and `invitations` |
+| `GET /api/invitations` | lists the open and the accepted invitations | 200 with `mail`, the `roles` to choose from, the `default_role` and `invitations` |
 | `POST /api/invitations` with `{"email":…,"name":…,"role":…}` | invites; `name` may be left out | 200 with `command`, which is `null` when the link was mailed. 422 `email_invalid`, `name_too_long`, `role_unknown` or `email_outside_domains` (with the `domains`), 409 `address_taken` |
 | `POST /api/invitations/{id}/resend` | sends an expired invitation again | 200 as above, 409 `not_expired` or `address_taken`, 422 `email_outside_domains` |
 | `DELETE /api/invitations/{id}` | removes the invited person | 204 |

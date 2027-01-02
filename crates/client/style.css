@@ -1817,6 +1817,12 @@ main:focus-visible,
   line-height: inherit;
 }
 
+/* The same action as a link, on a page of the server's own. */
+.auth-card a.button {
+  text-align: center;
+  text-decoration: none;
+}
+
 /* What needs attention, on the overview. With an entry the card stands apart. */
 .needs-attention {
   margin-top: var(--space-header);

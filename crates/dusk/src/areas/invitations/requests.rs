@@ -1,5 +1,5 @@
 //! The invitations of the settings, for a person with `invite_person`: `GET /api/invitations`
-//! lists those that are open, `POST /api/invitations` makes one,
+//! lists those that are open or accepted, `POST /api/invitations` makes one,
 //! `POST /api/invitations/{id}/resend` sends an expired one again and
 //! `DELETE /api/invitations/{id}` removes one. See docs/invitations.md.
 
@@ -95,7 +95,7 @@ struct Listed {
     invitations: Vec<Open>,
 }
 
-/// An invitation that the person has not accepted.
+/// An invitation that is open, or that the person has accepted.
 #[derive(Serialize)]
 struct Open {
     id: Uuid,
@@ -106,6 +106,8 @@ struct Open {
     invited_at: i64,
     expires_at: i64,
     invited_by: Option<String>,
+    /// Whether the person has joined with it.
+    joined: bool,
     expired: bool,
     /// Whether the person who asks may send it again now.
     resend: bool,
@@ -122,6 +124,7 @@ struct Stored {
     invited_at: OffsetDateTime,
     expires_at: OffsetDateTime,
     invited_by: Option<String>,
+    joined: bool,
     expired: bool,
 }
 
@@ -136,10 +139,11 @@ async fn list(State(state): State<Invitations>, jar: CookieJar) -> Result<Respon
         let (_turn, mut connection) = state.guard.sign_in.connect().await?;
         let stored = sqlx::query_as(
             "SELECT i.id, i.email, i.name, i.role, i.invited_at, i.expires_at, \
-                 p.email AS invited_by, i.expires_at <= clock_timestamp() AS expired \
+                 p.email AS invited_by, i.status = 'joined' AS joined, \
+                 i.status <> 'joined' AND i.expires_at <= clock_timestamp() AS expired \
              FROM invitation i LEFT JOIN person p ON p.id = i.invited_by \
              WHERE NOT i.becomes_first_administrator AND i.role IS NOT NULL \
-                 AND i.status IN ('pending', 'expired') \
+                 AND i.status IN ('pending', 'expired', 'joined') \
              ORDER BY i.invited_at, i.email",
         )
         .fetch_all(&mut connection)
@@ -152,12 +156,14 @@ async fn list(State(state): State<Invitations>, jar: CookieJar) -> Result<Respon
         .into_iter()
         .map(|stored| {
             let may = may(&stored.role);
-            let command = (!state.mail && !stored.expired && may).then(|| command(&stored.email));
+            let open = !stored.joined && !stored.expired;
+            let command = (!state.mail && open && may).then(|| command(&stored.email));
             Open {
                 id: stored.id,
                 invited_at: milliseconds(stored.invited_at),
                 expires_at: milliseconds(stored.expires_at),
                 invited_by: stored.invited_by,
+                joined: stored.joined,
                 expired: stored.expired,
                 resend: stored.expired && may,
                 command,

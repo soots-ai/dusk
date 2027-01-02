@@ -53,8 +53,8 @@ The first administrator opens the invitation link, makes a passkey and is signed
   docker exec dusk psql -c "SELECT email, status, passkey_count FROM person"
   ```
 
-- Open the link of step 2 again, also in a private window: it is refused (`This link has expired
-  already`).
+- Open the link of step 2 again, also in a private window: it is refused (`This link has already
+  been used`).
 
 ## Add a backup passkey
 
